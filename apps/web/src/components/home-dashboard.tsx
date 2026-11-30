@@ -1,5 +1,6 @@
 "use client";
 
+import { HomeFeed } from "@/components/home/home-feed";
 import { useEffect, useState } from "react";
 import { HomeGuestSkeleton, HomeSignedInSkeleton } from "@/components/delulu-skeleton";
 import { useAuth } from "@/hooks/use-auth";
@@ -95,11 +96,14 @@ export function HomeDashboard({ className }: HomeDashboardProps) {
               <FlowStateCard />
               <ForfeitDayCard address={address} onEmptyChange={setNoForfeits} hideEmptyState />
             </div>
+            {/* Strava-style: what other players kept today, photo first. */}
+            <HomeFeed />
             <HomeBingo exclude={featured?.slug ?? null} />
           </>
         ) : (
           <>
             <StakeClimbCard compact />
+            <HomeFeed />
             <HomeBingo newcomer />
           </>
         )}

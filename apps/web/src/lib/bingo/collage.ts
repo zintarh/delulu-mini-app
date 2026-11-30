@@ -20,8 +20,14 @@ const SCORE_RATIO = 0.9;
 
 export function collageColumns(
   squares: { index: number; state: "empty" | "confirming" | "filled" | "missed" }[],
-  opts: { withScore?: boolean; /** Gap between tiles ÷ column width, so both columns can end level. */ gapRatio?: number } = {},
-): [CollageTile[], CollageTile[]] {
+  opts: {
+    withScore?: boolean;
+    /** Gap between tiles ÷ column width, so the columns can end level. */
+    gapRatio?: number;
+    /** How many columns (2 by default; wide screens use 4 so the card stays short). */
+    columns?: number;
+  } = {},
+): CollageTile[][] {
   const gapRatio = opts.gapRatio ?? 0.05;
   let photoN = 0;
   const tiles: CollageTile[] = squares.map((s) =>
@@ -35,16 +41,20 @@ export function collageColumns(
   tiles.sort((a, b) => Number(b.kind === "photo") - Number(a.kind === "photo"));
   if (opts.withScore) tiles.push({ kind: "score", h: SCORE_RATIO });
 
-  const cols: [CollageTile[], CollageTile[]] = [[], []];
-  const height = [0, 0];
+  const n = Math.max(1, Math.floor(opts.columns ?? 2));
+  const cols: CollageTile[][] = Array.from({ length: n }, () => []);
+  const height = Array.from({ length: n }, () => 0);
   for (const t of tiles) {
-    const c = height[0] <= height[1] ? 0 : 1;
+    // Into the shortest column (the first of equals).
+    const c = height.indexOf(Math.min(...height));
     height[c] += (cols[c].length ? gapRatio : 0) + t.h;
     cols[c].push({ ...t });
   }
-  // End both columns level: the shorter column's last tile grows to fill the gap.
-  const short = height[0] < height[1] ? 0 : 1;
-  const last = cols[short][cols[short].length - 1];
-  if (last) last.h += Math.abs(height[0] - height[1]);
+  // End every column level: each shorter column's last tile grows to fill the gap.
+  const tallest = Math.max(...height);
+  cols.forEach((col, c) => {
+    const last = col[col.length - 1];
+    if (last) last.h += tallest - height[c];
+  });
   return cols;
 }

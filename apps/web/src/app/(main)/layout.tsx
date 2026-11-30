@@ -10,10 +10,10 @@ import {
 } from "@/components/main-app-header";
 import { RightPanelProvider } from "@/contexts/right-panel-context";
 import { LogoutSheetProvider } from "@/contexts/logout-sheet-context";
-import { RightRail } from "@/components/rail/right-rail";
+import { RightRail, showsRightRail } from "@/components/rail/right-rail";
 import { OnboardingGiftProvider } from "@/contexts/onboarding-gift-context";
 import { useAuth } from "@/hooks/use-auth";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { hasStoredAuthSession, preloadAuthProviders } from "@/lib/auth-session-hint";
 import { useReadContract } from "wagmi";
 import { DELULU_ABI } from "@/lib/abi";
@@ -234,6 +234,9 @@ function OnboardingGate({ children }: { children: React.ReactNode }) {
 function MainLayoutShell({ children }: { children: React.ReactNode }) {
   const { authenticated } = useAuth();
   const router = useRouter();
+  const pathname = usePathname() ?? "";
+  // The right-hand column's width (wide screens only), for fixed bars and toasts to centre on the content.
+  const railVar = showsRightRail(pathname) ? "xl:[--desktop-rail-w:340px]" : "";
 
   const handleProfileClick = () => {
     if (!authenticated) {
@@ -246,7 +249,7 @@ function MainLayoutShell({ children }: { children: React.ReactNode }) {
   return (
       <LogoutSheetProvider>
       <div className="h-dvh overflow-hidden">
-        <div className="flex h-dvh bg-background">
+        <div className={`flex h-dvh bg-background ${railVar}`}>
           <DesktopSidebar />
           <ProfileLoader />
           <NotificationsPanel />

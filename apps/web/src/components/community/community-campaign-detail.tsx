@@ -626,7 +626,7 @@ export function CommunityCampaignDetail({
 
       {cta ? (
         // Same width as the page content (main is max-w-3xl + px-5), so the button spans the column.
-        <div className="fixed left-[var(--desktop-sidebar-w)] right-0 z-40 mx-auto max-w-3xl px-5" style={{ bottom: "max(env(safe-area-inset-bottom, 0px), 24px)" }}>
+        <div className="fixed left-[var(--desktop-sidebar-w)] z-40 mx-auto max-w-3xl px-5" style={{ bottom: "max(env(safe-area-inset-bottom, 0px), 24px)", right: "var(--desktop-rail-w, 0px)" }}>
           {cta}
         </div>
       ) : null}

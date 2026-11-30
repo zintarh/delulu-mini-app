@@ -398,7 +398,7 @@ export function BingoPageClient({ slug }: { slug: string }) {
       </div>
 
       {bingo.joinable && !me ? (
-        <div className="fixed inset-x-0 z-40 mx-auto max-w-3xl px-5 lg:left-[var(--desktop-sidebar-w)]" style={{ bottom: "max(env(safe-area-inset-bottom, 0px), 24px)" }}>
+        <div className="fixed inset-x-0 z-40 mx-auto max-w-3xl px-5 lg:left-[var(--desktop-sidebar-w)]" style={{ bottom: "max(env(safe-area-inset-bottom, 0px), 24px)", right: "var(--desktop-rail-w, 0px)" }}>
           <GameButton variant="yellow" full size="lg" onClick={() => requireAuth(() => setJoinOpen(true))}>
             {rolling ? (me ? `Start a fresh card · ${fmtG(minStake)} G$` : `Start · ${fmtG(minStake)} G$`) : `Join · from ${fmtG(minStake)} G$`}
           </GameButton>

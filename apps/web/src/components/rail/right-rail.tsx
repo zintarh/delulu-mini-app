@@ -8,6 +8,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ChevronRight, Gift, Loader2, ShieldCheck } from "lucide-react";
 import { Coin, Flame, Trophy } from "@/components/ds";
 import { UserAvatar } from "@/components/ui/user-avatar";
+import { usePfps } from "@/hooks/use-profile-pfp";
 import { useAuth } from "@/hooks/use-auth";
 import { useUserStreak } from "@/hooks/useUserStreak";
 import { useTokenBalance } from "@/hooks/use-token-balance";
@@ -216,6 +217,8 @@ function BoardCard({ address }: { address: string | null }) {
   });
   const rows = (data?.near?.length ? data.near : data?.leaderboard.slice(0, 5)) ?? [];
   const me = address?.toLowerCase();
+  // Real profile photos (initials only for players who never added one).
+  const pfps = usePfps(rows.map((r) => r.wallet_address));
 
   return (
     <Card>
@@ -240,7 +243,7 @@ function BoardCard({ address }: { address: string | null }) {
                 className={cn("flex items-center gap-2.5 rounded-xl px-2 py-1.5", mine && "bg-yellow-soft")}
               >
                 <span className="w-7 shrink-0 text-right text-[13px] font-extrabold tabular-nums text-muted-foreground">{r.rank}</span>
-                <UserAvatar address={r.wallet_address} username={r.username} pfpUrl={null} size={28} />
+                <UserAvatar address={r.wallet_address} username={r.username} pfpUrl={pfps[r.wallet_address.toLowerCase()]} size={32} />
                 <span className="min-w-0 flex-1 truncate text-[14px] font-extrabold">{mine ? "You" : (r.username ?? `${r.wallet_address.slice(0, 6)}…`)}</span>
                 <span className="shrink-0 text-[13px] font-bold tabular-nums text-muted-foreground">{fmtShort(r.points_total)} pts</span>
               </li>

@@ -70,7 +70,8 @@ export function BingoBoard({
         className,
       )}
     >
-      <div className="grid grid-cols-3 gap-2.5">
+      {/* Desktop: four across, so a 7-day card is two rows and the players stay in view. */}
+      <div className="grid grid-cols-3 gap-2.5 lg:grid-cols-4">
         {squares.map((s) => {
           const avail = availability?.(s) ?? "none";
           const tappable = !!onPick && (avail === "open" || s.state === "confirming");

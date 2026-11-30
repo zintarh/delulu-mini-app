@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useSyncExternalStore, type ReactNode } from "react";
 import { Lock } from "lucide-react";
 import { Lulu } from "@/components/ds";
 import { MissionSticker } from "@/components/bingo/mission-stickers";
@@ -17,6 +17,18 @@ import { ProofThumb } from "@/components/bingo/proof-thumb";
  * shows as small sticker tiles. Tier-themed, score at the bottom, a BINGO
  * stamp when it's done. Same layout as the share image (lib/bingo/collage).
  */
+
+const DESKTOP = "(min-width: 1024px)";
+function subscribeDesktop(cb: () => void) {
+  const m = window.matchMedia(DESKTOP);
+  m.addEventListener("change", cb);
+  return () => m.removeEventListener("change", cb);
+}
+/** True on laptops and wider (matches Tailwind's lg). */
+function useIsDesktop(): boolean {
+  return useSyncExternalStore(subscribeDesktop, () => window.matchMedia(DESKTOP).matches, () => false);
+}
+
 export function BingoCollage({
   card,
   bingoTitle,
@@ -43,8 +55,10 @@ export function BingoCollage({
   const name = card.username ? `@${card.username}` : "Player";
   const squares = card.squares.filter((s) => !s.bonus);
   const bySquare = new Map(squares.map((s) => [s.index, s]));
-  // gap-2 (8px) on a ~170px column ≈ 0.05.
-  const columns = collageColumns(squares, { withScore: true, gapRatio: 0.05 });
+  // gap-2 (8px) on a ~170px column ≈ 0.05. Desktop: 4 shorter columns, so the whole card
+  // fits on screen with the players below it.
+  const wide = useIsDesktop();
+  const columns = collageColumns(squares, { withScore: true, gapRatio: 0.05, columns: wide ? 4 : 2 });
 
   const Tile = ({ tile }: { tile: CollageTile }) => {
     const style = { aspectRatio: `1 / ${tile.h}` };
@@ -179,7 +193,7 @@ export function BingoCollage({
       </div>
 
       {/* The pinboard */}
-      <div className="relative mt-3 grid grid-cols-2 gap-2">
+      <div className="relative mt-3 grid gap-2" style={{ gridTemplateColumns: `repeat(${columns.length}, minmax(0, 1fr))` }}>
         {columns.map((col, c) => (
           <div key={c} className="flex flex-col gap-2">
             {col.map((tile, i) => (

@@ -299,14 +299,17 @@ function skyFor(weather: LuluWeather, part: Daypart): Sky {
   return SKY_FOR_PART[part];
 }
 
-/** Our palette only: yellow / pink / paper tints by day, ink at night, greys when Lulu's down. */
+/**
+ * One clean white card at every time of day (30 Nov 2026 — the gradient skies were
+ * retired). Lulu's face and weather carry the mood, not the background.
+ */
 const SKY: Record<Sky, string> = {
-  morning: "bg-gradient-to-b from-[#fff3c4] via-[#fdf1c7] to-[#fde6ef]",
-  day: "bg-gradient-to-b from-[#ffe08a] via-[#fdf1c7] to-[#fffaf0]",
-  evening: "bg-gradient-to-b from-[#f7c6d9] via-[#fde6ef] to-[#fdf1c7]",
-  night: "bg-gradient-to-b from-ink via-ink-2 to-ink-3",
-  grey: "bg-gradient-to-b from-[#e3e4df] to-[#f5f5f1]",
-  storm: "bg-gradient-to-b from-[#c9cdd0] to-[#eceeee]",
+  morning: "bg-white",
+  day: "bg-white",
+  evening: "bg-white",
+  night: "bg-white",
+  grey: "bg-white",
+  storm: "bg-white",
 };
 
 const TONE_CTA: Record<LuluTone, "yellow" | "ink" | "green" | "line"> = {
@@ -336,18 +339,6 @@ function ProgressRing({ value, done, onDark, burst }: { value: number; done: boo
         strokeDashoffset={c * (1 - Math.max(0, Math.min(1, value)))}
         className={cn("transition-[stroke-dashoffset] duration-700 ease-out", done ? "stroke-green" : "stroke-yellow")}
       />
-    </svg>
-  );
-}
-
-function Stars() {
-  return (
-    <svg className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden>
-      {[
-        [12, 18], [28, 8], [46, 22], [64, 10], [80, 26], [90, 12], [72, 40], [20, 44],
-      ].map(([x, y], i) => (
-        <circle key={i} cx={`${x}%`} cy={`${y}%`} r={i % 3 === 0 ? 1.6 : 1} className="animate-pulse fill-white/70" style={{ animationDelay: `${i * 0.3}s` }} />
-      ))}
     </svg>
   );
 }
@@ -406,7 +397,7 @@ export function LuluHeroView({
   const livePart = useDaypart();
   // Real use follows the page's daypart (incl. ?daypart=); previews can pin an hour.
   const sky = skyFor(mood, skyHour != null ? daypartFor(new Date(2000, 0, 1, skyHour)) : livePart);
-  const onDark = sky === "night";
+  const onDark = false;
   const safeIndex = Math.min(index, Math.max(0, messages.length - 1));
   const msg = messages[safeIndex];
   const done = total > 0 && kept >= total;
@@ -438,7 +429,7 @@ export function LuluHeroView({
     <section
       aria-label="Lulu"
       className={cn(
-        "relative overflow-hidden rounded-[28px] border-2 p-5 shadow-edge transition-colors duration-700",
+        "relative overflow-hidden rounded-[24px] border-2 p-5 transition-colors duration-700",
         intro && "animate-rise",
         SKY[sky],
         onDark ? "border-ink-3 text-white" : "border-line text-ink",
@@ -452,10 +443,6 @@ export function LuluHeroView({
         go(end < start ? 1 : -1);
       }}
     >
-      {sky === "night" ? <Stars /> : null}
-      {sky === "day" || sky === "morning" ? (
-        <span aria-hidden className="absolute -right-10 -top-10 h-36 w-36 rounded-full bg-yellow/40 blur-2xl" />
-      ) : null}
 
       <div className="relative flex items-center gap-4">
         {/* Lulu inside today's ring — tap to say hi */}
@@ -487,9 +474,9 @@ export function LuluHeroView({
         {/* Speech bubble */}
         {bubble ? (
           <div className="relative min-w-0 flex-1">
-            <span aria-hidden className="absolute -left-2 top-6 h-4 w-4 rotate-45 rounded-[3px] bg-white" />
+            <span aria-hidden className="absolute -left-[7px] top-6 z-10 h-3.5 w-3.5 rotate-45 rounded-[3px] border-b-2 border-l-2 border-line bg-well" />
             {/* w-fit: the bubble hugs its words like a chat message instead of filling the row. */}
-            <div className="relative w-fit max-w-full rounded-2xl rounded-tl-md bg-white px-3 py-2.5 text-ink sm:px-3.5 sm:py-3 shadow-[0_6px_18px_-8px_rgba(22,22,21,0.35)]">
+            <div className="relative w-fit max-w-full rounded-2xl rounded-tl-md border-2 border-line bg-well px-3 py-2.5 text-ink sm:px-3.5 sm:py-3">
               <p
                 key={bubble.id}
                 aria-live="polite"
@@ -530,7 +517,7 @@ export function LuluHeroView({
         <div className="flex min-w-0 items-center gap-2">
           <Link
             href="/streaks"
-            className={cn("inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[12px] font-extrabold no-underline", onDark ? "bg-white/10 text-white" : "bg-white/70 text-ink")}
+            className={cn("inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[12px] font-extrabold no-underline", onDark ? "bg-white/10 text-white" : "bg-well text-ink")}
           >
             <Flame size={16} lit={streak > 0} />
             {streak} day{streak === 1 ? "" : "s"}
@@ -538,7 +525,7 @@ export function LuluHeroView({
           {pendingReward > 0 ? (
             <Link
               href="/rewards"
-              className={cn("inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[12px] font-extrabold no-underline", onDark ? "bg-white/10 text-white" : "bg-white/70 text-ink")}
+              className={cn("inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[12px] font-extrabold no-underline", onDark ? "bg-white/10 text-white" : "bg-well text-ink")}
             >
               <Coin size={16} />
               {formatGAmount(pendingReward)}
@@ -565,7 +552,7 @@ export function LuluHeroView({
               type="button"
               aria-label="Next message"
               onClick={() => go(1)}
-              className={cn("ml-1 flex h-7 w-7 items-center justify-center rounded-full", onDark ? "bg-white/10" : "bg-white/70")}
+              className={cn("ml-1 flex h-7 w-7 items-center justify-center rounded-full", onDark ? "bg-white/10" : "bg-well")}
             >
               <ChevronRight className="h-4 w-4" strokeWidth={2.6} />
             </button>
