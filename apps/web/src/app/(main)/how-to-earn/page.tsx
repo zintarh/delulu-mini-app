@@ -155,7 +155,7 @@ export default function HowToEarnPage() {
             </ol>
             <TicketLadder newcomer={newcomer} className="mt-3" />
             <div className="mt-3 rounded-xl bg-green-soft px-3 py-2.5 text-[12px] font-bold leading-snug text-green-edge">
-              Each ticket pays {fmt(perTicket)} G$: 5 tickets = {fmt(5 * perTicket)} G$ · 25 tickets = {fmt(25 * perTicket)} G$ · 40 tickets = {fmt(40 * perTicket)} G$. Keep it up week after week for a streak bonus: 2 weeks ×1.25, 3 weeks ×1.5, 4+ weeks ×2. Up to {fmt(ACTIVE_POT.maxShareG)} G$ a week.
+              Each ticket pays {fmt(perTicket)} G$: 5 tickets = {fmt(5 * perTicket)} G$ · 25 tickets = {fmt(25 * perTicket)} G$ · 40 tickets = {fmt(40 * perTicket)} G$ for a full 7 days. Missed a day or two? 6 days pays half, 3–5 days a little. Full weeks in a row add a streak bonus: 2 weeks ×1.25, 3 weeks ×1.5, 4+ weeks ×2. Up to {fmt(ACTIVE_POT.maxShareG)} G$ a week.
             </div>
             <p className="m-0 mt-2 text-[11px] font-semibold text-muted-foreground">
               Returning players need at least 1,000 G$ staked. New players get {ACTIVE_POT.newcomerTickets} tickets in their first {ACTIVE_POT.newcomerDays} days, whatever they stake.

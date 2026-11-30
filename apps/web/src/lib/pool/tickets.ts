@@ -12,6 +12,10 @@ export const ACTIVE_POT = {
   ticketValueG: 1_000,
   /** Nobody takes more than this in one week (10% of the pot). */
   maxShareG: 100_000,
+  /** A week never pays out more than this share of the pot; the rest is always saved. */
+  maxPayoutShare: 0.6,
+  /** Fewest days kept in a week that still earn something. */
+  minDays: 3,
   /** First week the pot pays (Monday, Lagos). Weeks before it were never announced. */
   firstWeek: "2026-11-30",
 } as const;
@@ -21,6 +25,15 @@ export const ACTIVE_POT = {
  * 1 week ×1 · 2 weeks ×1.25 · 3 weeks ×1.5 · 4+ weeks ×2.
  */
 export const STREAK_MULTIPLIERS: readonly number[] = [1, 1, 1.25, 1.5, 2];
+
+/**
+ * Consistency: share of the tickets a week pays by days kept (Mon–Sun).
+ * 7 days pays in full; 3–6 days still earn a little, as motivation.
+ */
+export const DAYS_FACTOR: Readonly<Record<number, number>> = { 3: 0.15, 4: 0.25, 5: 0.35, 6: 0.5, 7: 1 };
+export function daysFactor(daysKept: number): number {
+  return DAYS_FACTOR[Math.min(7, Math.floor(daysKept))] ?? 0;
+}
 export function streakMultiplier(weeksInARow: number): number {
   const w = Math.max(1, Math.floor(weeksInARow || 1));
   return STREAK_MULTIPLIERS[Math.min(w, STREAK_MULTIPLIERS.length - 1)];

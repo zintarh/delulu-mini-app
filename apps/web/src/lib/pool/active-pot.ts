@@ -13,13 +13,13 @@ type Admin = NonNullable<ReturnType<typeof getSupabaseAdmin>>;
  * earn by stake (1,000 → 5 … 100k → 40) and need 1,000+ to be in at all.
  * Funded from the marketing budget (later also 80% of missed stakes).
  *
- * Payout (30 Nov 2026): each ticket pays ACTIVE_POT.ticketValueG, times a streak
- * bonus for weeks in a row kept 7/7 (×1 … ×2), capped at maxShareG a player.
- * Only if that adds up to more than the pot is everyone scaled down to fit.
- * A quiet week pays less than the pot, and the rest stays saved in the vault.
+ * Payout (30 Nov 2026): tickets (by stake) × days kept (7 = full; 3–6 = a little:
+ * DAYS_FACTOR) × streak bonus for weeks in a row kept 7/7 (×1 … ×2) × ticketValueG,
+ * capped at maxShareG a player. A week never pays more than maxPayoutShare of the
+ * pot (everyone scaled down if it would); the rest always stays saved in the vault.
  */
-import { ACTIVE_POT, streakMultiplier, ticketsFor } from "@/lib/pool/tickets";
-export { ACTIVE_POT, TICKETS, ticketsFor, streakMultiplier } from "@/lib/pool/tickets";
+import { ACTIVE_POT, daysFactor, streakMultiplier, ticketsFor } from "@/lib/pool/tickets";
+export { ACTIVE_POT, TICKETS, ticketsFor, streakMultiplier, daysFactor } from "@/lib/pool/tickets";
 
 const DAY = 86_400_000;
 /** Lagos calendar day (UTC+1, no DST). */
@@ -129,24 +129,32 @@ export function weightedTickets(p: Pick<PotPlayer, "stake" | "newcomer">, weeksI
   return ticketsFor(p.stake, p.newcomer) * streakMultiplier(weeksInARow);
 }
 
-/** What one ticket pays this week: the fixed value, or less if the week is oversubscribed. */
+/** The most a week can pay out in total (the rest of the pot is always saved). */
+export const weekBudget = (potG: number) => Math.floor(potG * ACTIVE_POT.maxPayoutShare);
+
+/** What one ticket pays this week: the fixed value, or less if the week would pass its budget. */
 export function ticketValue(potG: number, totalWeighted: number): number {
   if (!(totalWeighted > 0)) return ACTIVE_POT.ticketValueG;
-  return Math.min(ACTIVE_POT.ticketValueG, potG / totalWeighted);
+  return Math.min(ACTIVE_POT.ticketValueG, weekBudget(potG) / totalWeighted);
 }
 
 /**
- * Pure: each qualifier's payout (whole G$). `daysNeeded` = the week's days so far (7 once it's over).
- * tickets × streak bonus × ticket value, capped per player; never more than the pot in total.
+ * Pure: each player's payout (whole G$). `daysNeeded` = the week's days so far (7 once it's over).
+ * Once the week is over, days kept scale the tickets (7 = full, 3–6 a little); during the week
+ * (an estimate), players still on track are counted as if they keep every day.
+ * tickets × days × streak bonus × ticket value, capped per player; never more than the week's budget.
  */
 export function potShares(
   week: Pick<PotWeek, "potG" | "players">,
   daysNeeded: number,
   streakWeeks: Map<string, number> = new Map(),
 ): Map<string, number> {
-  const q = week.players.filter((p) => p.days.length >= daysNeeded && ticketsFor(p.stake, p.newcomer) > 0);
+  const final = daysNeeded >= 7;
+  const factor = (p: PotPlayer) => (final ? daysFactor(p.days.length) : p.days.length >= daysNeeded ? 1 : 0);
+  const q = week.players.filter((p) => factor(p) > 0 && ticketsFor(p.stake, p.newcomer) > 0);
   const out = new Map<string, number>();
-  const w = (p: PotPlayer) => weightedTickets(p, streakWeeks.get(p.wallet) ?? 1);
+  // The streak bonus is for weeks kept in full.
+  const w = (p: PotPlayer) => weightedTickets(p, final && p.days.length < 7 ? 1 : streakWeeks.get(p.wallet) ?? 1) * factor(p);
   const total = q.reduce((n, p) => n + w(p), 0);
   if (!total) return out;
   const value = ticketValue(week.potG, total);
@@ -226,7 +234,7 @@ export async function payPotWeek(admin: Admin, start: string, opts: { deadlineMs
   if (start < ACTIVE_POT.firstWeek) return { start, skipped: "before the pot started" as const };
   const week = await loadPotWeek(admin, start);
   if (Date.now() < Date.parse(lagosMidnightIso(addDays(week.end, 1)))) return { start, skipped: "week not over" as const };
-  const qualifiers = week.players.filter((p) => p.days.length >= 7).map((p) => p.wallet);
+  const qualifiers = week.players.filter((p) => p.days.length >= 7).map((p) => p.wallet); // streaks: full weeks only
   const streaks = await streakWeeksFor(admin, start, qualifiers);
   const shares = potShares(week, 7, streaks);
   let reserved = 0;
@@ -247,6 +255,7 @@ export async function payPotWeek(admin: Admin, start: string, opts: { deadlineMs
         week: start,
         newcomer: week.players.find((p) => p.wallet === wallet)?.newcomer ?? false,
         streakWeeks: streaks.get(wallet) ?? 1,
+        daysKept: week.players.find((p) => p.wallet === wallet)?.days.length ?? 0,
       },
     });
     reserved++;

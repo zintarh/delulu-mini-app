@@ -33,7 +33,7 @@ const CHAPTERS = [
   {
     n: "04",
     title: "The weekly pool is shared by tickets",
-    body: `$${ACTIVE_POT.weeklyUsd} (${fmt(ACTIVE_POT.weeklyG)} G$) is shared each week by everyone who shows up all 7 days on a staked card. Each ticket pays ${fmt(ACTIVE_POT.ticketValueG)} G$, with a streak bonus for weeks in a row (up to ×2) and at most ${fmt(ACTIVE_POT.maxShareG)} G$ a player. In your first ${ACTIVE_POT.newcomerDays} days you get ${ACTIVE_POT.newcomerTickets} tickets just for showing up, and more if your stake earns more. After that you need at least ${fmt(TICKETS[0][0])} G$ staked to be in.`,
+    body: `$${ACTIVE_POT.weeklyUsd} (${fmt(ACTIVE_POT.weeklyG)} G$) is shared each week by everyone who shows up all 7 days on a staked card. Each ticket pays ${fmt(ACTIVE_POT.ticketValueG)} G$ for a full 7 days; 6 days pays half and 3–5 days a little. Full weeks in a row add a streak bonus (up to ×2), and nobody takes more than ${fmt(ACTIVE_POT.maxShareG)} G$ a week. In your first ${ACTIVE_POT.newcomerDays} days you get ${ACTIVE_POT.newcomerTickets} tickets just for showing up, and more if your stake earns more. After that you need at least ${fmt(TICKETS[0][0])} G$ staked to be in.`,
   },
 ] as const;
 
