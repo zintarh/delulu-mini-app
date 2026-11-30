@@ -76,8 +76,8 @@ export default function HowToEarnPage() {
   const { rules: stakeRules } = useStakeRules(address);
   const newcomer = stakeRules.tier === "newcomer";
   // Worked example: if this many tickets qualify, one ticket is worth pot / tickets.
-  const EXAMPLE_TICKETS = 1_000;
-  const perTicket = Math.floor(pot / EXAMPLE_TICKETS);
+  // Each ticket pays a fixed amount (less only if a week is oversubscribed).
+  const perTicket = ACTIVE_POT.ticketValueG;
 
   return (
     <MainPage>
@@ -155,7 +155,7 @@ export default function HowToEarnPage() {
             </ol>
             <TicketLadder newcomer={newcomer} className="mt-3" />
             <div className="mt-3 rounded-xl bg-green-soft px-3 py-2.5 text-[12px] font-bold leading-snug text-green-edge">
-              Example: if {fmt(EXAMPLE_TICKETS)} tickets qualify, each ticket is worth {fmt(perTicket)} G$. 5 tickets = {fmt(5 * perTicket)} G$ · 25 tickets = {fmt(25 * perTicket)} G$ · 40 tickets = {fmt(40 * perTicket)} G$.
+              Each ticket pays {fmt(perTicket)} G$: 5 tickets = {fmt(5 * perTicket)} G$ · 25 tickets = {fmt(25 * perTicket)} G$ · 40 tickets = {fmt(40 * perTicket)} G$. Keep it up week after week for a streak bonus: 2 weeks ×1.25, 3 weeks ×1.5, 4+ weeks ×2. Up to {fmt(ACTIVE_POT.maxShareG)} G$ a week.
             </div>
             <p className="m-0 mt-2 text-[11px] font-semibold text-muted-foreground">
               Returning players need at least 1,000 G$ staked. New players get {ACTIVE_POT.newcomerTickets} tickets in their first {ACTIVE_POT.newcomerDays} days, whatever they stake.

@@ -12,9 +12,14 @@ type Admin = NonNullable<ReturnType<typeof getSupabaseAdmin>>;
  * just for being active, more if their stake earns more; returning players
  * earn by stake (1,000 → 5 … 100k → 40) and need 1,000+ to be in at all.
  * Funded from the marketing budget (later also 80% of missed stakes).
+ *
+ * Payout (30 Nov 2026): each ticket pays ACTIVE_POT.ticketValueG, times a streak
+ * bonus for weeks in a row kept 7/7 (×1 … ×2), capped at maxShareG a player.
+ * Only if that adds up to more than the pot is everyone scaled down to fit.
+ * A quiet week pays less than the pot, and the rest stays saved in the vault.
  */
-import { ACTIVE_POT, ticketsFor } from "@/lib/pool/tickets";
-export { ACTIVE_POT, TICKETS, ticketsFor } from "@/lib/pool/tickets";
+import { ACTIVE_POT, streakMultiplier, ticketsFor } from "@/lib/pool/tickets";
+export { ACTIVE_POT, TICKETS, ticketsFor, streakMultiplier } from "@/lib/pool/tickets";
 
 const DAY = 86_400_000;
 /** Lagos calendar day (UTC+1, no DST). */
@@ -119,15 +124,60 @@ export async function loadPotWeek(admin: Admin, start: string): Promise<PotWeek>
   };
 }
 
-/** Pure: each qualifier's share of the pot (whole G$). `daysNeeded` = the week's days so far (7 once it's over). */
-export function potShares(week: Pick<PotWeek, "potG" | "players">, daysNeeded: number): Map<string, number> {
+/** Tickets × streak bonus. */
+export function weightedTickets(p: Pick<PotPlayer, "stake" | "newcomer">, weeksInARow = 1): number {
+  return ticketsFor(p.stake, p.newcomer) * streakMultiplier(weeksInARow);
+}
+
+/** What one ticket pays this week: the fixed value, or less if the week is oversubscribed. */
+export function ticketValue(potG: number, totalWeighted: number): number {
+  if (!(totalWeighted > 0)) return ACTIVE_POT.ticketValueG;
+  return Math.min(ACTIVE_POT.ticketValueG, potG / totalWeighted);
+}
+
+/**
+ * Pure: each qualifier's payout (whole G$). `daysNeeded` = the week's days so far (7 once it's over).
+ * tickets × streak bonus × ticket value, capped per player; never more than the pot in total.
+ */
+export function potShares(
+  week: Pick<PotWeek, "potG" | "players">,
+  daysNeeded: number,
+  streakWeeks: Map<string, number> = new Map(),
+): Map<string, number> {
   const q = week.players.filter((p) => p.days.length >= daysNeeded && ticketsFor(p.stake, p.newcomer) > 0);
   const out = new Map<string, number>();
-  const total = q.reduce((n, p) => n + ticketsFor(p.stake, p.newcomer), 0);
+  const w = (p: PotPlayer) => weightedTickets(p, streakWeeks.get(p.wallet) ?? 1);
+  const total = q.reduce((n, p) => n + w(p), 0);
   if (!total) return out;
-  for (const p of q) out.set(p.wallet, Math.floor((week.potG * ticketsFor(p.stake, p.newcomer)) / total));
+  const value = ticketValue(week.potG, total);
+  for (const p of q) out.set(p.wallet, Math.floor(Math.min(ACTIVE_POT.maxShareG, w(p) * value)));
   return out;
 }
+
+const prevCache = new Map<string, { at: number; week: PotWeek }>();
+async function cachedWeek(admin: Admin, start: string): Promise<PotWeek> {
+  const hit = prevCache.get(start);
+  if (hit && Date.now() - hit.at < 10 * 60_000) return hit.week;
+  const week = await loadPotWeek(admin, start);
+  prevCache.set(start, { at: Date.now(), week });
+  return week;
+}
+
+/** Weeks in a row (this week counted as 1) each wallet also kept 7/7 on a staked card, looking back up to 3 weeks. */
+export async function streakWeeksFor(admin: Admin, start: string, wallets: string[]): Promise<Map<string, number>> {
+  const out = new Map(wallets.map((w) => [w, 1]));
+  let alive = new Set(wallets);
+  let cur = start;
+  for (let i = 0; i < STREAK_LOOKBACK && alive.size > 0; i++) {
+    cur = addDays(cur, -7);
+    const prev = await cachedWeek(admin, cur);
+    const kept = new Set(prev.players.filter((p) => p.days.length >= 7 && ticketsFor(p.stake, p.newcomer) > 0).map((p) => p.wallet));
+    alive = new Set([...alive].filter((w) => kept.has(w)));
+    for (const w of alive) out.set(w, (out.get(w) ?? 1) + 1);
+  }
+  return out;
+}
+const STREAK_LOOKBACK = 3;
 
 /** This week so far, for the Home card: pot, players still on track, and this wallet's standing. */
 export async function currentPot(admin: Admin, wallet: string | null, nowMs = Date.now()) {
@@ -138,7 +188,8 @@ export async function currentPot(admin: Admin, wallet: string | null, nowMs = Da
   const daysSoFar = Math.round((Date.parse(today) - Date.parse(start)) / DAY) + 1;
   const keptToday = (p: PotPlayer) => p.days.includes(today);
   const onTrack = week.players.filter((p) => p.days.length >= daysSoFar - (keptToday(p) ? 0 : 1));
-  const shares = potShares({ potG: week.potG, players: onTrack }, 0);
+  const streaks = await streakWeeksFor(admin, start, onTrack.map((p) => p.wallet)).catch(() => new Map<string, number>());
+  const shares = potShares({ potG: week.potG, players: onTrack }, 0, streaks);
   const me = wallet ? week.players.find((p) => p.wallet === wallet.toLowerCase()) ?? null : null;
   const meOnTrack = !!me && onTrack.some((p) => p.wallet === me.wallet);
   return {
@@ -148,10 +199,7 @@ export async function currentPot(admin: Admin, wallet: string | null, nowMs = Da
     splitsAt: lagosMidnightIso(addDays(end, 1)),
     playersOnTrack: onTrack.length,
     /** G$ one ticket is worth if the week ended now — for "stake 1,000 = 5×" hints. */
-    perTicket: (() => {
-      const t = onTrack.reduce((n, p) => n + ticketsFor(p.stake, p.newcomer), 0);
-      return t > 0 ? Math.floor(week.potG / t) : week.potG;
-    })(),
+    perTicket: Math.floor(ticketValue(week.potG, onTrack.reduce((n, p) => n + weightedTickets(p, streaks.get(p.wallet) ?? 1), 0))),
     me: wallet
       ? {
           days: me?.days ?? [],
@@ -160,6 +208,8 @@ export async function currentPot(admin: Admin, wallet: string | null, nowMs = Da
           newcomer: me?.newcomer ?? null,
           estimate: meOnTrack ? shares.get(me!.wallet) ?? 0 : 0,
           tickets: me ? ticketsFor(me.stake, me.newcomer) : 0,
+          streakWeeks: me ? streaks.get(me.wallet) ?? 1 : 1,
+          streakMultiplier: streakMultiplier(me ? streaks.get(me.wallet) ?? 1 : 1),
           stake: me?.stake ?? 0,
         }
       : null,
@@ -173,9 +223,12 @@ export async function currentPot(admin: Admin, wallet: string | null, nowMs = Da
  */
 export async function payPotWeek(admin: Admin, start: string, opts: { deadlineMs?: number } = {}) {
   const deadline = Date.now() + (opts.deadlineMs ?? 50_000);
+  if (start < ACTIVE_POT.firstWeek) return { start, skipped: "before the pot started" as const };
   const week = await loadPotWeek(admin, start);
   if (Date.now() < Date.parse(lagosMidnightIso(addDays(week.end, 1)))) return { start, skipped: "week not over" as const };
-  const shares = potShares(week, 7);
+  const qualifiers = week.players.filter((p) => p.days.length >= 7).map((p) => p.wallet);
+  const streaks = await streakWeeksFor(admin, start, qualifiers);
+  const shares = potShares(week, 7, streaks);
   let reserved = 0;
   let sent = 0;
   for (const [wallet, amount] of shares) {
@@ -189,7 +242,12 @@ export async function payPotWeek(admin: Admin, start: string, opts: { deadlineMs
       rewardId: engineRewardId(dedupeKey),
       periodKey: `pot:${start}`,
       rewardDay: week.end,
-      metadata: { kind: "active_pot", week: start, newcomer: week.players.find((p) => p.wallet === wallet)?.newcomer ?? false },
+      metadata: {
+        kind: "active_pot",
+        week: start,
+        newcomer: week.players.find((p) => p.wallet === wallet)?.newcomer ?? false,
+        streakWeeks: streaks.get(wallet) ?? 1,
+      },
     });
     reserved++;
     if (Date.now() < deadline && (row.status === "pending" || row.status === "failed")) {
@@ -197,5 +255,6 @@ export async function payPotWeek(admin: Admin, start: string, opts: { deadlineMs
       if (st === "confirmed" || st === "submitted") sent++;
     }
   }
-  return { start, qualifiers: shares.size, reserved, sent };
+  const paidG = [...shares.values()].reduce((n, v) => n + v, 0);
+  return { start, qualifiers: shares.size, reserved, sent, paidG, savedG: Math.max(0, week.potG - paidG) };
 }

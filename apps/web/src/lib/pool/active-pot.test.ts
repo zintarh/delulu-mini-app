@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ACTIVE_POT, potShares, ticketsFor } from "@/lib/pool/active-pot";
+import { ACTIVE_POT, potShares, streakMultiplier, ticketsFor } from "@/lib/pool/active-pot";
 
 test("the pool players share is 1,000,000 G$ a week", () => {
   assert.equal(ACTIVE_POT.weeklyG, 1_000_000);
@@ -12,7 +12,7 @@ const p = (wallet: string, stake: number, newcomer: boolean, days = week) => ({ 
 test("only players who kept all 7 days share", () => {
   const s = potShares({ potG: 1_000_000, players: [p("a", 1000, false), p("b", 1000, false, week.slice(0, 6))] }, 7);
   assert.equal(s.size, 1);
-  assert.equal(s.get("a"), 1_000_000);
+  assert.equal(s.get("a"), 5 * ACTIVE_POT.ticketValueG); // 5 tickets × 1,000: a quiet week leaves the rest saved
 });
 
 test("tickets: new players earn for being active; returning players need 1,000+ and earn more higher up", () => {
@@ -27,8 +27,8 @@ test("tickets: new players earn for being active; returning players need 1,000+ 
 
 test("a new player at 100 matches a returning player at 1,000", () => {
   const s = potShares({ potG: 1_000_000, players: [p("new", 100, true), p("old", 1_000, false)] }, 7);
-  assert.equal(s.get("new"), 500_000);
-  assert.equal(s.get("old"), 500_000);
+  assert.equal(s.get("new"), 5_000);
+  assert.equal(s.get("old"), 5_000);
   assert.equal(ACTIVE_POT.newcomerTickets, 5);
 });
 
@@ -36,4 +36,25 @@ test("never pays more than the pot", () => {
   const players = Array.from({ length: 37 }, (_, i) => p(`w${i}`, 100 + i * 137, i % 3 === 0));
   const s = potShares({ potG: 1_000_000, players }, 7);
   assert.ok([...s.values()].reduce((n, v) => n + v, 0) <= 1_000_000);
+});
+
+test("streak bonus: weeks in a row multiply tickets, up to ×2", () => {
+  assert.deepEqual([1, 2, 3, 4, 9].map(streakMultiplier), [1, 1.25, 1.5, 2, 2]);
+  const s = potShares({ potG: 1_000_000, players: [p("a", 5_000, false), p("b", 5_000, false)] }, 7, new Map([["a", 4]]));
+  assert.equal(s.get("a"), 30_000); // 15 tickets × 2 × 1,000
+  assert.equal(s.get("b"), 15_000);
+});
+
+test("nobody takes more than 100,000 G$ a week", () => {
+  const s = potShares({ potG: 1_000_000, players: [p("whale", 1_000_000, false)] }, 7, new Map([["whale", 4]]));
+  assert.equal(s.get("whale"), 80_000); // 40 × 2 × 1,000, under the cap
+  const big = potShares({ potG: 1_000_000, players: [p("x", 100_000, false)] }, 7, new Map([["x", 4]]));
+  assert.ok((big.get("x") ?? 0) <= ACTIVE_POT.maxShareG);
+});
+
+test("an oversubscribed week scales down to fit the pot", () => {
+  const players = Array.from({ length: 2_000 }, (_, i) => p(`w${i}`, 5_000, false));
+  const s = potShares({ potG: 1_000_000, players }, 7);
+  const sum = [...s.values()].reduce((n, v) => n + v, 0);
+  assert.ok(sum <= 1_000_000 && sum > 990_000);
 });

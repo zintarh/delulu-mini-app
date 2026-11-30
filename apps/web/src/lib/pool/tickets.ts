@@ -8,7 +8,23 @@ export const ACTIVE_POT = {
   /** New players' tickets just for being active all 7 days, whatever their stake. */
   newcomerTickets: 5,
   stakeCap: 100_000,
+  /** What one ticket pays (G$). A week pays tickets × this, so a quiet week leaves the rest saved in the vault. */
+  ticketValueG: 1_000,
+  /** Nobody takes more than this in one week (10% of the pot). */
+  maxShareG: 100_000,
+  /** First week the pot pays (Monday, Lagos). Weeks before it were never announced. */
+  firstWeek: "2026-11-30",
 } as const;
+
+/**
+ * Streak bonus: weeks in a row kept 7/7 on a staked card (this week included).
+ * 1 week ×1 · 2 weeks ×1.25 · 3 weeks ×1.5 · 4+ weeks ×2.
+ */
+export const STREAK_MULTIPLIERS: readonly number[] = [1, 1, 1.25, 1.5, 2];
+export function streakMultiplier(weeksInARow: number): number {
+  const w = Math.max(1, Math.floor(weeksInARow || 1));
+  return STREAK_MULTIPLIERS[Math.min(w, STREAK_MULTIPLIERS.length - 1)];
+}
 
 /**
  * Returning players: [minimum stake, tickets] — the biggest row the stake reaches.
