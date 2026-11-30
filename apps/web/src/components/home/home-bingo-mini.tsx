@@ -1,16 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { Check } from "lucide-react";
+import { Camera } from "lucide-react";
 import { BoostCard } from "@/components/bingo/boost-card";
+import { MissionSticker } from "@/components/bingo/mission-stickers";
 import { flexStatus } from "@/components/bingo/bingo-flex-card";
+import { squareTint } from "@/lib/bingo/mission-art";
 import type { BingoCardView, BingoView } from "@/lib/bingo/view";
 import { cn } from "@/lib/utils";
 import { ProofThumb } from "@/components/bingo/proof-thumb";
 
 /**
- * The habit you're on, as one path of days. Kept days are green, today is
- * yellow, the rest wait. The full board is on the Bingo page.
+ * A card you're playing, on Home. Each day is its icon. Today's icon opens
+ * the Bingo page straight into the proof sheet.
  */
 export function HomeBingoMini({
   bingo,
@@ -18,25 +20,30 @@ export function HomeBingoMini({
   slug,
   title,
   today,
+  proofDue = false,
   onBoosted,
 }: {
   bingo?: BingoView;
   card: BingoCardView;
   slug: string;
   title: string;
-  /** Today's square, highlighted. */
+  /** Today's square, when a photo can still go in. */
   today?: number | null;
+  proofDue?: boolean;
   onBoosted?: () => void | Promise<void>;
 }) {
   const squares = card.squares.filter((s) => !s.bonus);
   const required = squares.length;
   const status = flexStatus(card, required);
-  const href = `/bingo/${slug}`;
-  const keptCount = squares.filter((s) => s.state !== "empty" && s.state !== "missed").length;
+  const page = `/bingo/${slug}`;
+  const prove = `${page}?prove=1`;
+  const todaySquare = today != null ? squares.find((s) => s.index === today) : null;
+  const finishing = todaySquare?.state === "confirming";
+
   return (
     <div className="rounded-2xl border border-line bg-white p-4">
       <div className="flex items-center gap-2">
-        <Link href={href} className="min-w-0 flex-1 truncate text-[18px] font-bold leading-tight text-ink no-underline">
+        <Link href={proofDue ? prove : page} className="min-w-0 flex-1 truncate text-[18px] font-bold leading-tight text-ink no-underline">
           {title}
         </Link>
         {bingo ? (
@@ -49,41 +56,43 @@ export function HomeBingoMini({
         ) : null}
       </div>
 
-      <Link href={href} aria-label={`Open ${title}`} className="mt-3 block text-ink no-underline">
-        <span className="flex items-center">
-          {squares.map((sq, i) => {
-            const kept = sq.state !== "empty" && sq.state !== "missed";
-            const missed = sq.state === "missed";
-            const isToday = today === sq.index && sq.state === "empty";
-            return (
-              <span key={sq.index} className="flex min-w-0 flex-1 items-center">
-                {i > 0 ? <span className={cn("h-1 min-w-1 flex-1", kept ? "bg-[#1f9a5b]" : "bg-well")} /> : null}
-                <span
-                  className={cn(
-                    "flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full",
-                    kept && "bg-[#1f9a5b] text-white",
-                    missed && "bg-line",
-                    isToday && "bg-yellow shadow-edge-yellow",
-                    !kept && !missed && !isToday && "bg-well",
-                  )}
-                >
-                  {sq.photoUrl && !missed ? (
-                    <ProofThumb src={sq.photoUrl} px={64} className="h-full w-full object-cover" />
-                  ) : kept ? (
-                    <Check className="h-4 w-4" strokeWidth={3} />
-                  ) : null}
-                </span>
-              </span>
-            );
-          })}
-        </span>
-        <span className="mt-3 flex items-center justify-between gap-2 text-[13px] font-medium">
-          <span className="text-muted-foreground">
-            {keptCount} of {required} kept
-          </span>
-          <span className="rounded-full bg-[#e1f5ea] px-2 py-0.5 text-[12px] font-bold text-[#157041]">{status.label}</span>
-        </span>
-      </Link>
+      <div className="mt-3 grid gap-1.5" style={{ gridTemplateColumns: `repeat(${Math.max(3, required)}, minmax(0, 1fr))` }}>
+        {squares.map((sq) => {
+          const tint = squareTint(sq.index);
+          const isToday = proofDue && today === sq.index;
+          const missed = sq.state === "missed";
+          return (
+            <Link
+              key={sq.index}
+              href={isToday ? prove : page}
+              aria-label={isToday ? `Add today's photo for ${sq.title}` : `Day ${sq.index + 1}: ${sq.title}`}
+              className={cn(
+                "relative flex aspect-square items-center justify-center overflow-hidden rounded-xl no-underline",
+                isToday && "ring-2 ring-[#1f9a5b] ring-offset-2",
+              )}
+              style={{ background: tint.bg }}
+            >
+              {sq.photoUrl && !missed ? (
+                <ProofThumb src={sq.photoUrl} px={200} className="absolute inset-0 h-full w-full object-cover" />
+              ) : (
+                <MissionSticker title={sq.title} size={22} muted={missed} className={cn(!isToday && sq.state === "empty" && "opacity-60")} />
+              )}
+            </Link>
+          );
+        })}
+      </div>
+
+      {proofDue ? (
+        <Link
+          href={prove}
+          className="press-edge mt-3 flex h-11 items-center justify-center gap-2 rounded-2xl bg-yellow text-[14px] font-bold text-ink no-underline shadow-edge-yellow"
+        >
+          <Camera className="h-4 w-4" />
+          {finishing ? "Finish today's photo" : `Add day ${(today ?? 0) + 1} photo`}
+        </Link>
+      ) : (
+        <p className="m-0 mt-3 text-[13px] font-medium text-muted-foreground">{status.label}</p>
+      )}
     </div>
   );
 }

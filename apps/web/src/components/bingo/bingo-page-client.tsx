@@ -2,7 +2,7 @@
 
 import { afterVote } from "@/lib/vote-gate";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Camera, ChevronLeft, Share2, Sparkles, Users } from "lucide-react";
 import { GameButton, Lulu, ShieldBadge } from "@/components/ds";
@@ -66,6 +66,7 @@ function statusLine(b: BingoView) {
 
 export function BingoPageClient({ slug }: { slug: string }) {
   const router = useRouter();
+  const proveOnOpen = useSearchParams().get("prove") === "1";
   const { address } = useAuth();
   const { bingo, setBingo, loading, error, reload } = useBingo(slug);
   const rolling = bingo?.enrollment === "rolling";
@@ -79,6 +80,19 @@ export function BingoPageClient({ slug }: { slug: string }) {
   const [picked, setPicked] = useState<BingoSquareView | null>(null);
   // Opening a square to post a photo goes through the vote gate first (lib/vote-gate.ts).
   const pickSquare = (sq: BingoSquareView | null) => void afterVote(() => setPicked(sq));
+  const proveOpened = useRef(false);
+  useEffect(() => {
+    if (!proveOnOpen || proveOpened.current || !bingo?.me) return;
+    const card = bingo.me;
+    const live = card.phase === "live" && card.status === "active" && !card.missedDay;
+    if (!live || card.todayUsed) return;
+    const target =
+      card.squares.find((sq) => !sq.bonus && sq.state === "confirming") ??
+      card.squares.find((sq) => !sq.bonus && sq.state === "empty" && (!card.dayOrdered || sq.index === card.today));
+    if (!target) return;
+    proveOpened.current = true;
+    pickSquare(target);
+  }, [proveOnOpen, bingo]);
   const [finishOpen, setFinishOpen] = useState(false);
 
   const me = bingo?.me ?? null;
@@ -238,8 +252,13 @@ export function BingoPageClient({ slug }: { slug: string }) {
 
   // One clear next step, always: today's square, come back tomorrow, or what to play next.
   const step = bingoNextStep(bingo, allBingos ?? []);
-  // Today's photo, if it can go in now (the add button under the card).
-  const addTarget = me && myLive ? me.squares.find((sq) => !sq.bonus && availability(sq) === "open") ?? null : null;
+  // Today's photo, if it can go in now — including one that still needs the second signature.
+  const addTarget =
+    me && myLive
+      ? (me.squares.find((sq) => !sq.bonus && sq.state === "confirming") ??
+        me.squares.find((sq) => !sq.bonus && availability(sq) === "open") ??
+        null)
+      : null;
   // Bonus squares aren't on the pinboard (it shows the days); they get their own buttons.
   const openBonus = me && myLive ? me.squares.filter((sq) => sq.bonus && availability(sq) === "open") : [];
 
@@ -293,8 +312,15 @@ export function BingoPageClient({ slug }: { slug: string }) {
 
         {me ? (
           <>
+            {addTarget ? (
+              <GameButton variant="yellow" full size="lg" className="mt-4" onClick={() => pickSquare(addTarget)}>
+                <Camera className="h-5 w-5" /> {addTarget.state === "confirming" ? "Finish today's photo" : `Add day ${addTarget.index + 1} photo`}
+                {addTarget.state !== "confirming" && bingo.rewards.perProof > 0 ? ` · +${fmtG(bingo.rewards.perProof)} G$` : ""}
+              </GameButton>
+            ) : null}
+
             {/* Their card as a pinboard: photos fill it as they go; today's empty square is tappable. */}
-            <section className="mt-5 animate-rise [animation-delay:.08s]">
+            <section className="mt-4 animate-rise [animation-delay:.08s]">
               <BingoCollage
                 card={me}
                 bingoTitle={bingo.title}
@@ -302,7 +328,7 @@ export function BingoPageClient({ slug }: { slug: string }) {
                 mine
                 canPick={(i) => {
                   const sq = me.squares.find((x) => x.index === i);
-                  return !!sq && availability(sq) === "open";
+                  return !!sq && (sq.state === "confirming" || availability(sq) === "open");
                 }}
                 onPick={(i) => {
                   const sq = me.squares.find((x) => x.index === i);
@@ -313,19 +339,13 @@ export function BingoPageClient({ slug }: { slug: string }) {
               <PhotoPrivacySwitch className="mt-3" />
             </section>
 
-            {/* Right under it: the one thing to do now. */}
-            {addTarget ? (
-              <GameButton variant="yellow" full size="lg" className="mt-4" onClick={() => pickSquare(addTarget)}>
-                <Camera className="h-5 w-5" /> Add Day {addTarget.index + 1} photo
-                {bingo.rewards.perProof > 0 ? ` · +${fmtG(bingo.rewards.perProof)} G$` : ""}
-              </GameButton>
-            ) : complete ? (
+            {addTarget && rolling && me ? <StreakFreezeButton attemptId={me.attemptId} onFrozen={reload} /> : null}
+
+            {complete ? (
               <GameButton variant="yellow" full size="lg" className="mt-4" onClick={() => void share()}>
                 <Share2 className="h-5 w-5" /> Flex my BINGO
               </GameButton>
             ) : null}
-
-            {addTarget && rolling && me ? <StreakFreezeButton attemptId={me.attemptId} onFrozen={reload} /> : null}
 
             {openBonus.length > 0 ? (
               <div className="mt-3 flex flex-col gap-2">

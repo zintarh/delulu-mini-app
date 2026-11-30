@@ -24,11 +24,12 @@ const SHUFFLE_HOURS = 6;
 const BIG_CASHBACK = 1_000;
 const maxCashback = (b: BingoView) => Math.max(0, ...b.tiers.map((t) => (typeof t.completionReward === "number" ? t.completionReward : 0)));
 
-export function HomeBingo({ newcomer = false, exclude = null }: { newcomer?: boolean; exclude?: string | null }) {
+export function HomeBingo({ newcomer = false, exclude = null }: { newcomer?: boolean; exclude?: string | string[] | null }) {
   const { bingos: all } = useBingoList();
   const { address } = useAuth();
-  // The Bingo "Your next step" is about isn't shown twice; First Week has its own card at the top of Home.
-  const bingos = all?.filter((b) => b.slug !== exclude && b.slug !== FIRST_WEEK_SLUG) ?? null;
+  const hidden = new Set(exclude == null ? [] : Array.isArray(exclude) ? exclude : [exclude]);
+  // Cards already shown above aren't repeated here. First Week has its own offer.
+  const bingos = all?.filter((b) => !hidden.has(b.slug) && b.slug !== FIRST_WEEK_SLUG) ?? null;
   if (!bingos || bingos.length === 0) return null;
 
   const mine = bingos.filter(playing);

@@ -10,7 +10,7 @@ import { LuluHero } from "@/components/home/lulu-hero";
 import { HomeReadyGate } from "@/components/home/home-ready";
 import { HomeBingo } from "@/components/home/home-bingo";
 import { HomeBingoMini } from "@/components/home/home-bingo-mini";
-import { useHomeNextStep } from "@/components/home/home-next-step";
+import { FIRST_WEEK_SLUG } from "@/lib/bingo/first-week";
 import { HomeFirstWeek } from "@/components/home/home-first-week";
 import { FirstWeekWelcome } from "@/components/home/first-week-welcome";
 import { HomeWalletStrip } from "@/components/home/home-wallet-strip";
@@ -37,7 +37,6 @@ export function HomeDashboard({ className }: HomeDashboardProps) {
   const [restoreTimedOut, setRestoreTimedOut] = useState(false);
   // null until the forfeit lists load.
   const [noForfeits, setNoForfeits] = useState<boolean | null>(null);
-  const next = useHomeNextStep();
   const news = useLuluHomeNews();
   const { bingos, reload: reloadBingos } = useBingoList();
 
@@ -59,7 +58,9 @@ export function HomeDashboard({ className }: HomeDashboardProps) {
   // Signed in: wait for Lulu + your G$ (they report in) and your goals. Everyone: the Bingo list,
   // so its row doesn't pop in and push Home down (the gate still caps the wait).
   const pageDataReady = (address ? noForfeits !== null : true) && bingos !== null;
-  const featured = next?.featuredSlug ? (bingos?.find((b) => b.slug === next.featuredSlug && b.me) ?? null) : null;
+  const playing = (bingos ?? [])
+    .filter((b) => b.me && b.me.status === "active" && !b.me.missedDay && b.me.phase !== "ended" && b.slug !== FIRST_WEEK_SLUG)
+    .sort((a, b) => Number(!!a.me?.todayUsed) - Number(!!b.me?.todayUsed));
 
   return (
     <HomeReadyGate
@@ -75,16 +76,20 @@ export function HomeDashboard({ className }: HomeDashboardProps) {
         {address ? (
           <>
             <LuluHero address={address} extra={news} />
-            {featured?.me ? (
-              <HomeBingoMini
-                bingo={featured}
-                card={featured.me}
-                slug={featured.slug}
-                title={featured.title}
-                today={featured.me.dayOrdered && !featured.me.todayUsed ? featured.me.today : null}
-                onBoosted={reloadBingos}
-              />
-            ) : null}
+            {playing.map((b) =>
+              b.me ? (
+                <HomeBingoMini
+                  key={b.id}
+                  bingo={b}
+                  card={b.me}
+                  slug={b.slug}
+                  title={b.title}
+                  today={b.me.today}
+                  proofDue={!b.me.todayUsed}
+                  onBoosted={reloadBingos}
+                />
+              ) : null,
+            )}
             {/* Balance and the daily claim live in the right column on wide screens. */}
             <HomeWalletStrip className="xl:hidden" />
             <div id="forfeit-day-card" className="flex flex-col gap-5">
@@ -93,7 +98,7 @@ export function HomeDashboard({ className }: HomeDashboardProps) {
             </div>
             {/* Strava-style: what other players kept today, photo first. */}
             <HomeFeed />
-            <HomeBingo exclude={featured?.slug ?? null} />
+            <HomeBingo exclude={playing.map((b) => b.slug)} />
           </>
         ) : (
           <>

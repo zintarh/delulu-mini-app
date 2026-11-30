@@ -107,16 +107,29 @@ export function BingoCollage({
     const sq = bySquare.get(tile.index)!;
     const day = `Day ${tile.index + 1}`;
     if (tile.kind === "photo" && sq.photoUrl) {
-      return (
-        <div className="relative overflow-hidden rounded-[18px] bg-[#e9e7df] shadow-[0_2px_10px_rgba(0,0,0,0.12)]" style={style}>
+      const reopen = onPick && canPick?.(tile.index);
+      const photo = (
+        <>
           <ProofThumb src={sq.photoUrl} px={560} alt={sq.title} className="absolute inset-0 h-full w-full object-cover" />
           <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/65 via-black/20 to-transparent px-2.5 pb-2 pt-6">
             <p className="m-0 truncate text-[11px] font-extrabold leading-tight text-white">{sq.title}</p>
           </div>
           <span className="absolute left-2 top-2 rounded-full bg-white/95 px-2 py-0.5 text-[10px] font-extrabold text-ink shadow-sm">{day}</span>
           {sq.state === "confirming" ? (
-            <span className="absolute right-2 top-2 rounded-full bg-black/55 px-2 py-0.5 text-[10px] font-bold text-white">saving…</span>
+            <span className="absolute right-2 top-2 rounded-full bg-black/55 px-2 py-0.5 text-[10px] font-bold text-white">Tap to finish</span>
           ) : null}
+        </>
+      );
+      if (reopen) {
+        return (
+          <button type="button" onClick={() => onPick(tile.index)} aria-label={`Finish ${day}: ${sq.title}`} className="relative overflow-hidden rounded-[18px] bg-[#e9e7df] text-left shadow-[0_2px_10px_rgba(0,0,0,0.12)]" style={style}>
+            {photo}
+          </button>
+        );
+      }
+      return (
+        <div className="relative overflow-hidden rounded-[18px] bg-[#e9e7df] shadow-[0_2px_10px_rgba(0,0,0,0.12)]" style={style}>
+          {photo}
         </div>
       );
     }
