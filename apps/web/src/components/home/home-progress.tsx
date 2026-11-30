@@ -68,13 +68,14 @@ export function HomeGreeting({ name, address }: { name?: string; address: string
         <h1 className="m-0 min-w-0 text-[28px] font-extrabold leading-tight tracking-[-0.02em]">
           {greetingFor(daypart, name || null)}
         </h1>
-        <HowToEarnLink className="mt-1.5" />
+        {/* Wide screens: these two links live at the foot of the right-hand column. */}
+        <HowToEarnLink className="mt-1.5 xl:hidden" />
       </div>
       <div className="mt-1 flex min-h-5 items-center justify-between gap-3">
         <p className="m-0 min-w-0 text-sm text-muted-foreground">{sub}</p>
         <Link
           href="/how-it-works"
-          className="inline-flex shrink-0 items-center gap-1 text-[12px] font-extrabold text-ink underline decoration-2 underline-offset-2"
+          className="inline-flex shrink-0 items-center gap-1 text-[12px] font-extrabold text-ink underline decoration-2 underline-offset-2 xl:hidden"
         >
           How it works
         </Link>

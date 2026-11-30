@@ -502,7 +502,8 @@ export default function RewardsPage() {
               </GameCard>
 
               {/* The 2-week leaderboard prize and where you stand. */}
-              <LeaderboardPrizeCard className="animate-rise" />
+              {/* Wide screens: the Weekly Pot is in the right-hand column. */}
+              <LeaderboardPrizeCard className="animate-rise xl:hidden" />
 
               {/* Free daily money (GoodDollar UBI) */}
               <RewardsDailyCard />

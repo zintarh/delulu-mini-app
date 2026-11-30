@@ -40,7 +40,7 @@ export function PageBackHeader({
       </div>
       <div className="pt-4">
         {eyebrow ? <span className="label-mono block text-muted-foreground">{eyebrow}</span> : null}
-        <h1 className={cn("m-0 animate-rise text-2xl font-bold leading-[1.2] tracking-[-0.02em]", eyebrow && "mt-1")}>{title}</h1>
+        <h1 className={cn("m-0 animate-rise text-[28px] font-extrabold leading-tight tracking-[-0.02em]", eyebrow && "mt-1")}>{title}</h1>
         {subtitle ? <p className="mt-1 text-sm text-muted-foreground">{subtitle}</p> : null}
       </div>
     </div>

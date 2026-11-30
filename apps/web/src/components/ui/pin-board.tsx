@@ -4,7 +4,7 @@ import { Children, useSyncExternalStore } from "react";
 import { cn } from "@/lib/utils";
 
 const LG = "(min-width: 1024px)";
-const XL = "(min-width: 1280px)";
+const XL = "(min-width: 1600px)"; // with the right-hand column, four only fit on very wide screens
 
 function subscribe(cb: () => void) {
   const lists = [LG, XL].map((q) => window.matchMedia(q));
@@ -12,7 +12,7 @@ function subscribe(cb: () => void) {
   return () => lists.forEach((l) => l.removeEventListener("change", cb));
 }
 
-/** Columns for the screen: 2 on phones and tablets, 3 on laptops, 4 on wide screens (when `wide`). */
+/** Columns for the screen: 2 on phones and tablets, 3 on laptops, 4 on very wide screens (when `wide`). */
 function useColumns(wide: boolean, twoUp: boolean): number {
   return useSyncExternalStore(
     subscribe,
@@ -54,18 +54,18 @@ export function PinBoard({
 }
 
 /**
- * Height rhythm for the i-th card: tall, square-ish, taller… never two identical rows.
+ * Height rhythm for the i-th card (phones and tablets; laptops get one even height so rows line up): tall, square-ish, taller… never two identical rows.
  * Phones get taller shapes: a column there is only ~170px wide, and a squarer
  * card would leave the title and stake line covering most of it.
  */
 const ASPECTS = [
-  "aspect-[3/5] sm:aspect-[3/4]",
-  "aspect-[2/3] sm:aspect-[4/5]",
-  "aspect-[5/8] sm:aspect-[1/1]",
-  "aspect-[4/7] sm:aspect-[2/3]",
-  "aspect-[2/3] sm:aspect-[5/6]",
-  "aspect-[3/5] sm:aspect-[3/4]",
-  "aspect-[5/8] sm:aspect-[4/5]",
-  "aspect-[2/3] sm:aspect-[9/10]",
+  "aspect-[3/5] sm:aspect-[3/4] lg:aspect-[4/5]",
+  "aspect-[2/3] sm:aspect-[4/5] lg:aspect-[4/5]",
+  "aspect-[5/8] sm:aspect-[1/1] lg:aspect-[4/5]",
+  "aspect-[4/7] sm:aspect-[2/3] lg:aspect-[4/5]",
+  "aspect-[2/3] sm:aspect-[5/6] lg:aspect-[4/5]",
+  "aspect-[3/5] sm:aspect-[3/4] lg:aspect-[4/5]",
+  "aspect-[5/8] sm:aspect-[4/5] lg:aspect-[4/5]",
+  "aspect-[2/3] sm:aspect-[9/10] lg:aspect-[4/5]",
 ];
 export const pinAspect = (i: number) => ASPECTS[i % ASPECTS.length];

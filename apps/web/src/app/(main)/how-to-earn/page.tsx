@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePublicRewards } from "@/hooks/use-public-rewards";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Landmark } from "lucide-react";
 import { WatchHowItWorks } from "@/components/how-it-works-video";
 import { MainPage } from "@/components/main-app-header";
 import { PageBackHeader } from "@/components/page-back-header";
@@ -83,17 +83,18 @@ export default function HowToEarnPage() {
     <MainPage>
       <PageBackHeader title="How to earn on Delulu" eyebrow="Real money for showing up" />
       <div className="mx-auto flex max-w-3xl flex-col gap-8 px-5 pb-12 pt-4">
-        {/* Bank withdrawals inside the app aren't live yet (today: by hand, lib/rewards/cash-out.ts). */}
-        <div className="flex animate-rise items-center gap-3 rounded-[20px] border-2 border-ink bg-yellow px-3.5 py-3 text-ink shadow-[0_3px_0_#000]">
-          <span className="text-[26px] leading-none" aria-hidden>
-            🏦
-          </span>
+        {/* Cash-out to a Nigerian bank is live (GoodCash, Rewards → Cash out to bank). */}
+        <Link
+          href="/rewards"
+          className="press-edge flex animate-rise items-center gap-3 rounded-[20px] border-2 border-ink bg-yellow px-3.5 py-3 text-ink no-underline shadow-[0_3px_0_#000]"
+        >
+          <Landmark className="h-6 w-6 shrink-0" strokeWidth={2.2} aria-hidden />
           <span className="min-w-0 flex-1">
-            <span className="block font-extrabold leading-tight">Withdraw to your local bank</span>
-            <span className="mt-0.5 block text-[12px] font-bold text-[#5c4a0a]">e.g. Nigerian banks, straight from the app</span>
+            <span className="block font-extrabold leading-tight">Cash out to your bank</span>
+            <span className="mt-0.5 block text-[12px] font-bold text-[#5c4a0a]">Turn your G$ into naira, straight from Rewards</span>
           </span>
-          <span className="shrink-0 rounded-full bg-ink px-2.5 py-1 text-[11px] font-extrabold uppercase text-yellow">Coming soon</span>
-        </div>
+          <ChevronRight className="h-5 w-5 shrink-0" aria-hidden />
+        </Link>
 
         {/* Proof we pay — live from payout records */}
         <div className="relative animate-rise overflow-hidden rounded-[24px] bg-ink px-4 pb-4 pt-5 text-white shadow-edge-ink">

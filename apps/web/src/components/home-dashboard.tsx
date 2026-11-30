@@ -85,9 +85,12 @@ export function HomeDashboard({ className }: HomeDashboardProps) {
                 onBoosted={reloadBingos}
               />
             ) : null}
-            {/* How to climb (stake more; no G$ → claim daily), then your G$ with the claim. */}
-            <StakeClimbCard compact />
-            <HomeWalletStrip />
+            {/* How to climb (stake more; no G$ → claim daily), then your G$ with the claim.
+                Wide screens show both in the right-hand column instead. */}
+            <div className="flex flex-col gap-5 xl:hidden">
+              <StakeClimbCard compact />
+              <HomeWalletStrip />
+            </div>
             <div id="forfeit-day-card" className="flex flex-col gap-5">
               <FlowStateCard />
               <ForfeitDayCard address={address} onEmptyChange={setNoForfeits} hideEmptyState />

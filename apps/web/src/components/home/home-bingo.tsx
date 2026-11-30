@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { cn } from "@/lib/utils";
 import { BingoBannerCard } from "@/components/bingo/bingo-tile";
 import { useBingoList } from "@/hooks/use-bingo";
 import type { BingoView } from "@/lib/bingo/view";
@@ -46,15 +47,15 @@ export function HomeBingo({ newcomer = false, exclude = null }: { newcomer?: boo
   return (
     <section className="flex flex-col gap-3">
       <div className="flex items-baseline justify-between">
-        <h2 className="font-display text-xl font-extrabold uppercase">{newcomer ? "Bingo" : "Bingos"}</h2>
-        <Link href="/explore" className="label-mono text-[11px] text-muted-foreground no-underline">
-          See all →
+        <h2 className="m-0 text-[20px] font-extrabold tracking-[-0.01em]">{newcomer ? "Pick a Bingo" : "More Bingos"}</h2>
+        <Link href="/explore" className="text-[14px] font-extrabold text-muted-foreground no-underline hover:text-ink">
+          See all
         </Link>
       </div>
-      {/* One swipeable row instead of a tall grid — Home stays short; Explore has them all. */}
-      <div className="-mx-5 flex snap-x snap-mandatory gap-3 overflow-x-auto px-5 pb-1 scrollbar-hide lg:mx-0 lg:px-0">
-        {list.map((b) => (
-          <div key={b.id} className="w-[46%] max-w-[220px] shrink-0 snap-start">
+      {/* Phones: one swipeable row. Desktop: a clean row of three, nothing cut off at the edge. */}
+      <div className="-mx-5 flex snap-x snap-mandatory gap-3 overflow-x-auto px-5 pb-1 scrollbar-hide lg:mx-0 lg:grid lg:grid-cols-3 lg:gap-4 lg:overflow-visible lg:px-0 lg:pb-0">
+        {list.map((b, i) => (
+          <div key={b.id} className={cn("w-[46%] max-w-[220px] shrink-0 snap-start lg:w-auto lg:max-w-none", i >= 3 && "lg:hidden")}>
             <BingoBannerCard bingo={b} pin="aspect-[3/4]" />
           </div>
         ))}

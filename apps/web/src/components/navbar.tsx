@@ -43,7 +43,9 @@ export function Navbar({ onLogoutClick }: NavbarProps) {
   const rewardWaiting = pending > 0n;
 
   return (
-    <header className="app-topbar fixed inset-x-0 top-0 z-50 w-full bg-paper lg:absolute">
+    // Wide screens: the sidebar (profile, notifications) and the right-hand column (streak, G$)
+    // already show everything here, so the bar is hidden there.
+    <header className="app-topbar fixed inset-x-0 top-0 z-50 w-full bg-paper lg:absolute xl:hidden">
       <nav className="mx-auto flex min-h-[66px] max-w-3xl items-center gap-2 px-5 pb-2 pt-[max(1rem,env(safe-area-inset-top,0px))] xl:max-w-3xl">
         {authenticated ? (
           <div className="relative shrink-0">
@@ -66,7 +68,8 @@ export function Navbar({ onLogoutClick }: NavbarProps) {
 
         {authenticated ? (
           <>
-            <Link href="/streaks" aria-label={`${currentStreak} day streak`}>
+            {/* Streak and G$ move to the right-hand column on wide screens. */}
+            <Link href="/streaks" aria-label={`${currentStreak} day streak`} className="xl:hidden">
               <HudPill>
                 <Flame size={20} />
                 {currentStreak}
@@ -74,6 +77,7 @@ export function Navbar({ onLogoutClick }: NavbarProps) {
             </Link>
             <Link
               href="/rewards"
+              className="xl:hidden"
               aria-label={`Rewards${hasG ? `, ${formatGAmount(gNum)} G$` : ""}${rewardWaiting ? ", reward waiting" : ""}`}
             >
               <HudPill className={hasG ? undefined : "px-[9px]"}>

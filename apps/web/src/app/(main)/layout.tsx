@@ -10,6 +10,7 @@ import {
 } from "@/components/main-app-header";
 import { RightPanelProvider } from "@/contexts/right-panel-context";
 import { LogoutSheetProvider } from "@/contexts/logout-sheet-context";
+import { RightRail } from "@/components/rail/right-rail";
 import { OnboardingGiftProvider } from "@/contexts/onboarding-gift-context";
 import { useAuth } from "@/hooks/use-auth";
 import { useRouter } from "next/navigation";
@@ -270,6 +271,8 @@ function MainLayoutShell({ children }: { children: React.ReactNode }) {
             {/* Reserves space so fixed BottomNav never covers scroll content */}
             <MobileBottomNavSpacer />
           </div>
+          {/* Desktop (≥1280px): streak, G$, Weekly Pot and the board stay in view on the right. */}
+          <RightRail />
         </div>
 
         <BottomNav onProfileClick={handleProfileClick} />

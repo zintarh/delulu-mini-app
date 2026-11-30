@@ -86,7 +86,24 @@ export async function GET(request: NextRequest) {
     }
   }
 
+  // ?near=N: the players right around this wallet (N above and below), for the side column.
+  const nearN = Math.min(5, Math.max(0, Number(request.nextUrl.searchParams.get("near") ?? "0") || 0));
+  let near: { rank: number; wallet_address: string; username: string | null; points_total: number }[] | null = null;
+  if (address && nearN > 0) {
+    const idx = enriched.findIndex((row) => row.wallet_address.toLowerCase() === address);
+    if (idx !== -1) {
+      const lo = Math.max(0, idx - nearN);
+      near = enriched.slice(lo, idx + nearN + 1).map((row, i) => ({
+        rank: lo + i + 1,
+        wallet_address: row.wallet_address,
+        username: row.username,
+        points_total: row.points_total,
+      }));
+    }
+  }
+
   return NextResponse.json({
+    near,
     season,
     seasonStartsAt: SEASON_2_POINTS_START_MS,
     window: win,

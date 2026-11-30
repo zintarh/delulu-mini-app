@@ -109,7 +109,7 @@ export function MainAppContent({ children }: { children: React.ReactNode }) {
       className={cn(
         "app-sky min-h-0 flex-1",
         nestedScroll ? "flex flex-col overflow-hidden" : "overflow-y-auto scrollbar-hide",
-        needsMobileNavOffset && "pt-[var(--mobile-top-nav-bar)]",
+        needsMobileNavOffset && "pt-[var(--mobile-top-nav-bar)] xl:pt-0",
       )}
     >
       {children}
