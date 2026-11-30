@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePublicRewards } from "@/hooks/use-public-rewards";
-import { ChevronRight, Landmark } from "lucide-react";
+import { ChevronRight, Landmark, Send } from "lucide-react";
 import { WatchHowItWorks } from "@/components/how-it-works-video";
 import { MainPage } from "@/components/main-app-header";
 import { PageBackHeader } from "@/components/page-back-header";
@@ -18,6 +18,7 @@ import { StakeClimbCard } from "@/components/home/stake-climb-card";
 import { RankUpSection } from "@/components/rank-up";
 import { useStakeRules } from "@/hooks/use-stake-rules";
 import { useAuth } from "@/hooks/use-auth";
+import { COMMUNITY_TELEGRAM_URL, X_HANDLE, X_URL } from "@/lib/support";
 
 const fmt = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 0 });
 
@@ -208,6 +209,40 @@ export default function HowToEarnPage() {
           <p className="m-0 mt-3 text-sm leading-snug text-ink/80">
             Cash your rewards to a Naira bank account on the app.
           </p>
+        </section>
+
+        <section>
+          <h2 className="m-0 mb-3 text-[20px] font-extrabold tracking-[-0.015em]">Follow along</h2>
+          <div className="flex flex-col gap-2.5">
+            <a
+              href={X_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center gap-3 rounded-[20px] border-2 border-line bg-white px-3.5 py-3 text-ink no-underline shadow-edge"
+            >
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-ink text-[18px] font-extrabold text-white">X</span>
+              <span className="min-w-0 flex-1">
+                <span className="block font-extrabold leading-tight">Follow {X_HANDLE}</span>
+                <span className="mt-0.5 block text-[12px] font-semibold leading-snug text-muted-foreground">News and updates on X</span>
+              </span>
+              <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+            </a>
+            <a
+              href={COMMUNITY_TELEGRAM_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center gap-3 rounded-[20px] border-2 border-line bg-white px-3.5 py-3 text-ink no-underline shadow-edge"
+            >
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#229ED9] text-white">
+                <Send className="h-5 w-5" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block font-extrabold leading-tight">Join the Telegram group</span>
+                <span className="mt-0.5 block text-[12px] font-semibold leading-snug text-muted-foreground">Other players, questions, and news</span>
+              </span>
+              <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+            </a>
+          </div>
         </section>
 
         <Link href="/explore" className={cn(gameButtonClass({ full: true }), "no-underline")}>
