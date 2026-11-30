@@ -11,7 +11,7 @@ function StepRow({ n, icon, children }: { n: number; icon: ReactNode; children: 
     <li className="flex animate-rise items-center gap-4" style={{ animationDelay: `${n * 0.08}s` }}>
       <span className="w-[22px] font-display text-3xl font-extrabold leading-none">{n}</span>
       <span className="flex-1 text-[15px]">{children}</span>
-      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-paper">{icon}</span>
+      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-well">{icon}</span>
     </li>
   );
 }
@@ -134,7 +134,7 @@ export function AddToHomeSheet({
     );
   } else {
     body = (
-      <div className="flex items-center gap-4 rounded-2xl bg-paper px-4 py-3">
+      <div className="flex items-center gap-4 rounded-2xl bg-well px-4 py-3">
         <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white shadow-sm">
           <MonitorDown className={`${iconCls} text-ink`} />
         </span>

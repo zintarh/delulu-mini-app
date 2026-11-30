@@ -99,7 +99,7 @@ export function ExportKeySheet({ open, onOpenChange }: { open: boolean; onOpenCh
           </p>
         ) : key ? (
           <>
-            <div className="break-all rounded-2xl border-2 border-ink bg-paper px-3.5 py-3 font-mono text-[12px] leading-relaxed">{key}</div>
+            <div className="break-all rounded-2xl border-2 border-ink bg-well px-3.5 py-3 font-mono text-[12px] leading-relaxed">{key}</div>
             <GameButton variant="ink" full onClick={() => void copy()}>
               {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />} {copied ? "Copied" : "Copy key"}
             </GameButton>

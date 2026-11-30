@@ -197,7 +197,7 @@ export function CampaignQuestRow({
               <span
                 className={cn(
                   "rounded-full px-2.5 py-1 text-[11px] font-bold",
-                  stakeLine.warn ? "bg-orange-soft text-orange" : "bg-paper text-muted-foreground",
+                  stakeLine.warn ? "bg-orange-soft text-orange" : "bg-well text-muted-foreground",
                 )}
               >
                 {stakeLine.text}

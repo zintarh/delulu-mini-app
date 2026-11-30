@@ -201,7 +201,7 @@ export function ProofModal({
           // Desktop: wider and shorter than the phone frame; the success card sizes to its content.
           "relative flex h-full max-h-[100dvh] w-full flex-col overflow-hidden lg:max-h-[88vh] lg:w-[min(600px,calc(100vw-4rem))] lg:max-w-none lg:rounded-[32px]",
           submitSuccess ? "lg:h-auto" : "lg:h-[600px]",
-          capturing ? "bg-[#0F0F0E] text-white" : "bg-paper text-ink",
+          capturing ? "bg-[#0F0F0E] text-white" : "bg-well text-ink",
         )}
       >
         {submitSuccess ? (

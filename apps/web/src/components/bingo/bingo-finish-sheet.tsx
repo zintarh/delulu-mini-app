@@ -124,7 +124,7 @@ export function BingoFinishSheet({
 
         {image ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={image} alt={`${bingo.title} card`} className="mt-4 aspect-[4/5] w-full max-w-[300px] rounded-[22px] border-2 border-ink bg-paper object-cover shadow-[0_4px_0_#000]" />
+          <img src={image} alt={`${bingo.title} card`} className="mt-4 aspect-[4/5] w-full max-w-[300px] rounded-[22px] border-2 border-ink bg-well object-cover shadow-[0_4px_0_#000]" />
         ) : null}
 
         <div className="mt-4 grid w-full grid-cols-2 gap-2">

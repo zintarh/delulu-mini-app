@@ -192,7 +192,7 @@ export default function FlowStateGuidePage() {
               🦊 Or open it in MetaMask
             </a>
           ) : null}
-          <p className="m-0 select-all break-all rounded-xl bg-paper px-3 py-2 font-mono text-[11px] text-muted-foreground">{url}</p>
+          <p className="m-0 select-all break-all rounded-xl bg-well px-3 py-2 font-mono text-[11px] text-muted-foreground">{url}</p>
         </Step>
           </div>
         </details>

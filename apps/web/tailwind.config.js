@@ -34,7 +34,8 @@ module.exports = {
 
         // Redesign palette — docs/redesign/README.md
         ink: { DEFAULT: "#161615", 2: "#2a2a28", 3: "#3a3a37" },
-        paper: "#f7f7f4",
+        paper: "#ffffff", // page background (clean white, 30 Nov 2026)
+        well: "#f4f4f0", // light fill inside cards and sheets
         line: "#e6e6e0",
         faint: "#8a8a83",
         yellow: { DEFAULT: "#f6c324", edge: "#c99a0a", soft: "#fdf1c7", line: "#e5b41c" },

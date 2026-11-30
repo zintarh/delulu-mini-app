@@ -94,7 +94,7 @@ export default function HowItWorksPage() {
           </p>
           <ul className="m-0 mt-3 flex list-none flex-col gap-1.5 p-0">
             {TICKETS.map(([stake, tickets]) => (
-              <li key={stake} className="flex items-center justify-between rounded-xl bg-wash px-3 py-2 text-[14px] font-extrabold">
+              <li key={stake} className="flex items-center justify-between rounded-xl bg-well px-3 py-2 text-[14px] font-extrabold">
                 <span>{fmt(stake)} G$ staked</span>
                 <span className="text-green-edge">{tickets} tickets</span>
               </li>

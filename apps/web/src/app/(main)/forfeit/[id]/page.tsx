@@ -278,7 +278,7 @@ export default function ContractDetailPage() {
               {chain?.active ? (
                 <Link
                   href={`${APP_HOME}?discontinue=${id}`}
-                  className="block px-4 py-3 text-sm font-semibold text-orange no-underline hover:bg-paper"
+                  className="block px-4 py-3 text-sm font-semibold text-orange no-underline hover:bg-well"
                 >
                   Discontinue contract
                 </Link>

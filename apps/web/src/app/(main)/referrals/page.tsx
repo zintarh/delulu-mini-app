@@ -80,7 +80,7 @@ function ReferralRow({ r, ended }: { r: MyReferral; ended: boolean }) {
               key={key}
               className={cn(
                 "flex flex-col items-center gap-1 rounded-xl px-1 py-2 text-center text-[10px] font-semibold leading-tight",
-                done ? "bg-green-soft text-green-edge" : "bg-paper text-muted-foreground",
+                done ? "bg-green-soft text-green-edge" : "bg-well text-muted-foreground",
               )}
             >
               {done ? (

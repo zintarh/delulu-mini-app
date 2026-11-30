@@ -83,7 +83,7 @@ export function BingoPlayers({
                 className={cn(
                   // text-ink: the page behind can be the dark night theme, the rows are always light.
                   "flex w-full items-center gap-3 rounded-2xl border-2 px-3 py-2.5 text-left text-ink transition-colors",
-                  mine ? "border-ink bg-yellow-soft" : "border-line bg-white hover:bg-paper",
+                  mine ? "border-ink bg-yellow-soft" : "border-line bg-white hover:bg-well",
                 )}
               >
                 <span className="w-7 shrink-0 text-center font-display text-[18px] font-extrabold tabular-nums">

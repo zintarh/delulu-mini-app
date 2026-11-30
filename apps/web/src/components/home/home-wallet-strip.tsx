@@ -57,7 +57,7 @@ export function HomeWalletStrip({ className }: { className?: string }) {
       {isClaiming ? <Loader2 className="h-4 w-4 animate-spin" /> : <Gift className="h-4 w-4" />} Claim {fmtG(claimable)} G$
     </button>
   ) : (
-    <span className={btn("bg-paper text-muted-foreground shadow-none")}>
+    <span className={btn("bg-well text-muted-foreground shadow-none")}>
       <Gift className="h-4 w-4" /> {nextLabel(nextClaimTime) ? `Free G$ at ${nextLabel(nextClaimTime)}` : "Claimed today"}
     </span>
   );

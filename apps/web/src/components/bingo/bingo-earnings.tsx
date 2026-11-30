@@ -60,7 +60,7 @@ export function BingoEarnings({ bingo, className }: { bingo: BingoView; classNam
           {open ? (
             <ul className="m-0 mt-2 flex list-none flex-col gap-1 p-0">
               {rows.map((r) => (
-                <li key={r.key} className="flex items-center justify-between rounded-xl bg-paper px-3 py-2 text-[12px]">
+                <li key={r.key} className="flex items-center justify-between rounded-xl bg-well px-3 py-2 text-[12px]">
                   <span className="font-bold">Stake {k(r.stake)} G$</span>
                   <span className="font-extrabold text-green-edge">+{money(r.total)}</span>
                 </li>

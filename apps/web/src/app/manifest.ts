@@ -14,8 +14,8 @@ export default function manifest(): MetadataRoute.Manifest {
     // window instead of stacking new ones.
     // (Next's Manifest type has a stale shape for launch_handler, hence the spread.)
     ...({ launch_handler: { client_mode: ["navigate-existing", "auto"] } } as object),
-    background_color: "#f7f7f4",
-    theme_color: "#f7f7f4",
+    background_color: "#ffffff",
+    theme_color: "#ffffff",
     icons: [
       {
         src: "/favicon_io/android-chrome-192x192.png",

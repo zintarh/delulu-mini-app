@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils";
 /** `glow`: the dark, glowing announcement look (things to do / wins); `sub`: secondary text on that box. */
 const TONE = {
   go: { box: "border-ink bg-ink text-white shadow-[0_4px_0_#000]", icon: Sparkles, iconCls: "bg-yellow text-ink", sub: "text-white/70", glow: "bg-yellow/30" },
-  wait: { box: "border-line bg-white shadow-edge-sm", icon: Clock, iconCls: "bg-paper text-ink", sub: "text-muted-foreground", glow: null },
+  wait: { box: "border-line bg-white shadow-edge-sm", icon: Clock, iconCls: "bg-well text-ink", sub: "text-muted-foreground", glow: null },
   win: { box: "border-green-edge bg-green-edge text-white shadow-[0_4px_0_#0d4a2a]", icon: Trophy, iconCls: "bg-yellow text-ink", sub: "text-white/80", glow: "bg-yellow/30" },
   warn: { box: "border-orange/40 bg-orange-soft shadow-edge-sm", icon: TriangleAlert, iconCls: "bg-white text-orange", sub: "text-muted-foreground", glow: null },
 } as const;

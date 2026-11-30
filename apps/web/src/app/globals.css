@@ -70,7 +70,8 @@ html.delulu-clip [data-app-splash] {
 
   /* Redesign palette (docs/redesign/README.md) */
   --ink: #161615;
-  --paper: #f7f7f4;
+  --paper: #ffffff; /* clean white page (30 Nov 2026) */
+  --well: #f4f4f0; /* light fills inside cards */
   --line: #e6e6e0;
   --yellow-edge: #c99a0a;
   --yellow-soft: #fdf1c7;
@@ -96,7 +97,7 @@ html.delulu-clip [data-app-splash] {
   /* Semantic tokens below are space-separated RGB triplets (not hex) — see
      the comment in tailwind.config.js. Any raw `var(--x)` usage in CSS
      (rather than through a Tailwind class) must wrap it as `rgb(var(--x))`. */
-  --background: 247 247 244;
+  --background: 255 255 255;
   --foreground: 22 22 21;
   --card: 255 255 255;
   --card-foreground: 22 22 21;
@@ -120,7 +121,7 @@ html.delulu-clip [data-app-splash] {
   --chart-3: #2db36f;
   --chart-4: #c23e6e;
   --chart-5: #8a8a83;
-  --sidebar: #f7f7f4;
+  --sidebar: #ffffff;
   --sidebar-foreground: #161615;
   --sidebar-primary: var(--delulu-blue);
   --sidebar-primary-foreground: #ffffff;
@@ -330,7 +331,7 @@ h6 {
 
   /* Home page gradient background - Light version */
   .bg-home-gradient {
-    background: linear-gradient(180deg, #f9f8f4 0%, #dfdfd9 40%, #f9f8f4 100%);
+    background: #ffffff;
   }
 
   .btn-game {
@@ -797,41 +798,12 @@ textarea {
 
 /* ---------- Redesign: motion + pressable surfaces ---------- */
 @layer components {
-  /*
-   * Warm page wash for Home and Explore — our own palette only: yellow-soft up
-   * top, paper through the middle, pink-soft at the bottom, with soft yellow
-   * and pink glows so the dark photo cards pop.
-   */
-  /* Page wash — follows the time of day via html[data-daypart] (lib/daypart).
-     Default (and "day"): bright and sunny. */
+  /* Page background for Home, Explore and the rest: one clean white surface, the
+     same as the header and sidebar (30 Nov 2026 — the yellow/pink daypart washes
+     were retired so the three never mismatch). */
   .bg-wash {
-    background-color: #f7f7f4;
-    background-image:
-      radial-gradient(120% 60% at 100% 0%, rgba(246, 195, 36, 0.28) 0%, rgba(246, 195, 36, 0) 60%),
-      radial-gradient(90% 50% at 0% 100%, rgba(236, 91, 141, 0.16) 0%, rgba(236, 91, 141, 0) 65%),
-      linear-gradient(180deg, #fdf1c7 0%, #f7f7f4 42%, #f7f7f4 62%, #fde6ef 100%);
-    transition: background-color 0.8s ease;
+    background-color: #ffffff;
   }
-
-  /* Dawn: rise and shine — a low peach sun from the top-left. */
-  html[data-daypart="dawn"] .bg-wash {
-    background-color: #faf6ef;
-    background-image:
-      radial-gradient(110% 55% at 0% 0%, rgba(255, 168, 92, 0.34) 0%, rgba(255, 168, 92, 0) 62%),
-      radial-gradient(80% 40% at 100% 8%, rgba(246, 195, 36, 0.22) 0%, rgba(246, 195, 36, 0) 60%),
-      linear-gradient(180deg, #ffe6cc 0%, #fff6e4 30%, #faf6ef 60%, #fdeef0 100%);
-  }
-
-  /* Dusk: golden hour — warm orange into pink and a hint of lilac. */
-  html[data-daypart="dusk"] .bg-wash {
-    background-color: #f8f1f1;
-    background-image:
-      radial-gradient(120% 55% at 100% 0%, rgba(245, 120, 80, 0.3) 0%, rgba(245, 120, 80, 0) 60%),
-      radial-gradient(90% 50% at 0% 100%, rgba(160, 120, 220, 0.18) 0%, rgba(160, 120, 220, 0) 65%),
-      linear-gradient(180deg, #ffd6b8 0%, #fce4dc 30%, #f8f1f1 60%, #efe4f5 100%);
-  }
-
-  /* Night uses the default (day) wash — the dark sky was retired 25 Nov 2026. */
 
   /* Solid bottom "edge" that presses down on tap (cards, buttons, pills) */
   .press-edge {

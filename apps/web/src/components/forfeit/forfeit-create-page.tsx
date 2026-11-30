@@ -289,7 +289,7 @@ function SheetListRow({
           ? "cursor-not-allowed border-border/40 bg-muted/30 opacity-70"
           : selected
             ? "border-ink bg-yellow-soft shadow-[0_3px_0_#161615]"
-            : "border-line bg-white shadow-edge-sm hover:bg-paper",
+            : "border-line bg-white shadow-edge-sm hover:bg-well",
       )}
     >
       {Icon ? (

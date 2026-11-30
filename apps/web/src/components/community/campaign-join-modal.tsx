@@ -138,7 +138,7 @@ export function CampaignJoinModal({
           ) : null}
 
           {info.proofInstructions ? (
-            <div className="mt-3 flex items-start gap-2 rounded-2xl bg-paper px-3 py-2.5">
+            <div className="mt-3 flex items-start gap-2 rounded-2xl bg-well px-3 py-2.5">
               <Target className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" />
               <p className="m-0 text-xs text-muted-foreground">{info.proofInstructions}</p>
             </div>

@@ -11,18 +11,22 @@ import { DaypartSync } from "@/hooks/use-daypart";
 /* Redesign type system — see docs/redesign/README.md. Self-hosted (latin)
    rather than next/font/google so builds never depend on a Google Fonts fetch,
    which intermittently failed on Vercel. */
+/* Nunito everywhere (30 Nov 2026): rounded and friendly, the closest free match to
+   Duolingo's Feather + DIN Round. Display text uses the same font at 900, a touch
+   smaller (size-adjust) since it replaces a tall, narrow headline face. */
 const body = localFont({
-  src: "./fonts/schibsted-grotesk.woff2",
-  weight: "400 800",
+  src: "./fonts/nunito.woff2",
+  weight: "400 1000",
   variable: "--font-body",
   display: "swap",
 });
 
 const display = localFont({
-  src: "./fonts/big-shoulders-display.woff2",
-  weight: "700 900",
+  src: "./fonts/nunito.woff2",
+  weight: "400 1000",
   variable: "--font-display",
   display: "swap",
+  declarations: [{ prop: "size-adjust", value: "88%" }],
 });
 
 const mono = localFont({
@@ -47,7 +51,7 @@ const appUrl = process.env.NEXT_PUBLIC_URL || "http://localhost:3000";
 // — pinned to light here too so native browser chrome (address bar tint,
 // scrollbars) doesn't mismatch the always-light page content.
 export const viewport = {
-  themeColor: "#f7f7f4",
+  themeColor: "#ffffff",
   colorScheme: "light",
 } as const;
 

@@ -118,7 +118,7 @@ export function SwapGuideSheet({ open, onOpenChange, onSend }: { open: boolean; 
             </ol>
           )}
 
-          <p className="m-0 rounded-xl bg-paper px-3 py-2 text-center text-[11px] font-bold text-muted-foreground">
+          <p className="m-0 rounded-xl bg-well px-3 py-2 text-center text-[11px] font-bold text-muted-foreground">
             Never share your key. Delulu will never ask for it.
           </p>
         </div>

@@ -208,7 +208,7 @@ export function SupportModal({
       modalClassName="max-w-md"
     >
       <div className="flex flex-col gap-4 pb-2">
-        <div className="flex items-center gap-3 rounded-[20px] bg-paper px-3.5 py-3">
+        <div className="flex items-center gap-3 rounded-[20px] bg-well px-3.5 py-3">
           <UserAvatar address="0x0000" username={delulu.creator.username} pfpUrl={delulu.creator.pfpUrl} size={40} />
           <div className="min-w-0 flex-1">
             <div className="truncate font-extrabold">{creatorName(delulu)}</div>

@@ -8,5 +8,5 @@ export const CATEGORY_THEME: Record<SupportCategory | "none", { band: string; ic
   personal_development: { band: "bg-pink-soft", icon: "text-pink" },
   finance: { band: "bg-yellow", icon: "text-ink" },
   lifestyle: { band: "bg-orange-soft", icon: "text-orange" },
-  none: { band: "bg-paper", icon: "text-ink" },
+  none: { band: "bg-well", icon: "text-ink" },
 };
