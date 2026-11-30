@@ -304,7 +304,7 @@ export default function FaucetAdminPage() {
               {lowBalance ? <p className="mt-2 text-xs font-semibold text-red-600">Running low — top it up.</p> : null}
             </>
           ) : (
-            <p className="text-sm text-red-600">CELO_FAUCET_PRIVATE_KEY isn&apos;t set on the server.</p>
+            <p className="text-sm text-red-600">GAS_SPONSOR_PRIVATE_KEY isn&apos;t set on the server.</p>
           )}
         </Panel>
 

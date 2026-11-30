@@ -12,9 +12,15 @@ const RPC =
 
 export const faucetPublicClient = createPublicClient({ chain: celo, transport: http(RPC, { retryCount: 2 }) });
 
+/**
+ * The gas faucet signs from its own wallet (GAS_SPONSOR_PRIVATE_KEY), so player
+ * top-ups can never drain the wallet that credits rewards, settles goals and owns
+ * the contracts (CELO_FAUCET_PRIVATE_KEY — the name is historical). Falls back to
+ * that shared wallet only while no sponsor key is set.
+ */
 export function faucetAccount() {
-  const raw = process.env.CELO_FAUCET_PRIVATE_KEY;
-  if (!raw) throw new Error("CELO_FAUCET_PRIVATE_KEY is not configured");
+  const raw = process.env.GAS_SPONSOR_PRIVATE_KEY || process.env.CELO_FAUCET_PRIVATE_KEY;
+  if (!raw) throw new Error("GAS_SPONSOR_PRIVATE_KEY is not configured");
   return privateKeyToAccount((raw.startsWith("0x") ? raw : `0x${raw}`) as `0x${string}`);
 }
 
