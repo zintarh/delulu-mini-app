@@ -24,9 +24,17 @@ function ago(iso: string): string {
   return h < 24 ? `${h}h ago` : `${Math.round(h / 24)}d ago`;
 }
 
+/** The day's task, when it says more than the habit name. */
+function taskLine(it: FeedItem): string | null {
+  const habit = it.bingoTitle.trim().toLowerCase();
+  const task = it.mission?.trim();
+  if (!task || task.toLowerCase() === habit) return null;
+  return task;
+}
+
 /**
- * "Today on Delulu" (Strava-style): the latest kept days from other players,
- * photo first. Six on desktop (two rows of three), four on phones.
+ * "Today on Delulu": one sliding row of what players kept today.
+ * The habit is the headline. The photo is the proof, not the whole card.
  */
 export function HomeFeed({ className }: { className?: string }) {
   const { data, isLoading } = useQuery<{ items: FeedItem[] }>({
@@ -38,53 +46,68 @@ export function HomeFeed({ className }: { className?: string }) {
     },
     staleTime: 60_000,
   });
-  const items = (data?.items ?? []).slice(0, 6);
+  const items = data?.items ?? [];
   if (!isLoading && items.length === 0) return null;
+
+  const cards = isLoading
+    ? Array.from({ length: 4 }, (_, i) => <FeedSkeleton key={i} />)
+    : items.map((it) => <FeedCard key={it.wallet} item={it} />);
 
   return (
     <section className={cn("flex flex-col gap-3", className)} aria-label="Today on Delulu">
       <div className="flex items-baseline justify-between">
         <h2 className="m-0 text-[20px] font-bold tracking-[-0.01em]">Today on Delulu</h2>
-        <Link href="/leaderboard" className="text-[14px] font-bold text-muted-foreground no-underline hover:text-ink">
+        <Link href="/leaderboard" className="text-[14px] font-semibold text-muted-foreground no-underline hover:text-ink">
           Leaderboard
         </Link>
       </div>
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 lg:gap-4">
-        {isLoading
-          ? Array.from({ length: 6 }, (_, i) => (
-              <div key={i} className={cn("aspect-[4/5] animate-pulse rounded-2xl bg-well", i >= 4 && "hidden lg:block")} />
-            ))
-          : items.map((it, i) => (
-              <Link
-                key={it.wallet}
-                href={`/bingo/${it.bingoSlug}`}
-                className={cn(
-                  "group flex flex-col overflow-hidden rounded-2xl border border-line bg-white text-ink no-underline transition-colors hover:border-ink/20",
-                  i >= 4 && "hidden lg:flex",
-                )}
-              >
-                <span className="relative block aspect-[4/5] overflow-hidden bg-well">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={it.photoUrl}
-                    alt={it.mission ? `${it.username}: ${it.mission}` : `${it.username}'s photo`}
-                    loading="lazy"
-                    className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
-                  />
-                  <span className="absolute left-2 top-2 rounded-full bg-white/95 px-2 py-0.5 text-[11px] font-bold">Day {it.day}</span>
-                </span>
-                <span className="flex items-center gap-2 px-3 py-2.5">
-                  <UserAvatar address={it.wallet} username={it.username} pfpUrl={it.pfpUrl} size={28} />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[13px] font-bold">@{it.username}</span>
-                    <span className="block truncate text-[12px] font-semibold text-muted-foreground">
-                      {it.bingoTitle} · {ago(it.at)}
-                    </span>
-                  </span>
-                </span>
-              </Link>
-            ))}
+      <div className="home-feed-viewport -mx-5 overflow-hidden">
+        <div
+          className={cn("flex w-max", items.length > 1 && "home-feed-slide")}
+          style={items.length > 1 ? { animationDuration: `${Math.max(items.length, 4) * 6}s` } : undefined}
+        >
+          <div className="flex gap-3 pl-5 pr-1.5">{cards}</div>
+          {items.length > 1 ? (
+            <div className="home-feed-copy flex gap-3 pl-1.5 pr-5" aria-hidden>
+              {items.map((it) => (
+                <FeedCard key={`${it.wallet}-copy`} item={it} />
+              ))}
+            </div>
+          ) : null}
+        </div>
       </div>
     </section>
   );
+}
+
+function FeedCard({ item }: { item: FeedItem }) {
+  const task = taskLine(item);
+  const name = item.username ?? "someone";
+  return (
+    <Link
+      href={`/bingo/${item.bingoSlug}`}
+      className="flex w-[300px] shrink-0 gap-3 rounded-2xl border border-line bg-white p-3 text-ink no-underline hover:border-ink/20"
+    >
+      <span className="relative h-[84px] w-[72px] shrink-0 overflow-hidden rounded-xl bg-well">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={item.photoUrl} alt="" className="h-full w-full object-cover" />
+      </span>
+      <span className="flex min-w-0 flex-1 flex-col justify-center gap-0.5">
+        <span className="line-clamp-2 text-[16px] font-bold leading-snug">{item.bingoTitle}</span>
+        {task ? <span className="line-clamp-2 text-[13px] font-medium leading-snug text-ink/80">{task}</span> : null}
+        <span className="mt-1 flex items-center gap-1.5 truncate text-[12px] font-medium text-muted-foreground">
+          <UserAvatar address={item.wallet} username={item.username} pfpUrl={item.pfpUrl} size={16} />
+          <span className="truncate">
+            <span className="text-[#157041]">@{name} kept day {item.day}</span>
+            {" · "}
+            {ago(item.at)}
+          </span>
+        </span>
+      </span>
+    </Link>
+  );
+}
+
+function FeedSkeleton() {
+  return <div className="h-[108px] w-[300px] shrink-0 animate-pulse rounded-2xl bg-well" />;
 }

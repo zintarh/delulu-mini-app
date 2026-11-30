@@ -75,7 +75,7 @@ export function HomeGreeting({ name, address }: { name?: string; address: string
         <p className="m-0 min-w-0 text-sm text-muted-foreground">{sub}</p>
         <Link
           href="/how-it-works"
-          className="inline-flex shrink-0 items-center gap-1 text-[13px] font-semibold text-ink underline decoration-2 underline-offset-2 xl:hidden"
+          className="inline-flex shrink-0 items-center gap-1 text-[13px] font-semibold text-muted-foreground no-underline hover:text-ink xl:hidden"
         >
           How it works
         </Link>

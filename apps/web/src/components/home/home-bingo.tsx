@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { cn } from "@/lib/utils";
-import { BingoBannerCard } from "@/components/bingo/bingo-tile";
+import { bingoStatus } from "@/components/bingo/bingo-tile";
 import { useBingoList } from "@/hooks/use-bingo";
 import type { BingoView } from "@/lib/bingo/view";
 import { FIRST_WEEK_SLUG } from "@/lib/bingo/first-week";
+import { fmtG } from "@/lib/bingo/format";
 import { seededShuffle, shuffleWindow } from "@/lib/shuffle";
 import { useAuth } from "@/hooks/use-auth";
 
@@ -52,19 +53,38 @@ export function HomeBingo({ newcomer = false, exclude = null }: { newcomer?: boo
           See all
         </Link>
       </div>
-      {/* Phones: one swipeable row. Desktop: a clean row of three, nothing cut off at the edge. */}
-      <div className="-mx-5 flex snap-x snap-mandatory gap-3 overflow-x-auto px-5 pb-1 scrollbar-hide lg:mx-0 lg:grid lg:grid-cols-3 lg:gap-4 lg:overflow-visible lg:px-0 lg:pb-0">
+      <div className="-mx-5 flex snap-x snap-mandatory gap-3 overflow-x-auto px-5 pb-1 scrollbar-hide lg:mx-0 lg:grid lg:grid-cols-2 lg:gap-3 lg:overflow-visible lg:px-0 lg:pb-0">
         {list.map((b, i) => (
-          <div key={b.id} className={cn("w-[46%] max-w-[220px] shrink-0 snap-start lg:w-auto lg:max-w-none", i >= 3 && "lg:hidden")}>
-            <BingoBannerCard
-              bingo={b}
-              pin="aspect-[3/4]"
-              className={playing(b) ? "shadow-none ring-2 ring-[#1f9a5b]" : "shadow-none"}
-            />
-          </div>
+          <HomeBingoPick key={b.id} bingo={b} className={i >= 4 ? "lg:hidden" : undefined} />
         ))}
       </div>
     </section>
+  );
+}
+
+/** A Bingo on Home: the name, then one line. The board stays on its own page. */
+function HomeBingoPick({ bingo, className }: { bingo: BingoView; className?: string }) {
+  const status = bingoStatus(bingo);
+  const live = playing(bingo);
+  const stakes = bingo.tiers.map((t) => t.stake).filter((n) => n > 0);
+  const stake = stakes.length ? Math.min(...stakes) : NaN;
+  const line = live
+    ? status.text
+    : bingo.joinable && Number.isFinite(stake)
+      ? `${fmtG(stake)} G$ · ${bingo.durationDays} days`
+      : status.text;
+  return (
+    <Link
+      href={`/bingo/${bingo.slug}`}
+      className={cn(
+        "flex w-[200px] shrink-0 snap-start flex-col justify-between rounded-2xl border bg-white p-3.5 text-ink no-underline lg:w-auto",
+        live ? "border-[#1f9a5b]" : "border-line",
+        className,
+      )}
+    >
+      <span className="line-clamp-2 text-[16px] font-bold leading-snug">{bingo.title}</span>
+      <span className={cn("mt-2 text-[13px] font-medium", live ? "text-[#157041]" : "text-muted-foreground")}>{line}</span>
+    </Link>
   );
 }
 

@@ -321,28 +321,6 @@ const TONE_CTA: Record<LuluTone, "yellow" | "ink" | "green" | "line"> = {
   tip: "line",
 };
 
-/** Today's progress as a ring around Lulu. */
-function ProgressRing({ value, done, onDark, burst }: { value: number; done: boolean; onDark: boolean; burst: boolean }) {
-  const r = 52;
-  const c = 2 * Math.PI * r;
-  return (
-    <svg viewBox="0 0 120 120" className={cn("absolute inset-0 h-full w-full -rotate-90", burst && "animate-bounce-in")} aria-hidden>
-      <circle cx="60" cy="60" r={r} fill="none" strokeWidth="7" className={onDark ? "stroke-white/15" : "stroke-ink/10"} />
-      <circle
-        cx="60"
-        cy="60"
-        r={r}
-        fill="none"
-        strokeWidth="7"
-        strokeLinecap="round"
-        strokeDasharray={c}
-        strokeDashoffset={c * (1 - Math.max(0, Math.min(1, value)))}
-        className={cn("transition-[stroke-dashoffset] duration-700 ease-out", done ? "stroke-green" : "stroke-yellow")}
-      />
-    </svg>
-  );
-}
-
 function prefersReducedMotion() {
   return typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 }
@@ -400,8 +378,6 @@ export function LuluHeroView({
   const onDark = false;
   const safeIndex = Math.min(index, Math.max(0, messages.length - 1));
   const msg = messages[safeIndex];
-  const done = total > 0 && kept >= total;
-
   // New top message (e.g. a proof just landed) → show it.
   const topId = messages[0]?.id;
   useEffect(() => setIndex(0), [topId]);
@@ -429,7 +405,7 @@ export function LuluHeroView({
     <section
       aria-label="Lulu"
       className={cn(
-        "relative overflow-hidden rounded-2xl border p-5 transition-colors duration-700",
+        "relative overflow-hidden rounded-2xl border p-4 transition-colors duration-700",
         intro && "animate-rise",
         SKY[sky],
         onDark ? "border-ink-3 text-white" : "border-line text-ink",
@@ -444,39 +420,26 @@ export function LuluHeroView({
       }}
     >
 
-      <div className="relative flex items-center gap-4">
-        {/* Lulu inside today's ring — tap to say hi */}
+      <div className="relative flex items-center gap-3">
         <button
           type="button"
           onClick={tapLulu}
           aria-label="Say hi to Lulu"
-          className="relative h-[120px] w-[120px] shrink-0 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ink"
+          className="relative h-[76px] w-[76px] shrink-0 rounded-full bg-well outline-none focus-visible:ring-2 focus-visible:ring-ink"
         >
-          <ProgressRing value={total > 0 ? kept / total : 0} done={done} onDark={onDark} burst={Boolean(celebrating) || shownExcited} />
           <span
             key={`${poke}:${celebrating ?? ""}:${shownExcited ? msg?.id : ""}`}
-            className={cn("absolute inset-0 flex items-end justify-center pb-4", (poke > 0 || celebrating || shownExcited) && "animate-bounce-in")}
+            className={cn("absolute inset-0 flex items-end justify-center", (poke > 0 || celebrating || shownExcited) && "animate-bounce-in")}
           >
-            <LuluScene weather={mood} wave={Boolean(quip || celebrating || shownExcited)} night={sky === "night"} className="origin-bottom scale-[1.15]" />
+            <LuluScene weather={mood} wave={Boolean(quip || celebrating || shownExcited)} night={sky === "night"} className="origin-bottom scale-[0.82]" />
           </span>
-          {total > 0 ? (
-            <span
-              className={cn(
-                "absolute -bottom-1 left-1/2 -translate-x-1/2 rounded-full px-2.5 py-0.5 text-[11px] font-extrabold tabular-nums shadow-sm",
-                done ? "bg-green text-ink" : "bg-white text-ink",
-              )}
-            >
-              {kept}/{total}
-            </span>
-          ) : null}
         </button>
 
         {/* Speech bubble */}
         {bubble ? (
           <div className="relative min-w-0 flex-1">
-            <span aria-hidden className="absolute -left-[7px] top-6 z-10 h-3.5 w-3.5 rotate-45 rounded-[3px] border-b-2 border-l-2 border-line bg-well" />
-            {/* w-fit: the bubble hugs its words like a chat message instead of filling the row. */}
-            <div className="relative w-fit max-w-full rounded-2xl rounded-tl-md border-2 border-line bg-well px-3 py-2.5 text-ink sm:px-3.5 sm:py-3">
+            <span aria-hidden className="absolute -left-[5px] top-5 z-10 h-2.5 w-2.5 rotate-45 border-b border-l border-line bg-white" />
+            <div className="relative w-fit max-w-full rounded-2xl rounded-tl-md border border-line bg-white px-3 py-2 text-ink">
               <p
                 key={bubble.id}
                 aria-live="polite"

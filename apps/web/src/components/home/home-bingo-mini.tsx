@@ -1,19 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { ChevronRight } from "lucide-react";
+import { Check } from "lucide-react";
 import { BoostCard } from "@/components/bingo/boost-card";
-import { MissionSticker } from "@/components/bingo/mission-stickers";
-import { flexStatus, flexTheme } from "@/components/bingo/bingo-flex-card";
-import { squareTint } from "@/lib/bingo/mission-art";
+import { flexStatus } from "@/components/bingo/bingo-flex-card";
 import type { BingoCardView, BingoView } from "@/lib/bingo/view";
 import { cn } from "@/lib/utils";
 import { ProofThumb } from "@/components/bingo/proof-thumb";
 
 /**
- * Your running Bingo on Home, small: title, day, and the week as one row of
- * mini squares (your photos as they come in, stickers until then). The full
- * board lives on the Bingo page — Home has a lot else to show.
+ * The habit you're on, as one path of days. Kept days are green, today is
+ * yellow, the rest wait. The full board is on the Bingo page.
  */
 export function HomeBingoMini({
   bingo,
@@ -31,19 +28,15 @@ export function HomeBingoMini({
   today?: number | null;
   onBoosted?: () => void | Promise<void>;
 }) {
-  const t = flexTheme(card.tierKey);
   const squares = card.squares.filter((s) => !s.bonus);
   const required = squares.length;
   const status = flexStatus(card, required);
   const href = `/bingo/${slug}`;
-  const live = "#1f9a5b";
+  const keptCount = squares.filter((s) => s.state !== "empty" && s.state !== "missed").length;
   return (
-    <div
-      className="rounded-2xl border-2 p-3"
-      style={{ background: t.bg, color: t.fg, borderColor: live }}
-    >
+    <div className="rounded-2xl border border-line bg-white p-4">
       <div className="flex items-center gap-2">
-        <Link href={href} className="min-w-0 flex-1 truncate text-[17px] font-bold leading-tight no-underline" style={{ color: t.fg }}>
+        <Link href={href} className="min-w-0 flex-1 truncate text-[18px] font-bold leading-tight text-ink no-underline">
           {title}
         </Link>
         {bingo ? (
@@ -56,44 +49,40 @@ export function HomeBingoMini({
         ) : null}
       </div>
 
-      <Link
-        href={href}
-        aria-label={`Open ${title}`}
-        className="mt-2.5 block no-underline transition-transform active:scale-[0.99]"
-        style={{ color: t.fg }}
-      >
-      <div className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${Math.max(3, required)}, minmax(0, 1fr))` }}>
-        {squares.map((sq) => {
-          const tint = squareTint(sq.index);
-          const isToday = today === sq.index && sq.state === "empty";
-          return (
-            <span
-              key={sq.index}
-              className={cn("relative flex aspect-square items-center justify-center overflow-hidden rounded-xl", isToday && "ring-2 ring-offset-1")}
-              style={{ background: tint.bg, ...(isToday ? { ["--tw-ring-color" as string]: live, ["--tw-ring-offset-color" as string]: t.bg } : {}) }}
-            >
-              {sq.photoUrl && sq.state !== "missed" ? (
-                <ProofThumb src={sq.photoUrl} px={200} className="absolute inset-0 h-full w-full object-cover" />
-              ) : (
-                <MissionSticker title={sq.title} size={22} muted={sq.state === "missed"} className={cn(sq.state === "empty" && !isToday && "opacity-60")} />
-              )}
-            </span>
-          );
-        })}
-      </div>
-
-      <div className="mt-2.5 flex items-center gap-2">
-        <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-[#e1f5ea]">
-          <span className="block h-full rounded-full" style={{ width: `${Math.min(100, (card.requiredFilled / Math.max(1, required)) * 100)}%`, background: live }} />
+      <Link href={href} aria-label={`Open ${title}`} className="mt-3 block text-ink no-underline">
+        <span className="flex items-center">
+          {squares.map((sq, i) => {
+            const kept = sq.state !== "empty" && sq.state !== "missed";
+            const missed = sq.state === "missed";
+            const isToday = today === sq.index && sq.state === "empty";
+            return (
+              <span key={sq.index} className="flex min-w-0 flex-1 items-center">
+                {i > 0 ? <span className={cn("h-1 min-w-1 flex-1", kept ? "bg-[#1f9a5b]" : "bg-well")} /> : null}
+                <span
+                  className={cn(
+                    "flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full",
+                    kept && "bg-[#1f9a5b] text-white",
+                    missed && "bg-line",
+                    isToday && "bg-yellow shadow-edge-yellow",
+                    !kept && !missed && !isToday && "bg-well",
+                  )}
+                >
+                  {sq.photoUrl && !missed ? (
+                    <ProofThumb src={sq.photoUrl} px={64} className="h-full w-full object-cover" />
+                  ) : kept ? (
+                    <Check className="h-4 w-4" strokeWidth={3} />
+                  ) : null}
+                </span>
+              </span>
+            );
+          })}
         </span>
-        <span className="text-[14px] font-bold tabular-nums">
-          {card.requiredFilled}/{required}
+        <span className="mt-3 flex items-center justify-between gap-2 text-[13px] font-medium">
+          <span className="text-muted-foreground">
+            {keptCount} of {required} kept
+          </span>
+          <span className="rounded-full bg-[#e1f5ea] px-2 py-0.5 text-[12px] font-bold text-[#157041]">{status.label}</span>
         </span>
-        <span className="shrink-0 rounded-full bg-[#e1f5ea] px-2 py-0.5 text-[11px] font-bold text-[#157041]">
-          {status.label}
-        </span>
-        <ChevronRight className="h-4 w-4 shrink-0 opacity-70" />
-      </div>
       </Link>
     </div>
   );

@@ -66,10 +66,10 @@ export function HomeWalletStrip({ className }: { className?: string }) {
     <section className={cn("rounded-2xl border border-line bg-white p-3.5 text-ink", className)} aria-label="Your G$">
       <div className="flex items-end justify-between gap-3">
         <Link href="/wallet" className="min-w-0 text-ink no-underline">
-          <p className="label-mono m-0 text-[10px] text-muted-foreground">Your G$</p>
-          <p className="m-0 mt-0.5 flex items-center gap-1.5 text-[28px] font-bold leading-none tabular-nums">
-            <Coin size={22} />
+          <p className="m-0 flex items-center gap-1.5 text-[22px] font-bold leading-none tabular-nums">
+            <Coin size={20} />
             {balanceLoading ? "…" : fmtG(balance)}
+            <span className="text-[13px] font-medium text-muted-foreground">G$</span>
           </p>
         </Link>
         {perK ? (

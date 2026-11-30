@@ -537,6 +537,27 @@ h6 {
   display: none;
 }
 
+/* Today on Delulu: one row that keeps sliding. Pause when someone is reading a card. */
+@keyframes home-feed-slide {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+
+.home-feed-slide {
+  animation: home-feed-slide 48s linear infinite;
+}
+
+.home-feed-slide:hover,
+.home-feed-slide:focus-within {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-feed-viewport { overflow-x: auto; }
+  .home-feed-slide { animation: none; }
+  .home-feed-copy { display: none; }
+}
+
 /* Instagram Story style text input */
 textarea::-webkit-scrollbar {
   display: none;
