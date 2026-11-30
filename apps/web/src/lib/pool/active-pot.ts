@@ -8,7 +8,7 @@ type Admin = NonNullable<ReturnType<typeof getSupabaseAdmin>>;
 /**
  * The Weekly Active Pot (25 Nov 2026): everyone who keeps a photo on a
  * STAKED card every Lagos day Monday–Sunday shares ~$100 of G$ a week.
- * Shares are tickets (lib/pool/tickets.ts): new players (first 14 days) get 5
+ * Shares are tickets (lib/pool/tickets.ts): new players (first 7 days) get 5
  * just for being active, more if their stake earns more; returning players
  * earn by stake (1,000 → 5 … 100k → 40) and need 1,000+ to be in at all.
  * Funded from the marketing budget (later also 80% of missed stakes).
@@ -93,7 +93,7 @@ export async function loadPotWeek(admin: Admin, start: string): Promise<PotWeek>
     add(c.creator_wallet, p.resolved_at, g);
   }
 
-  // Newcomers: joined within 14 days of the week's end.
+  // Newcomers: joined within ACTIVE_POT.newcomerDays (7) of the week's end.
   const wallets = [...byWallet.keys()];
   const profiles = await inChunks(wallets, async (chunk) => {
     const { data } = await admin.from("profiles").select("address, created_at").in("address", chunk);

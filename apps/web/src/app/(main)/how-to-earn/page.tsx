@@ -158,7 +158,7 @@ export default function HowToEarnPage() {
               Example: if {fmt(EXAMPLE_TICKETS)} tickets qualify, each ticket is worth {fmt(perTicket)} G$. 5 tickets = {fmt(5 * perTicket)} G$ · 25 tickets = {fmt(25 * perTicket)} G$ · 40 tickets = {fmt(40 * perTicket)} G$.
             </div>
             <p className="m-0 mt-2 text-[11px] font-semibold text-muted-foreground">
-              Returning players need at least 1,000 G$ staked. New players get {ACTIVE_POT.newcomerTickets} tickets in their first 2 weeks, whatever they stake.
+              Returning players need at least 1,000 G$ staked. New players get {ACTIVE_POT.newcomerTickets} tickets in their first {ACTIVE_POT.newcomerDays} days, whatever they stake.
             </p>
           </div>
         </section>

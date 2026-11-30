@@ -3,8 +3,8 @@ export const ACTIVE_POT = {
   weeklyG: 1_000_000,
   /** How the weekly pool is said in dollars on the card people share. */
   weeklyUsd: 100,
-  /** "New" = joined within this many days of the week's end. */
-  newcomerDays: 14,
+  /** "New" = joined within this many days of the week's end (same 7 days as NEWCOMER_WINDOW_DAYS). */
+  newcomerDays: 7,
   /** New players' tickets just for being active all 7 days, whatever their stake. */
   newcomerTickets: 5,
   stakeCap: 100_000,
@@ -12,7 +12,7 @@ export const ACTIVE_POT = {
 
 /**
  * Returning players: [minimum stake, tickets] — the biggest row the stake reaches.
- * Below 1,000 a returning player isn't in the pot: after their first two weeks,
+ * Below 1,000 a returning player isn't in the pot: after their first 7 days,
  * the pot rewards staking higher (25 Nov 2026).
  */
 export const TICKETS: readonly (readonly [number, number])[] = [
@@ -30,7 +30,7 @@ function stakeTickets(stake: number): number {
 }
 
 /**
- * Tickets for a week kept 7/7 on a staked card. New players (first 14 days):
+ * Tickets for a week kept 7/7 on a staked card. New players (first 7 days):
  * at least ACTIVE_POT.newcomerTickets for being active, more if their stake
  * earns more. Returning players: by stake, 0 below 1,000.
  */

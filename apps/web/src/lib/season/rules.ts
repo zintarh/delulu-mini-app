@@ -6,7 +6,7 @@
  *  - Everyone stakes at least 5k G$ to start a Forfeit goal, join a campaign or
  *    play a Bingo. The one 1k way in is "Your First Week" (lib/bingo/first-week),
  *    which pays enough (+ the stake back) to cover a 5k stake afterwards.
- *  - Newcomers (first 2 weeks, ≤ 20 proofs, ≤ 20 active days) can still make
+ *  - Newcomers (first 7 days, ≤ 20 proofs, ≤ 20 active days) can still make
  *    word pledges; regulars can't.
  *  - Nothing new runs longer than 7 days.
  *  - Points per verified proof scale with the stake behind it; under 5k is
@@ -26,7 +26,8 @@ export function isSeason2PointsLive(now: number = Date.now()): boolean {
   return now >= SEASON_2_POINTS_START_MS;
 }
 
-export const NEWCOMER_WINDOW_DAYS = 14;
+/** New players: their first 7 days on the app (100 G$ starter cards, word pledges, pot tickets for showing up). */
+export const NEWCOMER_WINDOW_DAYS = 7;
 export const VETERAN_PROOF_COUNT = 20;
 export const VETERAN_ACTIVE_DAYS = 20;
 

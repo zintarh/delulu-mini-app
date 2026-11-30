@@ -27,10 +27,11 @@ test("points scale with stake, token points under 1k, capped at a 100k stake", (
   assert.equal(seasonPointsForStake(500_000), 10_000);
 });
 
-test("newcomer for 2 weeks unless they pass 20 proofs or 20 days", () => {
+test("newcomer for 7 days unless they pass 20 proofs or 20 days", () => {
   const fresh = { firstSeenMs: live - 3 * DAY, acceptedProofs: 4, activeDays: 3 };
   assert.equal(stakeTierFor(fresh, live), "newcomer");
-  assert.equal(stakeTierFor({ ...fresh, firstSeenMs: live - 14 * DAY }, live), "regular");
+  assert.equal(stakeTierFor({ ...fresh, firstSeenMs: live - 7 * DAY }, live), "regular");
+  assert.equal(stakeTierFor({ ...fresh, firstSeenMs: live - 6 * DAY }, live), "newcomer");
   assert.equal(stakeTierFor({ ...fresh, acceptedProofs: 21 }, live), "regular");
   assert.equal(stakeTierFor({ firstSeenMs: null, acceptedProofs: 0, activeDays: 0 }, live), "newcomer");
 });

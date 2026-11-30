@@ -11,6 +11,10 @@ import { PinBoard, pinAspect } from "@/components/ui/pin-board";
 import { useBingoList } from "@/hooks/use-bingo";
 import { buildSignInUrl, persistSignInRedirect } from "@/lib/auth-redirect";
 import { useAuth } from "@/hooks/use-auth";
+import { useStakeRules } from "@/hooks/use-stake-rules";
+import Link from "next/link";
+import { gameButtonClass } from "@/components/ds";
+import { NEWCOMER_WINDOW_DAYS } from "@/lib/season/rules";
 import { useGoodDollarClaim } from "@/hooks/useGoodDollarClaim";
 import { useTokenBalance } from "@/hooks/use-token-balance";
 import { useTokenApproval } from "@/hooks/use-token-approval";
@@ -170,7 +174,10 @@ export default function PlayPage() {
   const router = useRouter();
   const { address } = useAuth();
   const { bingos } = useBingoList();
-  // New players land here straight after the face check. Top them up to 0.4
+  // 100 G$ starter cards are for a player's first 7 days; after that the minimum stake applies.
+  const { rules: stakeRules, loading: rulesLoading } = useStakeRules(address);
+  const startersClosed = !!address && !rulesLoading && stakeRules.tier === "regular";
+  // New players land here straight after the face check. Top them up to 0.2
   // CELO even when GoodDollar already dropped a little gas.
   useEffect(() => {
     if (!address) return;
@@ -196,21 +203,32 @@ export default function PlayPage() {
         subtitle="Claim today's G$ and join one card for 100 G$. Already claimed, and the G$ is in your wallet? Just join."
       />
       <div className="mx-auto max-w-3xl px-5 pb-12 pt-2">
-        {loading && cards.length === 0 ? (
+        {startersClosed ? (
+          <div className="rounded-[22px] border-2 border-ink bg-yellow p-4 text-ink shadow-[0_4px_0_#000]">
+            <p className="m-0 font-display text-[22px] font-extrabold uppercase leading-tight">Your first {NEWCOMER_WINDOW_DAYS} days are done</p>
+            <p className="m-0 mt-1 text-[14px] font-bold leading-snug">
+              The {STARTER_STAKE} G$ starter cards are for new players. Stake {stakeRules.minStake.toLocaleString("en-US")} G$ or more on a Bingo: a bigger stake earns more points and more Weekly Pot tickets.
+            </p>
+            <Link href="/explore" className={`${gameButtonClass({ full: true })} mt-3 no-underline`}>
+              Pick a Bingo
+            </Link>
+          </div>
+        ) : null}
+        {!startersClosed && loading && cards.length === 0 ? (
           <PinBoard twoUp>
             {STARTER_CARDS.map((s, i) => (
               <div key={s.slug} className={`${pinAspect(i + 1)} animate-pulse rounded-[22px] bg-ink/10`} />
             ))}
           </PinBoard>
         ) : null}
-        {cards.length > 0 ? (
+        {!startersClosed && cards.length > 0 ? (
           <PinBoard twoUp>
             {cards.map((b, i) => (
               <ClaimAndJoin key={b.slug} bingo={b} pin={pinAspect(i + 1)} onDone={goHome} />
             ))}
           </PinBoard>
         ) : null}
-        {!loading && cards.length === 0 ? (
+        {!startersClosed && !loading && cards.length === 0 ? (
           <p className="m-0 text-sm font-semibold text-orange">The starter cards aren't available right now. Try again in a moment.</p>
         ) : null}
       </div>
