@@ -56,7 +56,8 @@ export function Navbar({ onLogoutClick }: NavbarProps) {
             </span>
           </div>
         ) : (
-          <Link href="/" aria-label="Delulu" className="app-wordmark shrink-0 rounded outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          // The sidebar already shows the logo on large screens: only phones and tablets show it here.
+          <Link href="/" aria-label="Delulu" className="app-wordmark shrink-0 rounded outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden">
             <Wordmark size={22} />
           </Link>
         )}
