@@ -1,6 +1,7 @@
 "use client";
 
 import { shrinkProofForUpload } from "@/lib/compress-image";
+import { RankUpLink } from "@/components/rank-up";
 import { MissionSticker } from "@/components/bingo/mission-stickers";
 import { fmtUntil } from "@/lib/bingo/format";
 
@@ -242,6 +243,7 @@ export function BingoProofSheet({
                 }}
               />
             ) : null}
+            <RankUpLink onNavigate={() => onOpenChange(false)} />
             <GameButton variant={nextStep?.cta ? "line" : "ink"} full onClick={() => onOpenChange(false)}>
               Back to my card
             </GameButton>

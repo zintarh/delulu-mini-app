@@ -7,6 +7,7 @@ import { BASE_PROOF_POINTS } from "@/lib/dashboard/campaign-constants";
 import { ProofRewardRow } from "@/components/proof-reward-row";
 import { ProofNextStep } from "@/components/next-step-card";
 import { LeaderboardPrizeCard } from "@/components/leaderboard/prize-card";
+import { RankUpLink } from "@/components/rank-up";
 import { SeasonNotice } from "@/components/season-notice";
 import { LOW_STAKE_POINTS, POINTS_PER_STAKE_DIVISOR, STAKE_PRESETS_REGULAR, isSeason2PointsLive, seasonPointsForStake } from "@/lib/season/rules";
 
@@ -200,6 +201,8 @@ export function ProofSuccessCard({
       <ProofNextStep milestoneIndex={milestoneIndex} milestoneCount={milestoneCount} />
       {/* That photo just moved you on the board — show where you stand. */}
       <LeaderboardPrizeCard className="mt-3" />
+      {/* How the board works: points from the stake, and what changes after week one. */}
+      <RankUpLink className="mt-3" onNavigate={onDone} />
 
       <GameButton
         full
