@@ -277,9 +277,14 @@ export function BingoPageClient({ slug }: { slug: string }) {
     <MainPage className="bg-wash min-h-full">
       <div className="mx-auto max-w-3xl px-5 pb-36 pt-4">
         <div className="flex items-center justify-between">
-          <Link href="/explore" aria-label="Back" className={ICON_BUTTON_CLASS}>
+          <button
+            type="button"
+            aria-label="Back"
+            onClick={() => (window.history.length > 1 ? router.back() : router.push("/home"))}
+            className={ICON_BUTTON_CLASS}
+          >
             <ChevronLeft className="h-5 w-5" strokeWidth={2} />
-          </Link>
+          </button>
           <button type="button" aria-label="Share" onClick={() => void share()} className={ICON_BUTTON_CLASS}>
             <Share2 className="h-[18px] w-[18px]" />
           </button>

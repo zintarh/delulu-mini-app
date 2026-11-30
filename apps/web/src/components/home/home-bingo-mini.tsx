@@ -5,10 +5,8 @@ import { Camera } from "lucide-react";
 import { BoostCard } from "@/components/bingo/boost-card";
 import { MissionSticker } from "@/components/bingo/mission-stickers";
 import { flexStatus } from "@/components/bingo/bingo-flex-card";
-import { squareTint } from "@/lib/bingo/mission-art";
 import type { BingoCardView, BingoView } from "@/lib/bingo/view";
 import { cn } from "@/lib/utils";
-import { ProofThumb } from "@/components/bingo/proof-thumb";
 
 /**
  * A card you're playing, on Home. Each day is its icon. Today's icon opens
@@ -39,6 +37,7 @@ export function HomeBingoMini({
   const prove = `${page}?prove=1`;
   const todaySquare = today != null ? squares.find((s) => s.index === today) : null;
   const finishing = todaySquare?.state === "confirming";
+  const keptCount = squares.filter((s) => s.state === "filled").length;
 
   return (
     <div className="rounded-2xl border border-line bg-white p-4">
@@ -56,30 +55,39 @@ export function HomeBingoMini({
         ) : null}
       </div>
 
-      <div className="mt-3 grid gap-1.5" style={{ gridTemplateColumns: `repeat(${Math.max(3, required)}, minmax(0, 1fr))` }}>
-        {squares.map((sq) => {
-          const tint = squareTint(sq.index);
-          const isToday = proofDue && today === sq.index;
-          const missed = sq.state === "missed";
-          return (
-            <Link
-              key={sq.index}
-              href={isToday ? prove : page}
-              aria-label={isToday ? `Add today's photo for ${sq.title}` : `Day ${sq.index + 1}: ${sq.title}`}
-              className={cn(
-                "relative flex aspect-square items-center justify-center overflow-hidden rounded-xl no-underline",
-                isToday && "ring-2 ring-[#1f9a5b] ring-offset-2",
-              )}
-              style={{ background: tint.bg }}
-            >
-              {sq.photoUrl && !missed ? (
-                <ProofThumb src={sq.photoUrl} px={200} className="absolute inset-0 h-full w-full object-cover" />
-              ) : (
-                <MissionSticker title={sq.title} size={22} muted={missed} className={cn(!isToday && sq.state === "empty" && "opacity-60")} />
-              )}
-            </Link>
-          );
-        })}
+      <div className="mt-3">
+        <div className="mb-2 flex items-center justify-between gap-2 text-[13px] font-semibold">
+          <span>
+            {keptCount} of {required} kept
+          </span>
+          <span className="text-muted-foreground">Day {Math.min(required, (today ?? keptCount) + 1)}</span>
+        </div>
+        <div className="mb-2 h-1.5 overflow-hidden rounded-full bg-well">
+          <div className="h-full rounded-full bg-[#1f9a5b]" style={{ width: `${required ? (keptCount / required) * 100 : 0}%` }} />
+        </div>
+        <div className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${Math.max(3, required)}, minmax(0, 1fr))` }}>
+          {squares.map((sq) => {
+            const done = sq.state === "filled";
+            const missed = sq.state === "missed";
+            const isToday = !done && !missed && today === sq.index;
+            return (
+              <Link
+                key={sq.index}
+                href={isToday ? prove : page}
+                aria-label={isToday ? `Add today's photo for ${sq.title}` : `Day ${sq.index + 1}: ${sq.title}`}
+                className={cn(
+                  "flex aspect-square items-center justify-center rounded-lg border-2 no-underline",
+                  done && "border-[#157041] bg-[#e1f5ea]",
+                  isToday && "border-[#c99a0a] bg-yellow",
+                  missed && "border-line bg-well",
+                  !done && !isToday && !missed && "border-line bg-white",
+                )}
+              >
+                <MissionSticker title={sq.title} size={20} muted={missed} />
+              </Link>
+            );
+          })}
+        </div>
       </div>
 
       {proofDue ? (

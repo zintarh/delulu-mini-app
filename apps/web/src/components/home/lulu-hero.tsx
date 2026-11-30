@@ -18,6 +18,8 @@ import { getActiveMilestone } from "@/lib/community/milestone-submit-eligibility
 import { forfeitProgress, formatStake, getForfeitTerms } from "@/lib/community/campaign-forfeit";
 import { fireConfetti } from "@/lib/celebrate";
 import { useReportHomeReady } from "@/components/home/home-ready";
+import { useBingoList } from "@/hooks/use-bingo";
+import type { BingoView } from "@/lib/bingo/view";
 import { useDaypart } from "@/hooks/use-daypart";
 import { daypartFor, type Daypart } from "@/lib/daypart/daypart";
 import { capitalizeFirst, cn, formatGAmount } from "@/lib/utils";
@@ -321,6 +323,29 @@ const TONE_CTA: Record<LuluTone, "yellow" | "ink" | "green" | "line"> = {
   tip: "line",
 };
 
+const PROOF_SNAP = "delulu:lulu-proofs";
+
+/** Bingo days filled today. A card with today already used still counts if the timestamp is missing. */
+function bingoProofsToday(bingos: BingoView[] | null): number {
+  if (!bingos) return 0;
+  const start = new Date();
+  start.setHours(0, 0, 0, 0);
+  let n = 0;
+  for (const b of bingos) {
+    const me = b.me;
+    if (!me) continue;
+    let counted = 0;
+    for (const sq of me.squares) {
+      if (sq.bonus || sq.state !== "filled" || !sq.filledAt) continue;
+      const at = new Date(sq.filledAt).getTime();
+      if (Number.isFinite(at) && at >= start.getTime()) counted += 1;
+    }
+    if (counted === 0 && me.todayUsed) counted = 1;
+    n += counted;
+  }
+  return n;
+}
+
 function prefersReducedMotion() {
   return typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 }
@@ -590,15 +615,34 @@ export function LuluHero({
     setSeenMissed(next);
   }, [campaigns]);
 
-  // A proof landed while Home is open (goal kept, or a campaign proof counted) → celebrate.
+  // A proof landed (a goal, a Bingo day, or a campaign proof) → Lulu lights up.
+  const { bingos } = useBingoList();
   const campaignProofs = (campaigns ?? []).reduce((n, c) => n + (c.completed_count ?? 0), 0);
-  const last = useRef<{ kept: number; proofs: number } | null>(null);
+  const bingoProofs = bingoProofsToday(bingos);
+  const streakNow = useRef(0);
+  streakNow.current = currentStreak ?? 0;
+  const cheerTimer = useRef<number | null>(null);
+  useEffect(() => () => {
+    if (cheerTimer.current != null) window.clearTimeout(cheerTimer.current);
+  }, []);
   useEffect(() => {
-    if (isLoading || !campaigns) return;
-    const prev = last.current;
-    last.current = { kept, proofs: campaignProofs };
-    if (!prev || (kept <= prev.kept && campaignProofs <= prev.proofs)) return;
-    const streak = currentStreak ?? 0;
+    if (isLoading || !campaigns || bingos == null) return;
+    const day = new Date().toDateString();
+    const snap = { day, kept, proofs: campaignProofs, bingo: bingoProofs };
+    let prev: typeof snap | null = null;
+    try {
+      prev = JSON.parse(window.sessionStorage.getItem(PROOF_SNAP) ?? "null") as typeof snap | null;
+    } catch {
+      prev = null;
+    }
+    try {
+      window.sessionStorage.setItem(PROOF_SNAP, JSON.stringify(snap));
+    } catch {
+      /* private mode */
+    }
+    if (!prev || prev.day !== day) return;
+    if (kept <= prev.kept && campaignProofs <= prev.proofs && bingoProofs <= prev.bingo) return;
+    const streak = streakNow.current;
     setCelebrating(streak >= 2 ? `Kept! ${streak} days in a row. Look at you go.` : "Kept! That's how it's done.");
     if (!prefersReducedMotion()) {
       void fireConfetti();
@@ -608,9 +652,9 @@ export function LuluHero({
         /* not supported */
       }
     }
-    const id = window.setTimeout(() => setCelebrating(null), 4500);
-    return () => window.clearTimeout(id);
-  }, [kept, campaignProofs, isLoading, campaigns, currentStreak]);
+    if (cheerTimer.current != null) window.clearTimeout(cheerTimer.current);
+    cheerTimer.current = window.setTimeout(() => setCelebrating(null), 4500);
+  }, [kept, campaignProofs, bingoProofs, isLoading, campaigns, bingos]);
 
   const pendingReward = Number(formatUnits(pending, 18));
 
@@ -669,7 +713,7 @@ export function LuluHero({
   // second after she appears. After that she never falls back to the skeleton —
   // background refetches just update her.
   const hasShown = useRef(false);
-  const firstLoadDone = !isLoading && !streakLoading && !campaignsLoading && !rewardLoading;
+  const firstLoadDone = !isLoading && !streakLoading && !campaignsLoading && !rewardLoading && bingos != null;
   if (firstLoadDone) hasShown.current = true;
   const ready = hasShown.current;
   useReportHomeReady("lulu", ready);
@@ -680,7 +724,10 @@ export function LuluHero({
 
   if (!ready) return <LuluHeroSkeleton />;
 
-  const weather = luluWeatherFor({ keptToday: total > 0 && kept >= total, daysSinceKept: daysSinceKept ?? null });
+  const weather = luluWeatherFor({
+    keptToday: (total > 0 && kept >= total) || bingoProofs > 0,
+    daysSinceKept: daysSinceKept ?? null,
+  });
   return (
     <LuluHeroView
       weather={weather}
