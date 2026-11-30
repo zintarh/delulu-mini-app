@@ -119,7 +119,7 @@ export function usePostAuthRoute() {
       markGatePassed(address);
       setRouteState("redirecting_home");
       void import("@/components/main-app-header");
-      // Still on the starter cards: top the wallet up to 0.4 CELO. Face-verified
+      // Still on the starter cards: top the wallet up to 0.2 CELO. Face-verified
       // signups used to skip this, so a 0.3 GoodDollar drip was all they got.
       if (isWhitelisted && needsStarter(address)) void requestGasTopup();
       router.replace(needsStarter(address) ? "/play" : target);
