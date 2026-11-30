@@ -65,7 +65,7 @@ export function HomeGreeting({ name, address }: { name?: string; address: string
   return (
     <div className="animate-rise">
       <div className="flex items-start justify-between gap-3">
-        <h1 className="m-0 min-w-0 text-[28px] font-extrabold leading-tight tracking-[-0.02em]">
+        <h1 className="m-0 min-w-0 text-[28px] font-bold leading-tight tracking-[-0.02em]">
           {greetingFor(daypart, name || null)}
         </h1>
         {/* Wide screens: these two links live at the foot of the right-hand column. */}
@@ -75,7 +75,7 @@ export function HomeGreeting({ name, address }: { name?: string; address: string
         <p className="m-0 min-w-0 text-sm text-muted-foreground">{sub}</p>
         <Link
           href="/how-it-works"
-          className="inline-flex shrink-0 items-center gap-1 text-[12px] font-extrabold text-ink underline decoration-2 underline-offset-2 xl:hidden"
+          className="inline-flex shrink-0 items-center gap-1 text-[13px] font-semibold text-ink underline decoration-2 underline-offset-2 xl:hidden"
         >
           How it works
         </Link>

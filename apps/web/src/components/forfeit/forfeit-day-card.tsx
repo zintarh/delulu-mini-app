@@ -511,8 +511,7 @@ function ForfeitTaskCard({
   return (
     <div
       className={cn(
-        "relative flex items-center gap-3 rounded-[20px] border-2 bg-white p-3",
-        "border-line shadow-edge",
+        "relative flex items-center gap-3 rounded-2xl border border-line bg-white p-3",
       )}
     >
       <HabitTile icon={tileIcon} tint={tileTint} />
@@ -520,12 +519,12 @@ function ForfeitTaskCard({
         {href ? (
           <Link
             href={href}
-            className="block truncate text-base font-extrabold text-ink no-underline after:absolute after:inset-0 after:rounded-[18px] after:content-['']"
+            className="block truncate text-base font-bold text-ink no-underline after:absolute after:inset-0 after:rounded-2xl after:content-['']"
           >
             {capitalizeFirst(item.title || "Untitled contract")}
           </Link>
         ) : (
-          <p className="truncate text-base font-extrabold text-ink">{capitalizeFirst(item.title || "Untitled contract")}</p>
+          <p className="truncate text-base font-bold text-ink">{capitalizeFirst(item.title || "Untitled contract")}</p>
         )}
         {outcome === "won" ? (
           <p className="m-0 mt-1 truncate text-xs font-semibold text-muted-foreground">

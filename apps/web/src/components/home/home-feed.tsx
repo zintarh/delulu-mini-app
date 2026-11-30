@@ -44,22 +44,22 @@ export function HomeFeed({ className }: { className?: string }) {
   return (
     <section className={cn("flex flex-col gap-3", className)} aria-label="Today on Delulu">
       <div className="flex items-baseline justify-between">
-        <h2 className="m-0 text-[20px] font-extrabold tracking-[-0.01em]">Today on Delulu</h2>
-        <Link href="/leaderboard" className="text-[14px] font-extrabold text-muted-foreground no-underline hover:text-ink">
+        <h2 className="m-0 text-[20px] font-bold tracking-[-0.01em]">Today on Delulu</h2>
+        <Link href="/leaderboard" className="text-[14px] font-bold text-muted-foreground no-underline hover:text-ink">
           Leaderboard
         </Link>
       </div>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 lg:gap-4">
         {isLoading
           ? Array.from({ length: 6 }, (_, i) => (
-              <div key={i} className={cn("aspect-[4/5] animate-pulse rounded-[20px] bg-well", i >= 4 && "hidden lg:block")} />
+              <div key={i} className={cn("aspect-[4/5] animate-pulse rounded-2xl bg-well", i >= 4 && "hidden lg:block")} />
             ))
           : items.map((it, i) => (
               <Link
                 key={it.wallet}
                 href={`/bingo/${it.bingoSlug}`}
                 className={cn(
-                  "group flex flex-col overflow-hidden rounded-[20px] border-2 border-line bg-white text-ink no-underline transition-colors hover:border-ink/30",
+                  "group flex flex-col overflow-hidden rounded-2xl border border-line bg-white text-ink no-underline transition-colors hover:border-ink/20",
                   i >= 4 && "hidden lg:flex",
                 )}
               >
@@ -71,12 +71,12 @@ export function HomeFeed({ className }: { className?: string }) {
                     loading="lazy"
                     className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
                   />
-                  <span className="absolute left-2 top-2 rounded-full bg-white/95 px-2 py-0.5 text-[11px] font-extrabold">Day {it.day}</span>
+                  <span className="absolute left-2 top-2 rounded-full bg-white/95 px-2 py-0.5 text-[11px] font-bold">Day {it.day}</span>
                 </span>
                 <span className="flex items-center gap-2 px-3 py-2.5">
                   <UserAvatar address={it.wallet} username={it.username} pfpUrl={it.pfpUrl} size={28} />
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[13px] font-extrabold">@{it.username}</span>
+                    <span className="block truncate text-[13px] font-bold">@{it.username}</span>
                     <span className="block truncate text-[12px] font-semibold text-muted-foreground">
                       {it.bingoTitle} · {ago(it.at)}
                     </span>

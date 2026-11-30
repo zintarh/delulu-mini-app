@@ -429,7 +429,7 @@ export function LuluHeroView({
     <section
       aria-label="Lulu"
       className={cn(
-        "relative overflow-hidden rounded-[24px] border-2 p-5 transition-colors duration-700",
+        "relative overflow-hidden rounded-2xl border p-5 transition-colors duration-700",
         intro && "animate-rise",
         SKY[sky],
         onDark ? "border-ink-3 text-white" : "border-line text-ink",
@@ -514,10 +514,10 @@ export function LuluHeroView({
 
       {/* Stats + message dots */}
       <div className="relative mt-4 flex items-center justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-2">
+        <div className="flex min-w-0 items-center gap-2 xl:hidden">
           <Link
             href="/streaks"
-            className={cn("inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[12px] font-extrabold no-underline", onDark ? "bg-white/10 text-white" : "bg-well text-ink")}
+            className={cn("inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[12px] font-semibold no-underline", onDark ? "bg-white/10 text-white" : "bg-well text-ink")}
           >
             <Flame size={16} lit={streak > 0} />
             {streak} day{streak === 1 ? "" : "s"}
@@ -525,7 +525,7 @@ export function LuluHeroView({
           {pendingReward > 0 ? (
             <Link
               href="/rewards"
-              className={cn("inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[12px] font-extrabold no-underline", onDark ? "bg-white/10 text-white" : "bg-well text-ink")}
+              className={cn("inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[12px] font-semibold no-underline", onDark ? "bg-white/10 text-white" : "bg-well text-ink")}
             >
               <Coin size={16} />
               {formatGAmount(pendingReward)}
@@ -564,7 +564,7 @@ export function LuluHeroView({
 }
 
 export function LuluHeroSkeleton() {
-  return <div className="h-[212px] animate-pulse rounded-[28px] border-2 border-line bg-white/60" aria-busy="true" />;
+  return <div className="h-[212px] animate-pulse rounded-2xl border border-line bg-white/60" aria-busy="true" />;
 }
 
 /* ─────────────────────────────── Live data ─────────────────────────────── */

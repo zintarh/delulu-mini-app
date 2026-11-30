@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { formatUnits } from "viem";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronRight, Gift, Loader2, ShieldCheck } from "lucide-react";
+import { FlowStateCard } from "@/components/home/flow-state-card";
 import { Coin, Flame, Trophy } from "@/components/ds";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { usePfps } from "@/hooks/use-profile-pfp";
@@ -43,15 +44,15 @@ export function showsRightRail(pathname: string): boolean {
 }
 
 function Card({ children, className }: { children: React.ReactNode; className?: string }) {
-  return <section className={cn("rounded-[20px] border-2 border-line bg-white p-4", className)}>{children}</section>;
+  return <section className={cn("rounded-2xl border border-line bg-white p-4", className)}>{children}</section>;
 }
 
 function CardTitle({ children, href, action }: { children: React.ReactNode; href?: string; action?: string }) {
   return (
     <div className="mb-3 flex items-center justify-between">
-      <h2 className="m-0 text-[17px] font-extrabold">{children}</h2>
+      <h2 className="m-0 text-[17px] font-bold">{children}</h2>
       {href ? (
-        <Link href={href} className="text-[13px] font-extrabold text-muted-foreground no-underline hover:text-ink">
+        <Link href={href} className="text-[13px] font-semibold text-muted-foreground no-underline hover:text-ink">
           {action ?? "View"}
         </Link>
       ) : null}
@@ -66,18 +67,18 @@ function StatRow({ address }: { address: string }) {
   const balance = Number(formatted) || 0;
   return (
     <div className="grid grid-cols-2 gap-2">
-      <Link href="/streaks" className="flex items-center gap-2 rounded-2xl border-2 border-line bg-white px-3 py-2.5 text-ink no-underline hover:bg-well">
+      <Link href="/streaks" className="flex items-center gap-2 rounded-2xl border border-line bg-white px-3 py-2.5 text-ink no-underline hover:bg-well">
         <Flame size={22} lit={currentStreak > 0} />
         <span className="min-w-0">
-          <span className="block text-[17px] font-extrabold leading-none tabular-nums">{currentStreak}</span>
-          <span className="block text-[12px] font-bold text-muted-foreground">day streak</span>
+          <span className="block text-[17px] font-bold leading-none tabular-nums">{currentStreak}</span>
+          <span className="block text-[12px] font-medium text-muted-foreground">day streak</span>
         </span>
       </Link>
-      <Link href="/rewards" className="flex items-center gap-2 rounded-2xl border-2 border-line bg-white px-3 py-2.5 text-ink no-underline hover:bg-well">
+      <Link href="/rewards" className="flex items-center gap-2 rounded-2xl border border-line bg-white px-3 py-2.5 text-ink no-underline hover:bg-well">
         <Coin size={22} />
         <span className="min-w-0">
-          <span className="block truncate text-[17px] font-extrabold leading-none tabular-nums">{fmtShort(balance)}</span>
-          <span className="block text-[12px] font-bold text-muted-foreground">G$ in wallet</span>
+          <span className="block truncate text-[17px] font-bold leading-none tabular-nums">{fmtShort(balance)}</span>
+          <span className="block text-[12px] font-medium text-muted-foreground">G$ in wallet</span>
         </span>
       </Link>
     </div>
@@ -94,7 +95,7 @@ function ClaimCard() {
   );
   const next = nextClaimTime ? nextClaimTime.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }) : null;
 
-  const button = "flex h-11 w-full items-center justify-center gap-2 rounded-2xl text-[15px] font-extrabold disabled:opacity-60";
+  const button = "flex h-11 w-full items-center justify-center gap-2 rounded-2xl text-[15px] font-bold disabled:opacity-60";
   // GoodDollar's SDK can take a while: show the card once its state is known, never a lasting spinner.
   if (!isInitialized) return null;
   return (
@@ -107,7 +108,7 @@ function ClaimCard() {
       ) : !isWhitelisted ? (
         <>
           <p className="m-0 mb-3 text-[14px] font-semibold text-muted-foreground">One quick face check unlocks free G$ every day.</p>
-          <button type="button" onClick={startFaceCheck} className={cn(button, "press-edge bg-ink text-white shadow-[0_3px_0_#000]")}>
+          <button type="button" onClick={startFaceCheck} className={cn(button, "press-edge bg-ink text-white shadow-edge-ink")}>
             <ShieldCheck className="h-4 w-4" /> Verify to claim
           </button>
         </>
@@ -116,7 +117,7 @@ function ClaimCard() {
           type="button"
           onClick={() => void afterVote(claim)}
           disabled={isClaiming || !sdkReady}
-          className={cn(button, "press-edge bg-green text-white shadow-[0_3px_0_#1d8a52]")}
+          className={cn(button, "press-edge bg-green text-white shadow-edge-green")}
         >
           {isClaiming ? <Loader2 className="h-4 w-4 animate-spin" /> : <Gift className="h-4 w-4" />} Claim {fmt(claimable)} G$
         </button>
@@ -155,7 +156,7 @@ function PotCard({ address }: { address: string | null }) {
         Weekly Pot
       </CardTitle>
       <div className="flex items-baseline gap-2">
-        <span className="text-[28px] font-extrabold leading-none">${ACTIVE_POT.weeklyUsd}</span>
+        <span className="text-[28px] font-bold leading-none">${ACTIVE_POT.weeklyUsd}</span>
         <span className="text-[13px] font-bold text-muted-foreground">{fmt(ACTIVE_POT.weeklyG)} G$ this week</span>
       </div>
       {address && data ? (
@@ -217,9 +218,9 @@ function BoardCard({ address }: { address: string | null }) {
                 key={r.wallet_address}
                 className={cn("flex items-center gap-2.5 rounded-xl px-2 py-1.5", mine && "bg-yellow-soft")}
               >
-                <span className="w-7 shrink-0 text-right text-[13px] font-extrabold tabular-nums text-muted-foreground">{r.rank}</span>
+                <span className="w-7 shrink-0 text-right text-[13px] font-semibold tabular-nums text-muted-foreground">{r.rank}</span>
                 <UserAvatar address={r.wallet_address} username={r.username} pfpUrl={pfps[r.wallet_address.toLowerCase()]} size={32} />
-                <span className="min-w-0 flex-1 truncate text-[14px] font-extrabold">{mine ? "You" : (r.username ?? `${r.wallet_address.slice(0, 6)}…`)}</span>
+                <span className="min-w-0 flex-1 truncate text-[14px] font-bold">{mine ? "You" : (r.username ?? `${r.wallet_address.slice(0, 6)}…`)}</span>
                 <span className="shrink-0 text-[13px] font-bold tabular-nums text-muted-foreground">{fmtShort(r.points_total)} pts</span>
               </li>
             );
@@ -235,15 +236,15 @@ function BoardCard({ address }: { address: string | null }) {
 
 function GuestCard() {
   return (
-    <Card className="border-ink bg-yellow">
+    <Card>
       <span className="float-right -mt-1" aria-hidden>
         <Trophy size={40} />
       </span>
-      <h2 className="m-0 text-[18px] font-extrabold leading-tight">Build a habit, earn G$</h2>
-      <p className="m-0 mt-1.5 text-[14px] font-semibold text-[#5c4a0a]">Pick a habit, post one photo a day, and get paid for showing up.</p>
+      <h2 className="m-0 text-[18px] font-bold leading-tight">Build a habit, earn G$</h2>
+      <p className="m-0 mt-1.5 text-[14px] font-medium text-muted-foreground">Pick a habit, post one photo a day, and get paid for showing up.</p>
       <Link
         href="/sign-in"
-        className="press-edge mt-3 flex h-11 items-center justify-center rounded-2xl bg-ink text-[15px] font-extrabold text-white no-underline shadow-[0_3px_0_#000]"
+        className="press-edge mt-3 flex h-11 items-center justify-center rounded-2xl bg-yellow text-[15px] font-bold text-ink no-underline shadow-edge-yellow"
       >
         Get started
       </Link>
@@ -266,6 +267,7 @@ export function RightRail() {
     >
       {signedIn ? <StatRow address={address!} /> : <GuestCard />}
       {signedIn && !onMoney ? <ClaimCard /> : null}
+      {signedIn ? <FlowStateCard /> : null}
       <PotCard address={signedIn ? address! : null} />
       {onBoard ? null : <BoardCard address={signedIn ? address! : null} />}
       <nav aria-label="More" className="mt-auto grid grid-cols-2 gap-x-4 gap-y-1.5 px-1 text-[13px] font-bold text-muted-foreground">

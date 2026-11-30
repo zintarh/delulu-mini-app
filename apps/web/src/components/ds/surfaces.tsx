@@ -12,14 +12,14 @@ export function GameCard({
   tone?: "default" | "yellow" | "blue" | "green" | "pink";
 }) {
   const tones = {
-    default: "border-line bg-white shadow-edge",
-    yellow: "border-yellow-line bg-yellow-soft shadow-edge-yellow-line",
-    blue: "border-blue-line bg-blue-soft shadow-edge-blue-line",
-    green: "border-green-line bg-[#f2fbf5] shadow-edge-green-line",
-    pink: "border-pink-line bg-pink-soft shadow-edge-pink-line",
+    default: "border-line bg-white",
+    yellow: "border-yellow-line bg-yellow-soft",
+    blue: "border-blue-line bg-blue-soft",
+    green: "border-green-line bg-[#f2fbf5]",
+    pink: "border-pink-line bg-pink-soft",
   } as const;
   return (
-    <div className={cn("rounded-[20px] border-2", tones[tone], className)} {...rest}>
+    <div className={cn("rounded-2xl border", tones[tone], className)} {...rest}>
       {children}
     </div>
   );
@@ -208,7 +208,7 @@ export function SectionHeading({
 }) {
   return (
     <div className={cn("mb-4 flex items-end justify-between gap-3", className)}>
-      <h2 className="m-0 text-[20px] font-extrabold leading-tight tracking-[-0.015em] text-ink">{children}</h2>
+      <h2 className="m-0 text-[20px] font-bold leading-tight tracking-[-0.015em] text-ink">{children}</h2>
       {action ? <div className="shrink-0 text-[13px] font-bold text-ink/70 [&_a:hover]:text-ink [&_a]:no-underline">{action}</div> : null}
     </div>
   );

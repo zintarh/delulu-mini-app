@@ -49,7 +49,7 @@ export function FirstWeekWelcome() {
   return (
     <ResponsiveSheet open={open} onOpenChange={(o) => (o ? setOpen(true) : snooze())} title="Your welcome bonus" hideTitleVisually sheetClassName="rounded-t-3xl pb-10" modalClassName="max-w-md">
       <div className="flex flex-col gap-3 px-4 pb-2 pt-1">
-        <p className="m-0 flex items-center gap-2 font-display text-[24px] font-extrabold uppercase leading-none">
+        <p className="m-0 flex items-center gap-2 text-[24px] font-bold leading-none">
           <Coin size={28} /> Welcome bonus
         </p>
         <p className="m-0 text-[14px] font-semibold leading-snug text-muted-foreground">
@@ -61,7 +61,7 @@ export function FirstWeekWelcome() {
             setOpen(false);
             router.push("/play");
           }}
-          className="press-edge flex h-12 items-center justify-center gap-2 rounded-2xl bg-ink text-[14px] font-extrabold uppercase text-white shadow-[0_3px_0_#000]"
+          className="press-edge flex h-12 items-center justify-center gap-2 rounded-2xl bg-yellow text-[14px] font-bold text-ink shadow-edge-yellow"
         >
           Start my first week <ArrowRight className="h-4 w-4" />
         </button>

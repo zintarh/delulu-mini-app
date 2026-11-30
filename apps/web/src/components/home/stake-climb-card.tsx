@@ -28,7 +28,7 @@ export function StakeClimbCard({ compact = false, className }: { compact?: boole
     return (
       <Link
         href="/how-to-earn#climb"
-        className={cn("flex items-center gap-3 rounded-2xl border-2 border-ink bg-yellow py-2.5 pl-3 pr-2 text-ink no-underline shadow-[0_3px_0_#161615]", className)}
+        className={cn("flex items-center gap-3 rounded-2xl border border-line bg-white py-2.5 pl-3 pr-2 text-ink no-underline", className)}
       >
         <TrendingUp className="h-6 w-6 shrink-0" strokeWidth={2.6} />
         <span className="min-w-0 flex-1">
@@ -43,9 +43,9 @@ export function StakeClimbCard({ compact = false, className }: { compact?: boole
   }
 
   return (
-    <section id="climb" className={cn("scroll-mt-20 rounded-[22px] border-2 border-ink bg-white p-3.5 text-ink shadow-[0_4px_0_#000]", className)} aria-label="Higher stake, higher you climb">
+    <section id="climb" className={cn("scroll-mt-20 rounded-2xl border border-line bg-white p-3.5 text-ink", className)} aria-label="Higher stake, higher you climb">
       <p className="label-mono m-0 text-[10px] text-muted-foreground">How to climb the leaderboard</p>
-      <h2 className="m-0 mt-0.5 font-display text-[22px] font-extrabold uppercase leading-[1.05] tracking-tight">
+      <h2 className="m-0 mt-0.5 text-[22px] font-bold leading-[1.05] tracking-tight">
         Higher stake,
         <br />
         <span className="bg-yellow px-[0.08em]">higher you climb</span>

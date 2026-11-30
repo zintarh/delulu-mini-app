@@ -47,8 +47,8 @@ export function HomeBingo({ newcomer = false, exclude = null }: { newcomer?: boo
   return (
     <section className="flex flex-col gap-3">
       <div className="flex items-baseline justify-between">
-        <h2 className="m-0 text-[20px] font-extrabold tracking-[-0.01em]">{newcomer ? "Pick a Bingo" : "More Bingos"}</h2>
-        <Link href="/explore" className="text-[14px] font-extrabold text-muted-foreground no-underline hover:text-ink">
+        <h2 className="m-0 text-[20px] font-bold tracking-[-0.01em]">{newcomer ? "Pick a Bingo" : "More Bingos"}</h2>
+        <Link href="/explore" className="text-[14px] font-semibold text-muted-foreground no-underline hover:text-ink">
           See all
         </Link>
       </div>
@@ -59,7 +59,7 @@ export function HomeBingo({ newcomer = false, exclude = null }: { newcomer?: boo
             <BingoBannerCard
               bingo={b}
               pin="aspect-[3/4]"
-              className={playing(b) ? "shadow-[0_4px_0_#1f9a5b] ring-2 ring-[#1f9a5b]" : undefined}
+              className={playing(b) ? "shadow-none ring-2 ring-[#1f9a5b]" : "shadow-none"}
             />
           </div>
         ))}

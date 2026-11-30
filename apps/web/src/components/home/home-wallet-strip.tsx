@@ -49,11 +49,11 @@ export function HomeWalletStrip({ className }: { className?: string }) {
       <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
     </span>
   ) : !isWhitelisted ? (
-    <button type="button" onClick={startFaceCheck} className={btn("bg-blue text-white shadow-[0_3px_0_#1f4fb8]")}>
+    <button type="button" onClick={startFaceCheck} className={btn("bg-ink text-white shadow-edge-ink")}>
       <ShieldCheck className="h-4 w-4" /> Verify for free G$
     </button>
   ) : claimable > 0 ? (
-    <button type="button" onClick={() => void afterVote(claim)} disabled={isClaiming || !sdkReady} className={btn("bg-green text-white shadow-[0_3px_0_#1d8a52]")}>
+    <button type="button" onClick={() => void afterVote(claim)} disabled={isClaiming || !sdkReady} className={btn("bg-green text-white shadow-edge-green")}>
       {isClaiming ? <Loader2 className="h-4 w-4 animate-spin" /> : <Gift className="h-4 w-4" />} Claim {fmtG(claimable)} G$
     </button>
   ) : (
@@ -63,11 +63,11 @@ export function HomeWalletStrip({ className }: { className?: string }) {
   );
 
   return (
-    <section className={cn("rounded-[22px] border-2 border-line bg-white p-3.5 text-ink shadow-edge", className)} aria-label="Your G$">
+    <section className={cn("rounded-2xl border border-line bg-white p-3.5 text-ink", className)} aria-label="Your G$">
       <div className="flex items-end justify-between gap-3">
         <Link href="/wallet" className="min-w-0 text-ink no-underline">
           <p className="label-mono m-0 text-[10px] text-muted-foreground">Your G$</p>
-          <p className="m-0 mt-0.5 flex items-center gap-1.5 font-display text-[28px] font-extrabold leading-none tabular-nums">
+          <p className="m-0 mt-0.5 flex items-center gap-1.5 text-[28px] font-bold leading-none tabular-nums">
             <Coin size={22} />
             {balanceLoading ? "…" : fmtG(balance)}
           </p>
@@ -75,13 +75,13 @@ export function HomeWalletStrip({ className }: { className?: string }) {
         {perK ? (
           <p className="m-0 shrink-0 text-right text-[11px] font-semibold text-muted-foreground">
             G$ price
-            <span className="block text-[13px] font-extrabold text-ink">1K G$ ≈ ${perK < 0.1 ? perK.toFixed(3) : perK.toFixed(2)}</span>
+            <span className="block text-[13px] font-semibold text-ink">1K G$ ≈ ${perK < 0.1 ? perK.toFixed(3) : perK.toFixed(2)}</span>
           </p>
         ) : null}
       </div>
       <div className="mt-3 flex gap-2">
         {claimButton}
-        <a href={GET_GD_URL} target="_blank" rel="noopener noreferrer" className={btn("flex-none bg-ink px-4 text-white shadow-[0_3px_0_#000]")}>
+        <a href={GET_GD_URL} target="_blank" rel="noopener noreferrer" className={btn("flex-none border border-line bg-white px-4 text-ink shadow-none")}>
           <ShoppingBag className="h-4 w-4" /> Buy G$
         </a>
       </div>
@@ -90,5 +90,5 @@ export function HomeWalletStrip({ className }: { className?: string }) {
 }
 
 function btn(extra: string) {
-  return cn("press-edge flex h-11 flex-1 items-center justify-center gap-1.5 rounded-2xl text-[13px] font-extrabold no-underline disabled:opacity-70", extra);
+  return cn("press-edge flex h-11 flex-1 items-center justify-center gap-1.5 rounded-2xl text-[13px] font-bold no-underline disabled:opacity-70", extra);
 }

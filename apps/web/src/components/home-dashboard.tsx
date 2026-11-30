@@ -14,7 +14,6 @@ import { useHomeNextStep } from "@/components/home/home-next-step";
 import { HomeFirstWeek } from "@/components/home/home-first-week";
 import { FirstWeekWelcome } from "@/components/home/first-week-welcome";
 import { HomeWalletStrip } from "@/components/home/home-wallet-strip";
-import { StakeClimbCard } from "@/components/home/stake-climb-card";
 import { FlowStateCard } from "@/components/home/flow-state-card";
 import { useLuluHomeNews } from "@/components/home/home-lulu-news";
 import { useBingoList } from "@/hooks/use-bingo";
@@ -86,14 +85,10 @@ export function HomeDashboard({ className }: HomeDashboardProps) {
                 onBoosted={reloadBingos}
               />
             ) : null}
-            {/* How to climb (stake more; no G$ → claim daily), then your G$ with the claim.
-                Wide screens show both in the right-hand column instead. */}
-            <div className="flex flex-col gap-5 xl:hidden">
-              <StakeClimbCard compact />
-              <HomeWalletStrip />
-            </div>
+            {/* Balance and the daily claim live in the right column on wide screens. */}
+            <HomeWalletStrip className="xl:hidden" />
             <div id="forfeit-day-card" className="flex flex-col gap-5">
-              <FlowStateCard />
+              <FlowStateCard className="xl:hidden" />
               <ForfeitDayCard address={address} onEmptyChange={setNoForfeits} hideEmptyState />
             </div>
             {/* Strava-style: what other players kept today, photo first. */}
@@ -102,7 +97,6 @@ export function HomeDashboard({ className }: HomeDashboardProps) {
           </>
         ) : (
           <>
-            <StakeClimbCard compact />
             <HomeFeed />
             <HomeBingo newcomer />
           </>

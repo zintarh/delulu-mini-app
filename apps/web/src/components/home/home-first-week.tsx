@@ -19,11 +19,11 @@ export function HomeFirstWeek({ guest = false, hidden = false }: { guest?: boole
   return (
     <Link
       href={href}
-      className="press-edge flex items-center justify-between gap-3 rounded-[22px] border-2 border-ink bg-yellow px-4 py-3.5 text-ink no-underline shadow-[0_4px_0_#000]"
+      className="press-edge flex items-center justify-between gap-3 rounded-2xl bg-yellow px-4 py-3.5 text-ink no-underline shadow-edge-yellow"
     >
       <span>
-        <span className="block text-[15px] font-extrabold">Start my first week</span>
-        <span className="mt-0.5 block text-[12px] font-semibold leading-snug text-[#5c4a0a]">Four cards, 100 G$ each. Claim today&apos;s G$ and join, or join with the G$ you already have.</span>
+        <span className="block text-[15px] font-bold">Start my first week</span>
+        <span className="mt-0.5 block text-[13px] font-medium leading-snug text-[#5c4a0a]">Four cards, 100 G$ each. Claim today&apos;s G$ and join, or join with the G$ you already have.</span>
       </span>
       <ArrowRight className="h-5 w-5 shrink-0" />
     </Link>

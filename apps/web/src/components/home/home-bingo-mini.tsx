@@ -39,11 +39,11 @@ export function HomeBingoMini({
   const live = "#1f9a5b";
   return (
     <div
-      className="rounded-[22px] border-2 p-3"
-      style={{ background: t.bg, color: t.fg, borderColor: live, boxShadow: `0 4px 0 ${live}` }}
+      className="rounded-2xl border-2 p-3"
+      style={{ background: t.bg, color: t.fg, borderColor: live }}
     >
       <div className="flex items-center gap-2">
-        <Link href={href} className="min-w-0 flex-1 truncate font-display text-[18px] font-extrabold uppercase leading-none no-underline" style={{ color: t.fg }}>
+        <Link href={href} className="min-w-0 flex-1 truncate text-[17px] font-bold leading-tight no-underline" style={{ color: t.fg }}>
           {title}
         </Link>
         {bingo ? (
@@ -51,7 +51,7 @@ export function HomeBingoMini({
             bingo={bingo}
             onBoosted={onBoosted ?? (() => undefined)}
             label="Top up"
-            className="h-8 px-2.5 text-[11px] shadow-[0_2px_0_#1f9a5b]"
+            className="h-8 border-line px-2.5 text-[11px] shadow-none"
           />
         ) : null}
       </div>
@@ -86,10 +86,10 @@ export function HomeBingoMini({
         <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-[#e1f5ea]">
           <span className="block h-full rounded-full" style={{ width: `${Math.min(100, (card.requiredFilled / Math.max(1, required)) * 100)}%`, background: live }} />
         </span>
-        <span className="font-display text-[14px] font-extrabold tabular-nums">
+        <span className="text-[14px] font-bold tabular-nums">
           {card.requiredFilled}/{required}
         </span>
-        <span className="shrink-0 rounded-full bg-[#e1f5ea] px-2 py-0.5 text-[10px] font-extrabold uppercase text-[#157041]">
+        <span className="shrink-0 rounded-full bg-[#e1f5ea] px-2 py-0.5 text-[11px] font-bold text-[#157041]">
           {status.label}
         </span>
         <ChevronRight className="h-4 w-4 shrink-0 opacity-70" />

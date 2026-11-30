@@ -1,20 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { Coin } from "@/components/ds";
 import { cn } from "@/lib/utils";
 
-/** Small, bright pill from Home to /how-to-earn — sits beside the greeting, takes no row of its own. */
+/** Quiet link beside the greeting. The full explanation lives on How to earn. */
 export function HowToEarnLink({ className }: { className?: string }) {
   return (
-    <Link
-      href="/how-to-earn"
-      className={cn(
-        "press-edge group inline-flex shrink-0 animate-bounce-in items-center gap-1.5 rounded-full border-2 border-yellow-line bg-yellow py-1 pl-1.5 pr-3 text-[12px] font-extrabold text-ink no-underline shadow-edge-yellow-line",
-        className,
-      )}
-    >
-      <Coin size={18} className="transition-transform group-hover:rotate-12" />
+    <Link href="/how-to-earn" className={cn("mt-2 shrink-0 text-[13px] font-bold text-muted-foreground no-underline hover:text-ink", className)}>
       How to earn
     </Link>
   );
