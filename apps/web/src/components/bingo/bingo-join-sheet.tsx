@@ -266,7 +266,7 @@ export function BingoJoinSheet({
       onOpenChange={(o) => !busy && onOpenChange(o)}
       title={rolling ? `Start ${bingo.title}` : `Join ${bingo.title}`}
       sheetClassName="rounded-t-3xl pb-10"
-      modalClassName="max-w-md"
+      modalClassName="max-w-xl"
     >
       <div className="flex flex-col gap-4 px-5 pt-1">
         {!rolling && bingo.cycle?.phase === "upcoming" ? (

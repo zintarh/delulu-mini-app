@@ -56,7 +56,11 @@ export function HomeBingo({ newcomer = false, exclude = null }: { newcomer?: boo
       <div className="-mx-5 flex snap-x snap-mandatory gap-3 overflow-x-auto px-5 pb-1 scrollbar-hide lg:mx-0 lg:grid lg:grid-cols-3 lg:gap-4 lg:overflow-visible lg:px-0 lg:pb-0">
         {list.map((b, i) => (
           <div key={b.id} className={cn("w-[46%] max-w-[220px] shrink-0 snap-start lg:w-auto lg:max-w-none", i >= 3 && "lg:hidden")}>
-            <BingoBannerCard bingo={b} pin="aspect-[3/4]" />
+            <BingoBannerCard
+              bingo={b}
+              pin="aspect-[3/4]"
+              className={playing(b) ? "shadow-[0_4px_0_#1f9a5b] ring-2 ring-[#1f9a5b]" : undefined}
+            />
           </div>
         ))}
       </div>

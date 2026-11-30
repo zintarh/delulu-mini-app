@@ -246,7 +246,7 @@ export function CheerPrompt({ contest, onPick }: { contest: CheerContest | undef
   }, [show]);
   if (!contest) return null;
   return (
-    <ResponsiveSheet open={open} onOpenChange={setOpen} title="Cheer someone" hideTitleVisually sheetClassName="rounded-t-3xl pb-10" modalClassName="max-w-sm">
+    <ResponsiveSheet open={open} onOpenChange={setOpen} title="Cheer someone" hideTitleVisually sheetClassName="rounded-t-3xl pb-10" modalClassName="max-w-xl">
       <div className="flex flex-col items-center gap-2 px-5 pb-2 pt-2 text-center">
         <div className="flex items-end">
           <Lulu size={96} mood="kept" wave />

@@ -212,7 +212,7 @@ export function BingoProofSheet({
       onOpenChange={(o) => !busy && onOpenChange(o)}
       title={square?.title ?? "Bingo square"}
       sheetClassName="rounded-t-3xl pb-10"
-      modalClassName="max-w-md"
+      modalClassName="max-w-xl"
     >
       <input ref={cameraRef} type="file" accept="image/*" capture="environment" className="sr-only" onChange={(e) => choose(e.target.files?.[0])} />
       <input ref={galleryRef} type="file" accept="image/*" className="sr-only" onChange={(e) => choose(e.target.files?.[0])} />

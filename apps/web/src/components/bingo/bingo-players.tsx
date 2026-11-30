@@ -150,11 +150,11 @@ export function BingoPlayers({
         onOpenChange={(o) => !o && setOpen(null)}
         title={open ? `${open.username ? `@${open.username}` : "Player"}'s card` : "Card"}
         sheetClassName="rounded-t-3xl pb-10"
-        modalClassName="max-w-md"
+        modalClassName="max-w-2xl p-5"
       >
         {open ? (
-          <div className="px-4 pb-2 pt-1">
-            <BingoCollage card={open} bingoTitle={bingoTitle} required={required} mine={open.attemptId === myAttemptId} />
+          <div className="pb-2 pt-1">
+            <BingoCollage card={open} bingoTitle={bingoTitle} required={required} mine={open.attemptId === myAttemptId} columns={2} />
             {/* Every card is one tap from a cheer — the vote in this week's Best card contest. */}
             {/* Private cards can't be seen, so they sit out the cheer contest. */}
             {open.photosPrivate ? null : (

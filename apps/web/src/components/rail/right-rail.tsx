@@ -137,7 +137,7 @@ type PotView = {
   me: { days: string[]; keptToday: boolean; estimate: number; tickets: number; onTrack: boolean; streakWeeks?: number } | null;
 };
 
-/** This week's pot: days kept Mon–Sun and what you'd get if you keep going. */
+/** This week's pot, and what you'd get if you keep going. */
 function PotCard({ address }: { address: string | null }) {
   const { data } = useQuery<PotView>({
     queryKey: ["rail-pot", address],
@@ -148,16 +148,6 @@ function PotCard({ address }: { address: string | null }) {
     },
     staleTime: 60_000,
   });
-  const days = useMemo(() => {
-    if (!data) return [];
-    const out: { day: string; kept: boolean; future: boolean }[] = [];
-    const today = new Date(Date.now() + 3_600_000).toISOString().slice(0, 10);
-    for (let i = 0; i < 7; i++) {
-      const d = new Date(Date.parse(`${data.start}T00:00:00Z`) + i * 86_400_000).toISOString().slice(0, 10);
-      out.push({ day: d, kept: !!data.me?.days.includes(d), future: d > today });
-    }
-    return out;
-  }, [data]);
 
   return (
     <Card>
@@ -169,21 +159,7 @@ function PotCard({ address }: { address: string | null }) {
         <span className="text-[13px] font-bold text-muted-foreground">{fmt(ACTIVE_POT.weeklyG)} G$ this week</span>
       </div>
       {address && data ? (
-        <>
-          <div className="mt-3 grid grid-cols-7 gap-1.5" aria-label={`${data.me?.days.length ?? 0} of 7 days kept this week`}>
-            {days.map((d, i) => (
-              <span key={d.day} className="flex flex-col items-center gap-1">
-                <span
-                  className={cn(
-                    "h-7 w-full rounded-lg",
-                    d.kept ? "bg-green" : d.future ? "bg-well" : "border-2 border-dashed border-line bg-white",
-                  )}
-                />
-                <span className="text-[11px] font-bold text-muted-foreground">{"MTWTFSS"[i]}</span>
-              </span>
-            ))}
-          </div>
-          <p className="m-0 mt-3 text-[14px] font-semibold text-muted-foreground">
+        <p className="m-0 mt-3 text-[14px] font-semibold text-muted-foreground">
             {data.me && data.me.estimate > 0 ? (
               <>
                 On track for about <b className="text-ink">{fmt(data.me.estimate)} G$</b> on Monday.
@@ -191,8 +167,7 @@ function PotCard({ address }: { address: string | null }) {
             ) : (
               <>Keep a photo every day on a staked card to earn a share.</>
             )}
-          </p>
-        </>
+        </p>
       ) : (
         <p className="m-0 mt-2 text-[14px] font-semibold text-muted-foreground">Keep a photo every day on a staked card. Paid every Monday.</p>
       )}

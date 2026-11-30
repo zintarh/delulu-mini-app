@@ -155,7 +155,7 @@ export function BoostCard({
       >
         {label}
       </button>
-      <ResponsiveSheet open={open} onOpenChange={(o) => !busy && setOpen(o)} title="Top up your stake" sheetClassName="rounded-t-3xl pb-10" modalClassName="max-w-md">
+      <ResponsiveSheet open={open} onOpenChange={(o) => !busy && setOpen(o)} title="Top up your stake" sheetClassName="rounded-t-3xl pb-10" modalClassName="max-w-xl">
         <div className="flex flex-col gap-3 px-5 pt-1">
           <p className="m-0 text-[13px] font-semibold text-muted-foreground">
             Add at least {MIN_TOP_UP_G.toLocaleString("en-US")} G$ from your wallet. The higher your stake, the higher your reward. You have {k(balance)} G$.

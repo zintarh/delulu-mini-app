@@ -58,7 +58,7 @@ export function isNavHrefActive(pathname: string, href: string) {
 const coreNavItems = (): MainNavItem[] => [
   { icon: Home, label: "Home", href: APP_HOME, action: "home" },
   { icon: Compass, label: "Missions", href: "/explore", action: "explore" },
-  { icon: Plus, label: "New delulu", href: "/forfeit", action: "forfeit" },
+  { icon: Plus, label: "Create", href: "/forfeit", action: "forfeit" },
 ];
 
 export function getRewardsNavItem(): MainNavItem {

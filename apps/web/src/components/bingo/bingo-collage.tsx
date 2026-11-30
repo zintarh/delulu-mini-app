@@ -37,6 +37,8 @@ export function BingoCollage({
   canPick,
   onPick,
   titleAside,
+  /** Column count. The page uses 4 on desktop so the card stays short; a modal should pass 2 so the squares stay big. */
+  columns: columnCount,
   className,
 }: {
   card: BingoCardView;
@@ -48,6 +50,7 @@ export function BingoCollage({
   onPick?: (squareIndex: number) => void;
   /** Sits on the right of the card title (top up). */
   titleAside?: ReactNode;
+  columns?: number;
   className?: string;
 }) {
   const t = flexTheme(card.tierKey);
@@ -58,7 +61,7 @@ export function BingoCollage({
   // gap-2 (8px) on a ~170px column ≈ 0.05. Desktop: 4 shorter columns, so the whole card
   // fits on screen with the players below it.
   const wide = useIsDesktop();
-  const columns = collageColumns(squares, { withScore: true, gapRatio: 0.05, columns: wide ? 4 : 2 });
+  const columns = collageColumns(squares, { withScore: true, gapRatio: 0.05, columns: columnCount ?? (wide ? 4 : 2) });
 
   const Tile = ({ tile }: { tile: CollageTile }) => {
     const style = { aspectRatio: `1 / ${tile.h}` };

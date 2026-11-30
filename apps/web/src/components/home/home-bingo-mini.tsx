@@ -36,10 +36,11 @@ export function HomeBingoMini({
   const required = squares.length;
   const status = flexStatus(card, required);
   const href = `/bingo/${slug}`;
+  const live = "#1f9a5b";
   return (
     <div
-      className="rounded-[22px] border-2 p-3 shadow-[0_4px_0_#161615]"
-      style={{ background: t.bg, color: t.fg, borderColor: t.frame }}
+      className="rounded-[22px] border-2 p-3"
+      style={{ background: t.bg, color: t.fg, borderColor: live, boxShadow: `0 4px 0 ${live}` }}
     >
       <div className="flex items-center gap-2">
         <Link href={href} className="min-w-0 flex-1 truncate font-display text-[18px] font-extrabold uppercase leading-none no-underline" style={{ color: t.fg }}>
@@ -50,7 +51,7 @@ export function HomeBingoMini({
             bingo={bingo}
             onBoosted={onBoosted ?? (() => undefined)}
             label="Top up"
-            className="h-8 px-2.5 text-[11px] shadow-[0_2px_0_#161615]"
+            className="h-8 px-2.5 text-[11px] shadow-[0_2px_0_#1f9a5b]"
           />
         ) : null}
       </div>
@@ -69,7 +70,7 @@ export function HomeBingoMini({
             <span
               key={sq.index}
               className={cn("relative flex aspect-square items-center justify-center overflow-hidden rounded-xl", isToday && "ring-2 ring-offset-1")}
-              style={{ background: tint.bg, ...(isToday ? { ["--tw-ring-color" as string]: t.fg, ["--tw-ring-offset-color" as string]: t.bg } : {}) }}
+              style={{ background: tint.bg, ...(isToday ? { ["--tw-ring-color" as string]: live, ["--tw-ring-offset-color" as string]: t.bg } : {}) }}
             >
               {sq.photoUrl && sq.state !== "missed" ? (
                 <ProofThumb src={sq.photoUrl} px={200} className="absolute inset-0 h-full w-full object-cover" />
@@ -82,13 +83,13 @@ export function HomeBingoMini({
       </div>
 
       <div className="mt-2.5 flex items-center gap-2">
-        <span className="h-1.5 flex-1 overflow-hidden rounded-full" style={{ background: `${t.fg}26` }}>
-          <span className="block h-full rounded-full" style={{ width: `${Math.min(100, (card.requiredFilled / Math.max(1, required)) * 100)}%`, background: t.fg }} />
+        <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-[#e1f5ea]">
+          <span className="block h-full rounded-full" style={{ width: `${Math.min(100, (card.requiredFilled / Math.max(1, required)) * 100)}%`, background: live }} />
         </span>
         <span className="font-display text-[14px] font-extrabold tabular-nums">
           {card.requiredFilled}/{required}
         </span>
-        <span className="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-extrabold uppercase" style={{ background: t.chipBg, color: t.chipFg }}>
+        <span className="shrink-0 rounded-full bg-[#e1f5ea] px-2 py-0.5 text-[10px] font-extrabold uppercase text-[#157041]">
           {status.label}
         </span>
         <ChevronRight className="h-4 w-4 shrink-0 opacity-70" />

@@ -101,7 +101,7 @@ export function BingoFinishSheet({
   };
 
   return (
-    <ResponsiveSheet open={open} onOpenChange={onOpenChange} title="You did it!" hideTitleVisually sheetClassName="rounded-t-3xl pb-10" modalClassName="max-w-md">
+    <ResponsiveSheet open={open} onOpenChange={onOpenChange} title="You did it!" hideTitleVisually sheetClassName="rounded-t-3xl pb-10" modalClassName="max-w-xl">
       <div className="flex flex-col items-center px-4 pb-2 pt-1 text-center">
         <span className="animate-bounce-in">
           <Lulu size={84} mood="kept" wave />

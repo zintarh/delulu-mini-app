@@ -52,8 +52,7 @@ function Tip({ label }: { label: string }) {
 const rowCls = (active: boolean) =>
   cn(
     "relative flex h-12 w-12 items-center justify-center gap-3 rounded-2xl text-[15px] font-bold transition-colors xl:w-full xl:justify-start xl:px-3.5",
-    // Inactive stays readable (ink at 80%), not washed out; active is the solid ink pill.
-    active ? "bg-ink text-white" : "text-ink/80 hover:bg-line/60 hover:text-ink",
+    active ? "text-ink" : "text-ink/80 hover:bg-line/60 hover:text-ink",
   );
 
 function RowInner({
@@ -69,6 +68,12 @@ function RowInner({
 }) {
   return (
     <>
+      {active ? (
+        <span
+          aria-hidden
+          className="absolute left-1/2 top-1.5 h-1 w-3.5 -translate-x-1/2 rounded-full bg-yellow xl:left-1.5 xl:top-1/2 xl:h-4 xl:w-1 xl:-translate-y-1/2 xl:translate-x-0"
+        />
+      ) : null}
       <span className="relative shrink-0">
         <Icon className="h-[22px] w-[22px]" strokeWidth={active ? 2.4 : 2.1} />
         {badge ? (
@@ -191,7 +196,7 @@ export function DesktopSidebar() {
                 toSignIn();
               }
             }}
-            aria-label="New delulu"
+            aria-label="Create"
             aria-current={creating ? "page" : undefined}
             className={cn(
               // Compact on wide screens: a normal-size button, not a full-width slab.
@@ -201,10 +206,10 @@ export function DesktopSidebar() {
           >
             <Plus className="h-6 w-6 xl:h-4 xl:w-4" strokeWidth={2.8} />
             <span className="hidden text-[13px] font-extrabold uppercase tracking-[0.06em] xl:inline">
-              New delulu
+              Create
             </span>
           </Link>
-          <Tip label="New delulu" />
+          <Tip label="Create" />
         </div>
         {authenticated ? (
           <>
