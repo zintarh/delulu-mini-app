@@ -5,6 +5,7 @@ import {
   broadcastCelo,
   currentMaxFeePerGas,
   faucetAccount,
+  gasSponsorConfigured,
   faucetPublicClient,
   hasOnChainProfile,
   receiptStatus,
@@ -207,6 +208,8 @@ export async function requestGas(
   const subnet = ipSubnet(ip);
   const config = await loadFaucetConfig(admin);
   if (!config.enabled) return fail("paused");
+  // Player gas comes only from the dedicated gas wallet, never the rewards wallet.
+  if (!gasSponsorConfigured()) return fail("paused");
 
   if (await isBlocked(admin, address, ip, subnet)) {
     await logRejection(admin, { address, stage: null, ip, subnet, reason: "blocked" });
