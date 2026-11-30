@@ -66,7 +66,7 @@ export function RewardsClaimBanner() {
         onClick={() => setOpen(true)}
         role="status"
         className={cn(
-          "fixed inset-x-3 z-[90] text-left sm:inset-x-auto sm:right-4 sm:w-80 lg:right-6",
+          "fixed inset-x-3 z-[90] text-left sm:inset-x-auto sm:right-4 sm:w-80 lg:right-6 xl:right-[364px]",
           isLowGas
             ? "bottom-[calc(var(--mobile-bottom-nav-bar)+96px)] lg:bottom-24"
             : "bottom-[calc(var(--mobile-bottom-nav-bar)+24px)] lg:bottom-6",

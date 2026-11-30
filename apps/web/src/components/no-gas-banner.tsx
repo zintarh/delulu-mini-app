@@ -33,7 +33,7 @@ export function NoGasBanner() {
       role="status"
       className={cn(
         "fixed inset-x-3 bottom-[calc(var(--mobile-bottom-nav-bar)+24px)] z-[90] text-left sm:inset-x-auto sm:right-4 sm:w-80",
-        "lg:bottom-6 lg:right-6",
+        "lg:bottom-6 lg:right-6 xl:right-[364px]",
         "press-edge flex items-center gap-3 rounded-[20px] border-2 border-orange/30 bg-orange-soft p-3.5 shadow-[0_4px_0_rgba(180,65,12,0.25)]",
         "animate-in fade-in slide-in-from-bottom-2 duration-300",
       )}

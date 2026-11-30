@@ -172,7 +172,7 @@ export function EnableNotificationsBanner() {
     <div
       role="status"
       className={cn(
-        "fixed inset-x-3 z-[90] sm:inset-x-auto sm:right-4 sm:w-80 lg:right-6",
+        "fixed inset-x-3 z-[90] sm:inset-x-auto sm:right-4 sm:w-80 lg:right-6 xl:right-[364px]",
         // Sit above the dock (and above the no-gas banner when both show).
         isLowGas
           ? "bottom-[calc(var(--mobile-bottom-nav-bar)+96px)] lg:bottom-24"
