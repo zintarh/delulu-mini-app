@@ -11,6 +11,7 @@ import {
 } from "@/components/community/campaign-explore-card";
 import { useExploreCampaigns } from "@/hooks/use-explore-campaigns";
 import { useBingoList } from "@/hooks/use-bingo";
+import { useAuth } from "@/hooks/use-auth";
 import { BingoBannerCard } from "@/components/bingo/bingo-tile";
 import { PinBoard, pinAspect } from "@/components/ui/pin-board";
 import { FIRST_WEEK_SLUG } from "@/lib/bingo/first-week";
@@ -42,7 +43,10 @@ function CategoryRow({ section }: { section: Section }) {
 
 
 const bingoRank = (b: BingoView) =>
-  b.me && b.me.status === "active" && b.me.phase !== "ended" ? 0 : b.joinable ? 1 : b.cycle?.phase === "upcoming" ? 2 : 3;
+  playingBingo(b) ? 0 : b.joinable ? 1 : b.cycle?.phase === "upcoming" ? 2 : 3;
+
+/** A card this player joined that is still going. Ended and missed attempts stay out. */
+const playingBingo = (b: BingoView) => !!b.me && b.me.status === "active" && !b.me.missedDay && b.me.phase !== "ended";
 
 /**
  * Explore: campaigns grouped by category (Workout, Reading, …) as big photo
@@ -50,12 +54,18 @@ const bingoRank = (b: BingoView) =>
  * title/description (lib/community/campaign-category.ts); empty ones are hidden.
  */
 export function ExploreCampaignsSection({ address }: { address?: string }) {
+  const { isReady } = useAuth();
+  // Wait until we know who is signed in. Starting as a guest and again as them
+  // loaded the board twice and rebuilt it under the scroll.
   const { data, isLoading, hasNextPage, isFetchingNextPage, fetchNextPage, error, refetch, isRefetching } =
-    useExploreCampaigns(address, "recent", {});
+    useExploreCampaigns(address, "recent", {}, isReady, 50);
 
-  // Grouping needs the whole list (it's small) — otherwise categories reshuffle as pages land.
+  // One follow-up, after the first screen is up. Chasing every page as it lands
+  // rebuilt the boards mid-scroll.
   useEffect(() => {
-    if (hasNextPage && !isFetchingNextPage) void fetchNextPage();
+    if (!hasNextPage || isFetchingNextPage) return;
+    const id = window.setTimeout(() => void fetchNextPage(), 600);
+    return () => window.clearTimeout(id);
   }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
 
   const campaigns = useMemo(() => data?.pages.flatMap((page) => page.campaigns) ?? [], [data]);
@@ -70,16 +80,19 @@ export function ExploreCampaignsSection({ address }: { address?: string }) {
 
   const sections = useMemo<Section[]>(() => {
     const open = campaigns.filter(isCampaignOpen);
+    const yoursCampaigns = open.filter((c) => c.isJoined);
+    const yoursBingos = bingos.filter(playingBingo);
     const byKey = new Map<string, CampaignExploreCardData[]>();
     for (const c of open) {
+      if (c.isJoined) continue;
       const { key } = campaignCategoryFor(c.title, c.description);
       byKey.set(key, [...(byKey.get(key) ?? []), c]);
     }
-    // Bingos are missions too: each goes in its category (yours first — `bingos` is already ranked).
-    const firstWeek = bingos.filter((b) => b.slug === FIRST_WEEK_SLUG);
+    // Bingos are missions too: each goes in its category. Ones you're playing lead the page instead.
+    const firstWeek = bingos.filter((b) => b.slug === FIRST_WEEK_SLUG && !playingBingo(b));
     const bingosByKey = new Map<string, BingoView[]>();
     for (const b of bingos) {
-      if (b.slug === FIRST_WEEK_SLUG) continue;
+      if (b.slug === FIRST_WEEK_SLUG || playingBingo(b)) continue;
       const { key } = campaignCategoryFor(b.title, b.description);
       bingosByKey.set(key, [...(bingosByKey.get(key) ?? []), b]);
     }
@@ -95,8 +108,12 @@ export function ExploreCampaignsSection({ address }: { address?: string }) {
       .map((cat) => ({ key: cat.key, label: cat.label, campaigns: order(byKey.get(cat.key) ?? []), bingos: bingosByKey.get(cat.key) ?? [] }));
     // Fullest categories first ("Finished" is added after, so it stays last).
     result.sort((x, y) => (y.campaigns.length + (y.bingos?.length ?? 0)) - (x.campaigns.length + (x.bingos?.length ?? 0)));
-    // First Week (new and invited players only) leads Explore: it's where they should start.
+    // First Week (new and invited players only) leads the categories: it's where they should start.
     if (firstWeek.length) result.unshift({ key: "start", label: "Start here", campaigns: [], bingos: firstWeek });
+    // Cards you're still playing sit above everything, so you don't hunt for them.
+    if (yoursBingos.length > 0 || yoursCampaigns.length > 0) {
+      result.unshift({ key: "yours", label: "Your cards", campaigns: yoursCampaigns, bingos: yoursBingos });
+    }
 
     const finished = campaigns.filter((c) => !isCampaignOpen(c)).slice(0, FINISHED_LIMIT);
     if (finished.length > 0) result.push({ key: "finished", label: "Finished", campaigns: finished });
@@ -104,7 +121,7 @@ export function ExploreCampaignsSection({ address }: { address?: string }) {
   }, [campaigns, bingos]);
 
   // Wait for Bingos as well: they sort into the sections, so landing late would reshuffle them on screen.
-  if (isLoading || bingoList === null) {
+  if (!isReady || isLoading || bingoList === null) {
     return (
       <div className="space-y-8">
         {[0, 1].map((i) => (

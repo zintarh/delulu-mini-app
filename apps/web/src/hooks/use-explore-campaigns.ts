@@ -17,6 +17,7 @@ export const exploreCampaignKeys = {
     address?: string,
     sort: ExploreCampaignsSort = "participants",
     filters?: ExploreCampaignsFilters,
+    limit = 20,
   ) =>
     [
       "explore",
@@ -24,6 +25,7 @@ export const exploreCampaignKeys = {
       "active",
       address ?? "",
       sort,
+      limit,
       filters?.durationDays ?? null,
       filters?.endingSoon ?? false,
       filters?.ended ?? false,
@@ -36,8 +38,9 @@ async function fetchActivePage(
   sort: ExploreCampaignsSort = "participants",
   filters?: ExploreCampaignsFilters,
   cursor?: string,
+  limit = 20,
 ): Promise<{ campaigns: CampaignExploreCardData[]; nextCursor: string | null }> {
-  const params = new URLSearchParams({ limit: "20", sort });
+  const params = new URLSearchParams({ limit: String(limit), sort });
   if (cursor) params.set("cursor", cursor);
   if (address) params.set("address", address);
   if (filters?.durationDays) params.set("durationDays", String(filters.durationDays));
@@ -54,6 +57,7 @@ export function useExploreCampaigns(
   sort: ExploreCampaignsSort = "participants",
   filters?: ExploreCampaignsFilters,
   enabled = true,
+  limit = 20,
 ) {
   const queryClient = useQueryClient();
 
@@ -70,9 +74,9 @@ export function useExploreCampaigns(
   }, [queryClient]);
 
   return useInfiniteQuery({
-    queryKey: exploreCampaignKeys.active(address, sort, filters),
+    queryKey: exploreCampaignKeys.active(address, sort, filters, limit),
     queryFn: ({ pageParam }) =>
-      fetchActivePage(address, sort, filters, pageParam as string | undefined),
+      fetchActivePage(address, sort, filters, pageParam as string | undefined, limit),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => last.nextCursor ?? undefined,
     enabled,

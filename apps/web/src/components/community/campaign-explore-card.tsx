@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 import { isCampaignFunded, isCampaignExpired, getEffectiveDisplayEndsAt } from "@/lib/community/campaign-types";
 import { AvatarStack, type AvatarStackParticipant } from "@/components/ui/avatar-stack";
 import { compactStake, getForfeitTerms } from "@/lib/community/campaign-forfeit";
-import { useImageAccent } from "@/hooks/use-image-accent";
+import { thumbUrl } from "@/lib/images/supabase-thumb";
 
 export type ActiveMilestoneData = {
   milestone_id: number;
@@ -417,7 +417,6 @@ export function CampaignBannerCard({
   const stake = campaign.isFreeToJoin === false ? (campaign.joinAmount ?? 0) : 0;
   const token = campaign.joinToken ?? "G$";
   const hasImage = Boolean(campaign.coverImageUrl);
-  const accent = useImageAccent(campaign.coverImageUrl);
   // No milestones yet = set up but not running; the campaign page can't take joins until it has them.
   const startingSoon = !closed && campaign.milestoneCount === 0;
   const endsToday = !closed && !startingSoon && left === 0;
@@ -428,8 +427,6 @@ export function CampaignBannerCard({
       : endsToday
         ? "Ends today"
         : `Ends in ${left ?? campaign.durationDays} day${(left ?? campaign.durationDays) === 1 ? "" : "s"}`;
-  // "Starting soon" keeps its yellow; every other status pill takes the photo's colour.
-  const tint = startingSoon ? null : accent;
   const joined = campaign.participantCount;
   const avatars = campaign.participantAvatars ?? [];
   const others = Math.max(0, joined - (campaign.isJoined ? 1 : 0));
@@ -454,14 +451,14 @@ export function CampaignBannerCard({
       )}
     >
       {hasImage ? (
-        <Image
-          src={campaign.coverImageUrl!}
-          alt=""
-          fill
-          sizes="(max-width: 640px) 90vw, 400px"
-          className={cn("object-cover transition-transform duration-500 group-hover:scale-105", closed && "grayscale")}
-          unoptimized
-        />
+          <Image
+            src={thumbUrl(campaign.coverImageUrl!, 640)}
+            alt=""
+            fill
+            sizes="(max-width: 640px) 90vw, 400px"
+            className={cn("object-cover", closed && "grayscale")}
+            unoptimized
+          />
       ) : (
         <span className="absolute -right-4 -top-2 rotate-[10deg] opacity-90" aria-hidden>
           <TrophyArt size={150} />
@@ -476,10 +473,8 @@ export function CampaignBannerCard({
             "inline-flex items-center gap-1.5 rounded-full font-extrabold transition-colors duration-500",
             pin ? "px-2 py-1 text-[10px]" : "px-3 py-1.5 text-[12px]",
             startingSoon ? "bg-yellow text-ink" : "bg-white text-ink",
-            endsToday && !tint && "text-orange",
+            endsToday && "text-orange",
           )}
-          // Tinted from the cover so each card's pill matches its photo (falls back to white).
-          style={tint ? { backgroundColor: tint.bg, color: tint.fg } : undefined}
         >
           {startingSoon ? <Sparkles className="h-3.5 w-3.5" strokeWidth={2.6} /> : <Clock className="h-3.5 w-3.5" strokeWidth={2.6} />}
           {status}

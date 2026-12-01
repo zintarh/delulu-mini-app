@@ -109,5 +109,17 @@ function FeedCard({ item }: { item: FeedItem }) {
 }
 
 function FeedSkeleton() {
-  return <div className="h-[108px] w-[300px] shrink-0 animate-pulse rounded-2xl bg-well" />;
+  return (
+    <div className="flex w-[300px] shrink-0 gap-3 rounded-2xl border border-line bg-white p-3">
+      <div className="h-[84px] w-[72px] shrink-0 animate-pulse rounded-xl bg-well" />
+      <div className="flex min-w-0 flex-1 flex-col justify-center gap-2">
+        <div className="h-4 w-4/5 animate-pulse rounded bg-well" />
+        <div className="h-3 w-3/5 animate-pulse rounded bg-well" />
+        <div className="mt-1 flex items-center gap-1.5">
+          <div className="h-4 w-4 shrink-0 animate-pulse rounded-full bg-well" />
+          <div className="h-3 w-24 animate-pulse rounded bg-well" />
+        </div>
+      </div>
+    </div>
+  );
 }
