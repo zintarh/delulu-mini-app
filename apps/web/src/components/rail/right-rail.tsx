@@ -138,7 +138,7 @@ type PotView = {
   me: { days: string[]; keptToday: boolean; estimate: number; tickets: number; onTrack: boolean; streakWeeks?: number } | null;
 };
 
-/** This week's pot, and what you'd get if you keep going. */
+/** The reward pool on the homepage sidebar: 1,000,000 G$, about $100. */
 function PotCard({ address }: { address: string | null }) {
   const { data } = useQuery<PotView>({
     queryKey: ["rail-pot", address],
@@ -153,25 +153,21 @@ function PotCard({ address }: { address: string | null }) {
   return (
     <Card>
       <CardTitle href="/how-to-earn#tickets" action="How it works">
-        Weekly Pot
+        Reward pool
       </CardTitle>
-      <div className="flex items-baseline gap-2">
-        <span className="text-[28px] font-bold leading-none">${ACTIVE_POT.weeklyUsd}</span>
-        <span className="text-[13px] font-bold text-muted-foreground">{fmt(ACTIVE_POT.weeklyG)} G$ this week</span>
-      </div>
-      {address && data ? (
-        <p className="m-0 mt-3 text-[14px] font-semibold text-muted-foreground">
-            {data.me && data.me.estimate > 0 ? (
-              <>
-                On track for about <b className="text-ink">{fmt(data.me.estimate)} G$</b> on Monday.
-              </>
-            ) : (
-              <>Keep a photo every day on a staked card to earn a share.</>
-            )}
-        </p>
-      ) : (
-        <p className="m-0 mt-2 text-[14px] font-semibold text-muted-foreground">Keep a photo every day on a staked card. Paid every Monday.</p>
-      )}
+      <p className="m-0 text-[28px] font-bold leading-none">
+        {fmt(ACTIVE_POT.weeklyG)} <span className="text-[15px] font-semibold text-muted-foreground">G$</span>
+      </p>
+      <p className="m-0 mt-1 text-[13px] font-semibold text-muted-foreground">≈ ${ACTIVE_POT.weeklyUsd}</p>
+      <p className="m-0 mt-3 text-[14px] font-semibold leading-snug text-muted-foreground">
+        For referrals and what you do on the app.
+        {address && data?.me && data.me.estimate > 0 ? (
+          <>
+            {" "}
+            On track for about <b className="text-ink">{fmt(data.me.estimate)} G$</b> on Monday.
+          </>
+        ) : null}
+      </p>
     </Card>
   );
 }
