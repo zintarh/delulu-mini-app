@@ -22,6 +22,7 @@ export function BingoBoard({
   availability,
   onPick,
   size = "hero",
+  columns,
   complete = false,
   reward,
   still = false,
@@ -32,6 +33,8 @@ export function BingoBoard({
   availability?: (square: BingoSquareView) => SquareAvailability;
   onPick?: (square: BingoSquareView) => void;
   size?: "hero" | "mini";
+  /** Lock the board to this many columns. Otherwise it is 3, then 4 on large screens. */
+  columns?: 3 | 4;
   /** Every required square filled — stamp it. */
   complete?: boolean;
   /** Shown on squares still to fill: what each daily square pays. */
@@ -71,7 +74,7 @@ export function BingoBoard({
       )}
     >
       {/* Desktop: four across, so a 7-day card is two rows and the players stay in view. */}
-      <div className="grid grid-cols-3 gap-2.5 lg:grid-cols-4">
+      <div className={cn("grid gap-2.5", columns === 4 ? "grid-cols-4" : columns === 3 ? "grid-cols-3" : "grid-cols-3 lg:grid-cols-4")}>
         {squares.map((s) => {
           const avail = availability?.(s) ?? "none";
           const tappable = !!onPick && (avail === "open" || s.state === "confirming");

@@ -15,6 +15,7 @@ import {
   ProblemSection,
   StoriesSection,
   TwoWaysSection,
+  landingFrame,
 } from "@/components/landing/sections";
 
 /**
@@ -38,7 +39,7 @@ export function LandingPage() {
     // html/body don't scroll in this app (PWA shell), so the page owns its scroller.
     <div ref={scrollerRef} className="h-[100dvh] overflow-y-auto overflow-x-hidden bg-paper font-body text-ink scroll-smooth">
       <LandingHeader signedIn={signedIn} />
-      <section id="top" className="mx-auto flex max-w-[1100px] flex-wrap items-center gap-10 px-6 pb-8 pt-8 sm:pb-16 sm:pt-12">
+      <section id="top" className={`${landingFrame} flex flex-wrap items-center gap-10 pb-8 pt-8 sm:pb-16 sm:pt-12`}>
         <HeroCopy />
         <LandingBingoShowcase />
       </section>

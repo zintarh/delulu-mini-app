@@ -113,11 +113,11 @@ export function LandingBingoShowcase() {
   const squares = buildSquares(card.missions, [], false);
 
   return (
-    <div ref={root} className="relative flex min-w-0 flex-[1_1_420px] justify-center py-5">
+    <div ref={root} className="relative flex min-w-0 flex-[1_1_480px] items-center justify-center">
       <Link
         href={`/bingo/${card.slug}`}
         aria-label={`${card.title} Bingo`}
-        className="block w-full max-w-[420px] text-ink no-underline"
+        className="block w-full max-w-[480px] text-ink no-underline"
       >
         <div key={card.slug}>
           <p className="label-mono m-0 text-[11px] text-muted-foreground">{card.durationDays}-day Bingo</p>
@@ -125,7 +125,7 @@ export function LandingBingoShowcase() {
             {card.title}
           </h2>
           <div className="mt-4">
-            <BingoBoard still squares={squares} reward={card.perProof > 0 ? { perSquare: card.perProof } : undefined} />
+            <BingoBoard still columns={3} squares={squares} reward={card.perProof > 0 ? { perSquare: card.perProof } : undefined} />
           </div>
           <p className="m-0 mt-3 text-[13px] font-extrabold text-muted-foreground">Play this card · one proof a day</p>
         </div>

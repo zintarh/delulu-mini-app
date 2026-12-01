@@ -5,12 +5,13 @@ import { Camera } from "lucide-react";
 import { BoostCard } from "@/components/bingo/boost-card";
 import { MissionSticker } from "@/components/bingo/mission-stickers";
 import { flexStatus } from "@/components/bingo/bingo-flex-card";
+import { ProofThumb } from "@/components/bingo/proof-thumb";
 import type { BingoCardView, BingoView } from "@/lib/bingo/view";
 import { cn } from "@/lib/utils";
 
 /**
- * A card you're playing, on Home. Each day is its icon. Today's icon opens
- * the Bingo page straight into the proof sheet.
+ * A card you're playing, on Home. A kept day shows the photo that filled it.
+ * An empty day shows that day's icon. Today's square opens the proof sheet.
  */
 export function HomeBingoMini({
   bingo,
@@ -69,6 +70,7 @@ export function HomeBingoMini({
           {squares.map((sq) => {
             const done = sq.state === "filled";
             const missed = sq.state === "missed";
+            const photo = !missed && sq.photoUrl ? sq.photoUrl : null;
             const isToday = !done && !missed && today === sq.index;
             return (
               <Link
@@ -76,14 +78,19 @@ export function HomeBingoMini({
                 href={isToday ? prove : page}
                 aria-label={isToday ? `Add today's photo for ${sq.title}` : `Day ${sq.index + 1}: ${sq.title}`}
                 className={cn(
-                  "flex aspect-square items-center justify-center rounded-lg border-2 no-underline",
-                  done && "border-[#157041] bg-[#e1f5ea]",
+                  "relative flex aspect-square items-center justify-center overflow-hidden rounded-lg border-2 no-underline",
+                  done && "border-[#157041]",
                   isToday && "border-[#c99a0a] bg-yellow",
                   missed && "border-line bg-well",
                   !done && !isToday && !missed && "border-line bg-white",
+                  photo && !done && "border-[#157041]",
                 )}
               >
-                <MissionSticker title={sq.title} size={20} muted={missed} />
+                {photo ? (
+                  <ProofThumb src={photo} px={200} alt={sq.title} className="absolute inset-0 h-full w-full object-cover" />
+                ) : (
+                  <MissionSticker title={sq.title} size={20} muted={missed} />
+                )}
               </Link>
             );
           })}

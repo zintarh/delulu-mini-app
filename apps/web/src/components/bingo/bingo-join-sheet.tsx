@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { parseUnits } from "viem";
 import { useChainId } from "wagmi";
 import { useQuery } from "@tanstack/react-query";
-import { CalendarDays, Camera, Coins, Lock, RotateCcw, TriangleAlert } from "lucide-react";
+import { CalendarDays, Coins, Lock, RotateCcw } from "lucide-react";
 import { ResponsiveSheet } from "@/components/ui/responsive-sheet";
 import { LowBalancePanel } from "@/components/low-balance-panel";
 import { PhotoPrivacySwitch } from "@/components/bingo/photo-privacy-switch";
@@ -24,13 +24,10 @@ import { rollingFirstDeadline, rollingStartsTomorrow } from "@/lib/bingo/types";
 import { fmtDay, fmtG } from "@/lib/bingo/format";
 import { cn } from "@/lib/utils";
 import { useStakeRules } from "@/hooks/use-stake-rules";
-import { useEarnFacts } from "@/hooks/use-earn-facts";
-import { fmtNgn } from "@/lib/earn/format";
 import { isFirstWeekSlug } from "@/lib/bingo/first-week";
 import { isStarterSlug } from "@/lib/bingo/starter";
-import { seasonPointsForStake } from "@/lib/season/rules";
 import { useVaultFunds, useVaultStake } from "@/hooks/use-vault-stake";
-import { StakeTicketsHint, TicketChip } from "@/components/pot/stake-tickets";
+import { ticketsFor } from "@/lib/pool/tickets";
 
 const DAY_S = 86_400;
 
@@ -63,9 +60,6 @@ export function BingoJoinSheet({
   const [tierKey, setTierKey] = useState((initialTierKey && tiers.some((t) => t.key === initialTierKey) ? initialTierKey : tiers[0]?.key) ?? "");
   // Season 2: tiers under this wallet's minimum stake are locked.
   const { rules: stakeRules } = useStakeRules(address);
-  // Naira at the live G$ rate (G$ moves, so never a fixed figure).
-  const facts = useEarnFacts();
-  const ngn = (g: number) => (facts ? fmtNgn(g * facts.gdUsd * facts.ngnPerUsd) : null);
   // The Season 2 minimum is for 7-day Bingos: First Week is gated on eligibility instead,
   // and 3-day Bingos are the light way in (2k–5k stakes).
   const isLocked = (stake: number) =>
@@ -132,42 +126,19 @@ export function BingoJoinSheet({
   const short = tier ? Math.max(0, walletPart - balance) : 0;
   const lastDay = bingo.cycle ? fmtDay(Date.parse(bingo.cycle.endsAt) - 1) : "";
 
-  const rules = useMemo(() => {
-    if (!tier) return [];
-    const finish = typeof tier.completionReward === "number" ? tier.completionReward : bingo.rewards.completion;
-    const earn =
-      bingo.rewards.perProof > 0 || finish > 0
-        ? {
-            icon: Coins,
-            text:
-              [
-                bingo.rewards.perProof > 0 ? `up to ${fmtG(bingo.rewards.perProof)} G$ a photo` : null,
-                finish > 0 ? `${fmtG(finish)} G$ for a full card` : null,
-              ]
-                .filter(Boolean)
-                .join(" + ") + " (verified players)",
-          }
-        : null;
-    const list = rolling
-      ? [
-          {
-            icon: Camera,
-            text: rollingStartsTomorrow()
-              ? `Starts tomorrow · 1 photo a day for ${required} days, each day until midnight`
-              : `Day 1 is today · 1 photo a day for ${required} days, each day until midnight`,
-          },
-          { icon: TriangleAlert, text: vault.live ? `Miss a day: your ${fmtG(tier.stake)} G$ goes to the pot that pays players who finish` : `Miss a day: your ${fmtG(tier.stake)} G$ goes to the community pool` },
-          { icon: RotateCcw, text: `Finish all ${required}: your ${fmtG(tier.stake)} G$ comes straight back` },
-        ]
-      : [
-          { icon: Camera, text: `1 photo a day · any square · ${required} days` },
-          perMiss > 0
-            ? { icon: TriangleAlert, text: `Miss a day: −${fmtG(perMiss)} G$ (${tier.forfeitPct}%) to the Delulu pool` }
-            : { icon: TriangleAlert, text: "No stake lost for missed days" },
-          { icon: RotateCcw, text: `Stake back after ${lastDay}, minus missed days` },
-        ];
-    return [...list, ...(earn ? [earn] : [])];
-  }, [tier, rolling, required, perMiss, lastDay, bingo.rewards, vault.live]);
+  const planLine = (t: (typeof tiers)[number]) => {
+    const extra = typeof t.completionReward === "number" && t.completionReward > 0 ? t.completionReward : 0;
+    const tickets = ticketsFor(t.stake, stakeRules.tier === "newcomer");
+    const back = extra > 0 ? `Stake back, plus ${fmtG(extra)} G$` : "Stake back when you finish";
+    return tickets > 0 ? `${back} · ${tickets} pot tickets` : back;
+  };
+  const howItWorks = !tier
+    ? ""
+    : rolling
+      ? `${rollingStartsTomorrow() ? "Starts tomorrow." : "Day 1 is today."} One photo a day for ${required} days. Miss a day and the stake goes to the pot.`
+      : perMiss > 0
+        ? `One photo a day for ${required} days. Miss a day and you lose ${fmtG(perMiss)} G$. Stake comes back after ${lastDay}.`
+        : `One photo a day for ${required} days. A missed day costs nothing. Stake comes back after ${lastDay}.`;
 
   const joinWeekly = async () => {
     if (!address || !tier?.campaignId) return;
@@ -276,50 +247,47 @@ export function BingoJoinSheet({
         ) : null}
 
         {tiers.length > 1 ? (
-          <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Stake">
-            {tiers.map((t) => (
-              <button
-                key={t.key}
-                type="button"
-                role="radio"
-                aria-checked={t.key === tier?.key}
-                onClick={() => setTierKey(t.key)}
-                disabled={busy || isLocked(t.stake)}
-                className={cn(
-                  "press-edge flex flex-col items-center gap-0.5 rounded-2xl border-2 px-2 py-3",
-                  isLocked(t.stake) && "opacity-40",
-                  t.key === tier?.key ? "border-ink bg-ink text-white shadow-[0_3px_0_#000]" : "border-line bg-white text-ink shadow-edge-sm",
-                )}
-              >
-                <span className="label-mono flex items-center gap-1 text-[10px] opacity-70">
-                  {isLocked(t.stake) ? <Lock className="h-3 w-3" /> : null}
-                  {t.label}
-                </span>
-                <span className="font-display text-xl font-extrabold leading-none">{fmtG(t.stake)}</span>
-                <span className="text-[10px] font-bold opacity-70">G${ngn(t.stake) ? ` · ≈ ${ngn(t.stake)}` : ""}</span>
-                <span className="text-[10px] font-bold opacity-70">+{seasonPointsForStake(t.stake).toLocaleString()} pts a day</span>
-                <TicketChip stake={t.stake} newcomer={stakeRules.tier === "newcomer"} selected={t.key === tier?.key} className="mt-1" />
-                {typeof t.completionReward === "number" && t.completionReward > 0 ? (
-                  <span className={cn("mt-1 rounded-full px-1.5 py-0.5 text-center text-[10px] font-extrabold leading-tight", t.key === tier?.key ? "bg-green text-ink" : "bg-green-soft text-green-edge")}>
-                    +{fmtG(t.completionReward)} back
-                    {ngn(t.completionReward) ? <span className="block font-bold opacity-80">≈ {ngn(t.completionReward)}</span> : null}
+          <div className="flex flex-col gap-2" role="radiogroup" aria-label="Stake">
+            {tiers.map((t) => {
+              const selected = t.key === tier?.key;
+              const locked = isLocked(t.stake);
+              return (
+                <button
+                  key={t.key}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  onClick={() => setTierKey(t.key)}
+                  disabled={busy || locked}
+                  className={cn(
+                    "flex items-center gap-3 rounded-2xl border bg-white px-4 py-3 text-left",
+                    locked && "opacity-45",
+                    selected ? "border-[#1f9a5b]" : "border-line",
+                  )}
+                >
+                  <span className={cn("flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2", selected ? "border-[#1f9a5b]" : "border-line")} aria-hidden>
+                    {selected ? <span className="h-2.5 w-2.5 rounded-full bg-[#1f9a5b]" /> : locked ? <Lock className="h-3 w-3 text-muted-foreground" /> : null}
                   </span>
-                ) : null}
-              </button>
-            ))}
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[15px] font-bold leading-tight">{t.label}</span>
+                    <span className="mt-0.5 block text-[13px] font-medium leading-snug text-muted-foreground">{planLine(t)}</span>
+                  </span>
+                  <span className="shrink-0 text-[16px] font-bold">{fmtG(t.stake)} G$</span>
+                </button>
+              );
+            })}
+          </div>
+        ) : tier ? (
+          <div className="rounded-2xl border border-line bg-white px-4 py-3">
+            <div className="flex items-baseline justify-between gap-3">
+              <span className="text-[15px] font-bold">{tier.label}</span>
+              <span className="text-[18px] font-bold">{fmtG(tier.stake)} G$</span>
+            </div>
+            <p className="m-0 mt-1 text-[13px] font-medium leading-snug text-muted-foreground">{planLine(tier)}</p>
           </div>
         ) : null}
 
-        {tier ? <StakeTicketsHint stake={tier.stake} newcomer={stakeRules.tier === "newcomer"} /> : null}
-
-        <ul className="flex flex-col gap-2.5 rounded-2xl border-2 border-line bg-white p-3.5">
-          {rules.map(({ icon: Icon, text }) => (
-            <li key={text} className="flex items-start gap-2.5 text-[13px] font-semibold leading-snug">
-              <Icon className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
-              {text}
-            </li>
-          ))}
-        </ul>
+        {howItWorks ? <p className="m-0 text-[14px] font-medium leading-snug text-muted-foreground">{howItWorks}</p> : null}
 
         {/* Photos are public unless you say so — decided before you play, changeable any time. */}
         <PhotoPrivacySwitch />

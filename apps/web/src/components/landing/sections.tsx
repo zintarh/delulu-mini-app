@@ -58,6 +58,9 @@ function Pill({ children, className }: { children: React.ReactNode; className?: 
   );
 }
 
+/** One column for the whole page, so every section starts on the same line as the hero. */
+export const landingFrame = "mx-auto w-full max-w-[1100px] px-6";
+
 /** Inline style that delays a .reveal entrance, for staggering lists. */
 const revealDelay = (seconds: number) => ({ "--reveal-delay": `${seconds}s` }) as React.CSSProperties;
 
@@ -65,7 +68,7 @@ const revealDelay = (seconds: number) => ({ "--reveal-delay": `${seconds}s` }) a
 export function LandingHeader({ signedIn = false }: { signedIn?: boolean }) {
   return (
     <header data-reveal="down" className="reveal sticky top-0 z-30 bg-paper">
-      <div className="mx-auto flex max-w-[1240px] items-center justify-between gap-4 px-5 py-3 sm:px-6">
+      <div className={cn(landingFrame, "flex items-center justify-between gap-4 py-3")}>
         <Link href="/" aria-label="Delulu" className="no-underline">
           <Wordmark size={26} />
         </Link>
@@ -141,8 +144,8 @@ function HeroChips() {
 /* ---------------------------------------------------------------- free money banner */
 export function FreeMoneyBanner() {
   return (
-    <section className="mx-auto max-w-[1240px] px-6 pb-12 sm:pb-24">
-      <div data-reveal="pop" className="reveal flex flex-col gap-5 rounded-2xl border border-line bg-white px-6 py-6">
+    <section className={cn(landingFrame, "pb-12 sm:pb-16")}>
+      <div data-reveal="pop" className="reveal flex flex-col gap-5 rounded-2xl border border-line bg-white px-5 py-6">
         <div className="flex flex-wrap items-center gap-5">
           <Chest size={64} />
           <div className="min-w-0 flex-[1_1_280px]">
@@ -178,8 +181,8 @@ export function ProblemSection() {
     </div>
   );
   return (
-    <section id="problem" className="mx-auto flex max-w-[1100px] flex-col gap-8 px-6 py-16 sm:py-24">
-      <SectionHead title="Goals are free to quit." />
+    <section id="problem" className={cn(landingFrame, "flex flex-col gap-8 py-16 sm:py-24")}>
+      <SectionHead title="Goals are free to quit." center={false} />
       <div className="grid grid-cols-[repeat(auto-fit,minmax(280px,1fr))] gap-4">
         <div data-reveal="left" className="reveal flex flex-col gap-4 rounded-2xl border border-line bg-well p-6">
           <div className="flex items-center gap-3">
@@ -213,8 +216,9 @@ export function TwoWaysSection() {
   const card = "reveal flex flex-col gap-2 rounded-2xl border border-line bg-white p-5";
   return (
     <section id="ways" className="border-y border-line bg-white">
-      <div className="mx-auto flex max-w-[1160px] flex-col gap-8 px-6 py-16 sm:py-24">
+      <div className={cn(landingFrame, "flex flex-col gap-8 py-16 sm:py-24")}>
         <SectionHead
+          center={false}
           title={<>Play a card.<br />Get paid.</>}
           sub="Each Bingo is a card. Play it — one proof a day — and you get rewarded. Show up all 7 days and you share $100 that week, worth 1,000,000 G$."
         />
@@ -273,8 +277,8 @@ function Feature({ title, line, delay = 0, children }: { title: string; line: st
 
 export function FeaturesSection() {
   return (
-    <section id="game" className="mx-auto flex max-w-[860px] flex-col gap-8 px-6 py-16 sm:py-24">
-      <SectionHead title="Every kept day counts." />
+    <section id="game" className={cn(landingFrame, "flex flex-col gap-8 py-16 sm:py-24")}>
+      <SectionHead title="Every kept day counts." center={false} />
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <Feature title="Leaderboards" line="Show up all 7 days and you share $100 that week, worth 1,000,000 G$.">
           <Trophy size={28} />
@@ -304,8 +308,8 @@ export function StoriesSection() {
   if (TESTIMONIALS.length === 0) return null;
   return (
     <section id="stories" className="border-y-2 border-line bg-paper">
-      <div className="mx-auto flex max-w-[1240px] flex-col gap-8 sm:gap-12 px-6 py-16 sm:py-[110px]">
-        <SectionHead title="Proof, not promises." />
+      <div className={cn(landingFrame, "flex flex-col gap-8 py-16 sm:py-24")}>
+        <SectionHead title="Proof, not promises." center={false} />
         <div className="grid grid-cols-[repeat(auto-fit,minmax(300px,1fr))] gap-6">
           {TESTIMONIALS.map((t, i) => (
             <figure key={t.name} style={revealDelay(i * 0.1)} className="reveal m-0 flex flex-col gap-[18px] rounded-3xl border-2 border-line bg-white p-6 shadow-[0_6px_0_#e6e6e0]">
@@ -345,8 +349,8 @@ export function FaqSection() {
     : ` Invite friends for ${referralRewardNow().toLocaleString("en-US")} G$ each.`;
   return (
     <section id="faq" className="border-y border-line bg-white">
-      <div className="mx-auto flex max-w-[720px] flex-col gap-8 px-6 py-16 sm:py-24">
-        <div className="flex items-center justify-center gap-3">
+      <div className={cn(landingFrame, "flex flex-col gap-8 py-16 sm:py-24")}>
+        <div className="flex items-center gap-3">
           <Lulu size={56} />
           <h2 className="reveal m-0 text-[clamp(32px,4vw,44px)] font-bold tracking-[-0.02em]">Questions?</h2>
         </div>
@@ -361,7 +365,7 @@ export function FaqSection() {
             </details>
           ))}
         </div>
-        <p className="m-0 text-center text-[15px] font-medium text-muted-foreground">
+        <p className="m-0 text-[15px] font-medium text-muted-foreground">
           Still unsure what the app is?{" "}
           <Link href="/how-it-works" className="font-bold text-ink no-underline hover:underline">
             Read how Delulu works
@@ -375,7 +379,7 @@ export function FaqSection() {
 /* ---------------------------------------------------------------- final CTA */
 export function FinalCta() {
   return (
-    <section className="mx-auto max-w-[860px] px-6 py-16 sm:py-24">
+    <section className={cn(landingFrame, "py-16 sm:py-24")}>
       <div data-reveal="pop" className="reveal flex flex-wrap items-center justify-between gap-6 rounded-2xl bg-yellow px-6 py-8 sm:px-10">
         <div className="flex min-w-0 flex-[1_1_320px] flex-col gap-3">
           <h2 className="m-0 text-[clamp(32px,4vw,44px)] font-bold leading-[1.05] tracking-[-0.02em]">
@@ -400,7 +404,7 @@ export function FinalCta() {
 export function LandingFooter() {
   return (
     <footer className="reveal">
-      <div className="mx-auto flex max-w-[1240px] flex-wrap justify-between gap-10 px-6 pt-10">
+      <div className={cn(landingFrame, "flex flex-wrap justify-between gap-10 pt-10")}>
         <p className="m-0 text-[13px] font-medium text-muted-foreground">Play a card · Get paid · Built on Celo</p>
         <div className="flex flex-wrap gap-14">
           <div className="flex flex-col gap-3">
@@ -420,7 +424,7 @@ export function LandingFooter() {
           </div>
         </div>
       </div>
-      <div className="mx-auto flex max-w-[1240px] flex-wrap items-center justify-between gap-4 px-6 pb-8 pt-14">
+      <div className={cn(landingFrame, "flex flex-wrap items-center justify-between gap-4 pb-8 pt-14")}>
         <Wordmark size={34} />
         <span className="text-[13px] font-medium text-muted-foreground">Keep your word</span>
       </div>

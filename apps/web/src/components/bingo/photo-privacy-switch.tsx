@@ -59,16 +59,15 @@ export function PhotoPrivacySwitch({ className }: { className?: string }) {
       disabled={saving || loading}
       onClick={() => setPrivate(!isPrivate)}
       className={cn(
-        "flex w-full items-center gap-3 rounded-2xl border-2 px-3.5 py-2.5 text-left transition-colors",
-        isPrivate ? "border-ink bg-ink text-white" : "border-line bg-white text-ink",
+        "flex w-full items-center gap-3 rounded-2xl border border-line bg-white px-4 py-3 text-left text-ink",
         className,
       )}
     >
       <Icon className="h-4 w-4 shrink-0" />
       <span className="min-w-0 flex-1">
-        <span className="block text-[13px] font-extrabold leading-tight">{isPrivate ? "Private photos" : "Public photos"}</span>
-        <span className={cn("block text-[11px] font-semibold leading-snug", isPrivate ? "text-white/70" : "text-muted-foreground")}>
-          {isPrivate ? "Only you see them · others see your progress" : "Shy? Tap to make them private"}
+        <span className="block text-[14px] font-bold leading-tight">{isPrivate ? "Photos stay private" : "Photos stay public"}</span>
+        <span className="block text-[12px] font-medium leading-snug text-muted-foreground">
+          {isPrivate ? "Only you see them. Others see your progress." : "Anyone on the card can see them."}
         </span>
       </span>
       <span className={cn("relative h-6 w-10 shrink-0 rounded-full transition-colors", isPrivate ? "bg-green" : "bg-line")} aria-hidden>
