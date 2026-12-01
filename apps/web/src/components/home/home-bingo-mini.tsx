@@ -6,6 +6,7 @@ import { BoostCard } from "@/components/bingo/boost-card";
 import { MissionSticker } from "@/components/bingo/mission-stickers";
 import { flexStatus } from "@/components/bingo/bingo-flex-card";
 import { ProofThumb } from "@/components/bingo/proof-thumb";
+import { fmtG } from "@/lib/bingo/format";
 import type { BingoCardView, BingoView } from "@/lib/bingo/view";
 import { cn } from "@/lib/utils";
 
@@ -39,6 +40,8 @@ export function HomeBingoMini({
   const todaySquare = today != null ? squares.find((s) => s.index === today) : null;
   const finishing = todaySquare?.state === "confirming";
   const keptCount = squares.filter((s) => s.state === "filled").length;
+  // Starting stake plus every top-up, so the number grows when they add more.
+  const staked = bingo?.me?.boost?.pot ?? card.stake;
 
   return (
     <div className="rounded-2xl border border-line bg-white p-4">
@@ -61,7 +64,7 @@ export function HomeBingoMini({
           <span>
             {keptCount} of {required} kept
           </span>
-          <span className="text-muted-foreground">Day {Math.min(required, (today ?? keptCount) + 1)}</span>
+          <span className="font-bold text-ink">{fmtG(staked)} G$</span>
         </div>
         <div className="mb-2 h-1.5 overflow-hidden rounded-full bg-well">
           <div className="h-full rounded-full bg-[#1f9a5b]" style={{ width: `${required ? (keptCount / required) * 100 : 0}%` }} />

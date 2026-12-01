@@ -49,7 +49,7 @@ export function HomeBingo({ newcomer = false, exclude = null }: { newcomer?: boo
   return (
     <section className="flex flex-col gap-3">
       <div className="flex items-baseline justify-between">
-        <h2 className="m-0 text-[20px] font-bold tracking-[-0.01em]">{newcomer ? "Pick a Bingo" : "More Bingos"}</h2>
+        <h2 className="m-0 text-[20px] font-bold tracking-[-0.01em]">{newcomer ? "Pick a bingo to play" : "More bingos to play"}</h2>
         <Link href="/explore" className="text-[14px] font-semibold text-muted-foreground no-underline hover:text-ink">
           See all
         </Link>

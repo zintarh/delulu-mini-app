@@ -174,12 +174,12 @@ function PotCard({ address }: { address: string | null }) {
 
 type NearRow = { rank: number; wallet_address: string; username: string | null; points_total: number };
 
-/** You and the people just above and below you — closer targets than the top 10. */
+/** The week's top 10, always. */
 function BoardCard({ address }: { address: string | null }) {
-  const { data, isLoading } = useQuery<{ leaderboard: NearRow[]; near: NearRow[] | null; myEntry: { rank: number } | null }>({
+  const { data, isLoading } = useQuery<{ leaderboard: NearRow[]; myEntry: { rank: number } | null }>({
     queryKey: ["rail-board", address],
     queryFn: async () => {
-      const q = new URLSearchParams({ window: "week", near: "2" });
+      const q = new URLSearchParams({ window: "week" });
       if (address) q.set("address", address);
       const r = await fetch(`/api/leaderboard/global?${q}`);
       if (!r.ok) throw new Error("board");
@@ -187,7 +187,7 @@ function BoardCard({ address }: { address: string | null }) {
     },
     staleTime: 120_000,
   });
-  const rows = (data?.near?.length ? data.near : data?.leaderboard.slice(0, 5)) ?? [];
+  const rows = data?.leaderboard.slice(0, 10) ?? [];
   const me = address?.toLowerCase();
   // Real profile photos (initials only for players who never added one).
   const pfps = usePfps(rows.map((r) => r.wallet_address));
@@ -199,7 +199,7 @@ function BoardCard({ address }: { address: string | null }) {
       </CardTitle>
       {isLoading ? (
         <div className="flex flex-col gap-2">
-          {[0, 1, 2, 3, 4].map((i) => (
+          {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => (
             <span key={i} className="h-9 animate-pulse rounded-xl bg-well" />
           ))}
         </div>
@@ -223,7 +223,7 @@ function BoardCard({ address }: { address: string | null }) {
           })}
         </ol>
       )}
-      {address && !data?.near?.length && !isLoading ? (
+      {address && !data?.myEntry && !isLoading ? (
         <p className="m-0 mt-2 text-[13px] font-semibold text-muted-foreground">Keep a day this week to get on the board.</p>
       ) : null}
     </Card>
