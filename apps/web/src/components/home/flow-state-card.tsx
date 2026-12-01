@@ -45,7 +45,9 @@ function FlowStateRow({ place }: { place: "home" | "activity" }) {
           ? `Thank you! ${vote.votes} votes for Delulu`
           : vote.status === "verify"
             ? "Verify your face to get your votes"
-            : `Free · one tap${FLOW_STATE.endsOn ? ` · ends ${FLOW_STATE.endsOn}` : ""}`;
+            : vote.again
+              ? `New round · budget is now ${Number(vote.votingPower)}`
+              : `Free · one tap${FLOW_STATE.endsOn ? ` · ends ${FLOW_STATE.endsOn}` : ""}`;
 
   const action =
     vote.status === "loading" || vote.status === "closed" ? null : voted ? (
@@ -79,7 +81,7 @@ function FlowStateRow({ place }: { place: "home" | "activity" }) {
         🗳️
       </span>
       <Link href="/flow-state" className="min-w-0 flex-1 text-ink no-underline">
-        <span className="block truncate text-[14px] font-bold leading-tight">Vote for Delulu on Flow State</span>
+        <span className="block truncate text-[14px] font-bold leading-tight">{vote.again ? "New round on Flow State" : "Vote for Delulu on Flow State"}</span>
         <span className={cn("block truncate text-[11px] font-semibold", vote.error ? "text-orange" : voted ? "text-green-edge" : "text-muted-foreground")}>{sub}</span>
       </Link>
       {action}

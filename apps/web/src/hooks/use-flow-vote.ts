@@ -16,6 +16,7 @@ import {
   PROJECT_RECIPIENT,
   buildFlowVote,
   flowAllocation,
+  hasUnallocatedVotes,
   flowClaimMessage,
   matchesFlowVoteTransaction,
   type FlowSnapshot,
@@ -243,15 +244,13 @@ export function useFlowVote() {
   );
 
   const allocation = snapshot ? flowAllocation(snapshot) : null;
+  // A raised budget (the next epoch's 20 or 30) leaves the old amount on
+  // Delulu. That unused budget opens the popup again. A full ballot does not.
   const status: FlowVoteStatus = !snapshot
     ? "loading"
     : !snapshot.recipientActive
       ? "closed"
-      : allocation!.voted
-        // Any votes on Delulu, at its current or earlier address, = voted. The
-        // same rule as the server (flow-state-tally.ts), checked before the
-        // face check: more voting power, a lapsed face check or Delulu's new
-        // address must not bring back the popup, gate or reminders.
+      : allocation!.voted && !hasUnallocatedVotes(snapshot)
         ? "voted"
         : !snapshot.verified
           ? "verify"
@@ -261,6 +260,8 @@ export function useFlowVote() {
 
   return {
     status,
+    /** They already backed Delulu, and editVoter has since raised their budget. */
+    again: !!allocation && allocation.voted && !!snapshot && hasUnallocatedVotes(snapshot),
     /** Delulu's votes from this player, and how many they have in all (0 before claiming). */
     votes: allocation ? allocation.current + allocation.past : 0n,
     votingPower: snapshot?.votingPower ?? 0n,

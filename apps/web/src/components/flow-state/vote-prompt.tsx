@@ -145,14 +145,16 @@ function VotePromptInner() {
               <Lulu size={72} mood="kept" />
             </span>
             <p className="m-0 mt-2 font-display text-[28px] font-extrabold uppercase leading-none">
-              {voted ? "Thank you!" : "Vote for Delulu 🗳️"}
+              {voted ? "Thank you!" : vote.again ? "New round" : "Vote for Delulu 🗳️"}
             </p>
             <p className="m-0 mt-2 max-w-[280px] text-[14px] font-semibold leading-snug text-white/75">
               {voted
                 ? "Thank you for supporting Delulu."
                 : vote.status === "verify"
                   ? "A quick face check gives you votes. Then one tap."
-                  : `Please support Delulu so we can keep going. Give us your ${votesToGive} votes.`}
+                  : vote.again
+                    ? `Your budget went up to ${votesToGive} votes. One tap puts them on Delulu.`
+                    : `Please support Delulu so we can keep going. Give us your ${votesToGive} votes.`}
             </p>
             {votersLine && !voted ? <p className="m-0 mt-2 text-[12px] font-bold text-white/90">{votersLine}</p> : null}
             {FLOW_STATE.endsOn && !voted ? <p className="label-mono m-0 mt-2 text-[10px] text-yellow">Ends {FLOW_STATE.endsOn}</p> : null}

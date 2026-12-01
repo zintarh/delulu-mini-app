@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { PAST_RECIPIENTS, PROJECT_RECIPIENT, buildFlowVote, flowAllocation, flowClaimMessage, votedForDelulu, type FlowSnapshot } from "@/lib/flow-state";
+import { PAST_RECIPIENTS, PROJECT_RECIPIENT, buildFlowVote, flowAllocation, flowClaimMessage, hasUnallocatedVotes, votedForDelulu, type FlowSnapshot } from "@/lib/flow-state";
 
 const other = "0xb2914810724fe2fb871960eb200dea427854b1c7" as const;
 const snap = (over: Partial<FlowSnapshot> = {}): FlowSnapshot => ({ votingPower: 10n, votes: [], maxSpread: 0, verified: true, recipientActive: true, ...over });
@@ -48,6 +48,26 @@ test("votes on Delulu's earlier address count as voted, so nobody is asked again
   assert.equal(votedForDelulu([{ recipient: old, amount: 0n }]), false);
   assert.equal(votedForDelulu([{ recipient: other, amount: 5n }]), false);
   assert.equal(flowAllocation(snap()).voted, false);
+});
+
+test("a raised budget leaves the old ballot short, so they can vote again", () => {
+  // Epoch 1: all 10 already on Delulu. Nothing left to cast.
+  const done = snap({ votes: [{ recipient: PROJECT_RECIPIENT, amount: 10n }] });
+  assert.equal(hasUnallocatedVotes(done), false);
+  // Epoch 2: editVoter sets votingPower to 20 and does not touch the ballot.
+  const raised = snap({ votingPower: 20n, votes: [{ recipient: PROJECT_RECIPIENT, amount: 10n }] });
+  assert.equal(flowAllocation(raised).maximum, 20n);
+  assert.equal(hasUnallocatedVotes(raised), true);
+  assert.deepEqual(buildFlowVote(raised, 20n), [{ recipient: PROJECT_RECIPIENT, amount: 20n }]);
+  // Votes parked on another project still count. 10 there + 10 on Delulu, budget 20: full.
+  const split = snap({
+    votingPower: 20n,
+    votes: [
+      { recipient: PROJECT_RECIPIENT, amount: 10n },
+      { recipient: other, amount: 10n },
+    ],
+  });
+  assert.equal(hasUnallocatedVotes(split), false);
 });
 
 test("recipient addresses are stored lowercase (every check lowercases the chain's value)", () => {

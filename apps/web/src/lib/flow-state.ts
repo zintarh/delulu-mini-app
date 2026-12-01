@@ -63,6 +63,16 @@ export function flowAllocation(snapshot: FlowSnapshot) {
   return { current, past, voted: current + past > 0n, other, otherTotal, maximum };
 }
 
+/**
+ * Flow Council's editVoter raises votingPower and leaves the old amounts where
+ * they are (10, then 20, then 30). The ballot is finished only when Delulu
+ * already holds every vote that can sit on it.
+ */
+export function hasUnallocatedVotes(snapshot: FlowSnapshot): boolean {
+  const { current, maximum } = flowAllocation(snapshot);
+  return maximum > current;
+}
+
 export function buildFlowVote(snapshot: FlowSnapshot, amount: bigint): FlowVote[] {
   if (!snapshot.verified) throw new Error("Verify your face first — it's what gives you votes.");
   if (!snapshot.recipientActive) throw new Error(`${PROJECT_NAME} isn't taking votes in this round right now.`);

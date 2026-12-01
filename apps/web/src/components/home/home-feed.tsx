@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { UserAvatar } from "@/components/ui/user-avatar";
+import { useReportHomeReady } from "@/components/home/home-ready";
 import { cn } from "@/lib/utils";
 
 type FeedItem = {
@@ -47,6 +48,8 @@ export function HomeFeed({ className }: { className?: string }) {
     staleTime: 60_000,
   });
   const items = data?.items ?? [];
+  // Home stays on its one skeleton until this row is ready, so the cards don't load a second time.
+  useReportHomeReady("feed", !isLoading);
   if (!isLoading && items.length === 0) return null;
 
   const cards = isLoading

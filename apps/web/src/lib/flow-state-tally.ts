@@ -1,7 +1,7 @@
 import { createPublicClient, http, type Address } from "viem";
 import { celo } from "viem/chains";
 import type { getSupabaseAdmin } from "@/lib/push/supabase";
-import { FLOW_ABI, FLOW_COUNCIL, IDENTITY_ABI, IDENTITY_CONTRACT, PAST_RECIPIENTS, PROJECT_RECIPIENT, votedForDelulu } from "@/lib/flow-state";
+import { FLOW_ABI, FLOW_COUNCIL, IDENTITY_ABI, IDENTITY_CONTRACT, PAST_RECIPIENTS, PROJECT_RECIPIENT, hasUnallocatedVotes, votedForDelulu, type FlowSnapshot } from "@/lib/flow-state";
 
 type Admin = NonNullable<ReturnType<typeof getSupabaseAdmin>>;
 
@@ -26,16 +26,23 @@ export async function flowVoteStates(wallets: string[]): Promise<Map<string, Flo
       contracts: batch.flatMap((a) => [
         { address: IDENTITY_CONTRACT, abi: IDENTITY_ABI, functionName: "getWhitelistedRoot", args: [a] } as const,
         { address: FLOW_COUNCIL, abi: FLOW_ABI, functionName: "getVotes", args: [a] } as const,
+        { address: FLOW_COUNCIL, abi: FLOW_ABI, functionName: "getVoter", args: [a] } as const,
       ]),
     });
     batch.forEach((a, k) => {
-      const root = res[2 * k];
-      const votes = res[2 * k + 1];
+      const root = res[3 * k];
+      const votes = res[3 * k + 1];
+      const voter = res[3 * k + 2];
       // Unreadable → leave them out rather than ask someone who already voted.
-      if (root.status !== "success" || votes.status !== "success") return;
-      const voted = votedForDelulu(votes.result as readonly { recipient: Address; amount: bigint }[]);
+      if (root.status !== "success" || votes.status !== "success" || voter.status !== "success") return;
+      const cast = votes.result as readonly { recipient: Address; amount: bigint }[];
+      const power = (voter.result as { votingPower: bigint }).votingPower;
+      const snapshot: FlowSnapshot = { votingPower: power, votes: cast, maxSpread: 0, verified: true, recipientActive: true };
+      const backed = votedForDelulu(cast);
       const verified = !/^0x0{40}$/i.test(root.result as string);
-      out.set(a, voted ? "voted" : verified ? "todo" : "unverified");
+      // Budget went up and the old amount is still on Delulu: they can vote again.
+      const done = backed && !hasUnallocatedVotes(snapshot);
+      out.set(a, done ? "voted" : verified ? "todo" : "unverified");
     });
   }
   return out;

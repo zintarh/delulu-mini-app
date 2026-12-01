@@ -51,22 +51,19 @@ export function HomeDashboard({ className }: HomeDashboardProps) {
 
   const awaitingAuth = !restoreTimedOut && (!isReady || (!authenticated && sessionHint));
 
-  if (awaitingAuth) {
-    return sessionHint ? <HomeSignedInSkeleton className={className} /> : <HomeGuestSkeleton />;
-  }
-
-  // Signed in: wait for Lulu + your G$ (they report in) and your goals. Everyone: the Bingo list,
-  // so its row doesn't pop in and push Home down (the gate still caps the wait).
-  const pageDataReady = (address ? noForfeits !== null : true) && bingos !== null;
+  // One skeleton for the whole wait. Swapping in a second skeleton when sign-in
+  // finished made Home, and the feed, load twice.
+  const pageDataReady = !awaitingAuth && (address ? noForfeits !== null : true) && bingos !== null;
   const playing = (bingos ?? [])
     .filter((b) => b.me && b.me.status === "active" && !b.me.missedDay && b.me.phase !== "ended" && b.slug !== FIRST_WEEK_SLUG)
     .sort((a, b) => Number(!!a.me?.todayUsed) - Number(!!b.me?.todayUsed));
 
   return (
     <HomeReadyGate
-      waitFor={address ? ["lulu", "money"] : []}
+      waitFor={address ? ["lulu", "money", "feed"] : ["feed"]}
       extraReady={pageDataReady}
-      skeleton={address ? <HomeSignedInSkeleton className={className} /> : <HomeGuestSkeleton className={className} />}
+      maxWaitMs={awaitingAuth ? 15_000 : 4000}
+      skeleton={sessionHint || address ? <HomeSignedInSkeleton className={className} /> : <HomeGuestSkeleton className={className} />}
     >
       <div className={cn("mx-auto flex w-full flex-col gap-5 px-5 pb-10 pt-3", className)}>
         <HomeGreeting address={address} />
@@ -96,16 +93,11 @@ export function HomeDashboard({ className }: HomeDashboardProps) {
               <FlowStateCard className="xl:hidden" />
               <ForfeitDayCard address={address} onEmptyChange={setNoForfeits} hideEmptyState />
             </div>
-            {/* Strava-style: what other players kept today, photo first. */}
-            <HomeFeed />
-            <HomeBingo exclude={playing.map((b) => b.slug)} />
           </>
-        ) : (
-          <>
-            <HomeFeed />
-            <HomeBingo newcomer />
-          </>
-        )}
+        ) : null}
+        {/* One feed for guest and signed-in, so a late wallet doesn't fetch it again. */}
+        <HomeFeed />
+        <HomeBingo newcomer={!address} exclude={address ? playing.map((b) => b.slug) : null} />
       </div>
     </HomeReadyGate>
   );
