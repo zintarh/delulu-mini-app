@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Lulu } from "@/components/ds";
 import {
   CampaignBannerCard,
@@ -17,24 +17,54 @@ import { PinBoard, pinAspect } from "@/components/ui/pin-board";
 import { FIRST_WEEK_SLUG } from "@/lib/bingo/first-week";
 import type { BingoView } from "@/lib/bingo/view";
 import { CAMPAIGN_CATEGORIES, OTHER_CATEGORY, campaignCategoryFor } from "@/lib/community/campaign-category";
+import { cn } from "@/lib/utils";
 
 /** Finished campaigns shown at the bottom — the most recent few, not the whole archive. */
 const FINISHED_LIMIT = 6;
 
 type Section = { key: string; label: string; campaigns: CampaignExploreCardData[]; bingos?: BingoView[] };
 
+/**
+ * Holds the card's height before the card exists. The real card (a bingo board
+ * is nine drawings) mounts once it is near the screen, then stays. Painting
+ * every card at once is what froze the scroll.
+ */
+function PinSlot({ pin, eager, children }: { pin: string; eager?: boolean; children: React.ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [on, setOn] = useState(!!eager);
+  useEffect(() => {
+    if (on) return;
+    const el = ref.current;
+    if (!el) return;
+    const watcher = new IntersectionObserver(
+      ([entry]) => {
+        if (entry?.isIntersecting) setOn(true);
+      },
+      { rootMargin: "400px 0px" },
+    );
+    watcher.observe(el);
+    return () => watcher.disconnect();
+  }, [on]);
+  if (on) return children;
+  return <div ref={ref} className={cn(pin, "w-full rounded-[22px] bg-well")} />;
+}
+
 /** One category: a big heading, then a Pinterest-style board — its Bingos first, then its missions. */
 function CategoryRow({ section }: { section: Section }) {
   const bingos = section.bingos ?? [];
   return (
-    <section className="animate-rise">
+    <section>
       <h2 className="m-0 mb-3 text-[26px] font-extrabold leading-tight tracking-[-0.02em] text-ink">{section.label}</h2>
       <PinBoard wide>
         {bingos.map((b, i) => (
-          <BingoBannerCard key={b.id} bingo={b} pin={pinAspect(i + 1)} />
+          <PinSlot key={b.id} pin={pinAspect(i + 1)} eager={i < 2}>
+            <BingoBannerCard bingo={b} pin={pinAspect(i + 1)} />
+          </PinSlot>
         ))}
         {section.campaigns.map((c, i) => (
-          <CampaignBannerCard key={c.id} campaign={c} pin={pinAspect(bingos.length + i)} />
+          <PinSlot key={c.id} pin={pinAspect(bingos.length + i)} eager={bingos.length + i < 2}>
+            <CampaignBannerCard campaign={c} pin={pinAspect(bingos.length + i)} />
+          </PinSlot>
         ))}
       </PinBoard>
     </section>
@@ -59,14 +89,6 @@ export function ExploreCampaignsSection({ address }: { address?: string }) {
   // loaded the board twice and rebuilt it under the scroll.
   const { data, isLoading, hasNextPage, isFetchingNextPage, fetchNextPage, error, refetch, isRefetching } =
     useExploreCampaigns(address, "recent", {}, isReady, 50);
-
-  // One follow-up, after the first screen is up. Chasing every page as it lands
-  // rebuilt the boards mid-scroll.
-  useEffect(() => {
-    if (!hasNextPage || isFetchingNextPage) return;
-    const id = window.setTimeout(() => void fetchNextPage(), 600);
-    return () => window.clearTimeout(id);
-  }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
 
   const campaigns = useMemo(() => data?.pages.flatMap((page) => page.campaigns) ?? [], [data]);
   const { bingos: bingoList } = useBingoList();
@@ -163,6 +185,16 @@ export function ExploreCampaignsSection({ address }: { address?: string }) {
       {sections.map((section) => (
         <CategoryRow key={section.key} section={section} />
       ))}
+      {hasNextPage ? (
+        <button
+          type="button"
+          onClick={() => void fetchNextPage()}
+          disabled={isFetchingNextPage}
+          className="h-12 w-full rounded-2xl border border-line bg-white text-[15px] font-bold text-ink disabled:opacity-60"
+        >
+          {isFetchingNextPage ? "Loading…" : "More missions"}
+        </button>
+      ) : null}
     </div>
   );
 }

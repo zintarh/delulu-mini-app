@@ -78,7 +78,7 @@ export default function CampaignsPage() {
 
   return (
     <div className="bg-wash flex h-full min-h-0 flex-col overflow-hidden">
-      <div ref={scrollRef} className="flex-1 overflow-y-auto scrollbar-hide">
+      <div ref={scrollRef} className="flex-1 touch-pan-y overflow-y-auto overscroll-y-contain scrollbar-hide">
         <div className="sticky top-0 z-20 -mb-[2px] h-[2px] w-full overflow-hidden pointer-events-none lg:top-0">
           {isCampaignSearching && (
             <div className="absolute inset-0 bg-border/30">

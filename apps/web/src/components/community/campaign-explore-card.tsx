@@ -443,9 +443,9 @@ export function CampaignBannerCard({
         // min-h: chip + 2-line title + money line + people row must fit on a phone-width card.
         // min-w-0: aspect-ratio + min-h would otherwise force a 384px minimum width and spill
         // into the neighbouring grid column / past a narrow phone's swipe slot.
-        "group relative block min-w-0 animate-rise overflow-hidden text-white no-underline",
-        pin ? `${pin} w-full rounded-[22px]` : "aspect-[16/11] min-h-[264px] rounded-[32px]",
-        "shadow-[0_4px_0_#161615] [contain:paint] active:scale-[0.98]",
+        "group relative block min-w-0 overflow-hidden text-white no-underline",
+        pin ? `${pin} w-full touch-pan-y rounded-[22px]` : "aspect-[16/11] min-h-[264px] animate-rise rounded-[32px] active:scale-[0.98]",
+        "shadow-[0_4px_0_#161615] [contain:paint]",
         hasImage ? "bg-ink" : "bg-gradient-to-br from-ink-3 via-ink-2 to-ink",
         className,
       )}

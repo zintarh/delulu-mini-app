@@ -121,10 +121,10 @@ export function BingoBannerCard({
   return (
     <div
       className={cn(
-        "group relative block min-w-0 animate-rise overflow-hidden bg-ink text-white no-underline",
-        pin ? `${pin} w-full rounded-[22px]` : "aspect-[16/11] min-h-[264px] rounded-[32px]",
-        // Flat edge. A blurred shadow, and content-visibility, both hitch as a row of drawn boards scrolls into view.
-        "shadow-[0_4px_0_#161615] [contain:paint] active:scale-[0.98]",
+        "group relative block min-w-0 overflow-hidden bg-ink text-white no-underline",
+        pin ? `${pin} w-full touch-pan-y rounded-[22px]` : "aspect-[16/11] min-h-[264px] animate-rise rounded-[32px] active:scale-[0.98]",
+        // A press-scale on touch waits to see if the finger is a tap, which freezes the scroll.
+        "shadow-[0_4px_0_#161615] [contain:paint]",
         className,
       )}
     >
