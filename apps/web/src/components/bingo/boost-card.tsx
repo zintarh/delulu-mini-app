@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { parseUnits } from "viem";
-import { useChainId, usePublicClient } from "wagmi";
+import { useChainId } from "wagmi";
 import { Loader2 } from "lucide-react";
 import { ResponsiveSheet } from "@/components/ui/responsive-sheet";
 import { useAuth } from "@/hooks/use-auth";
@@ -13,6 +13,7 @@ import { BOOST_ABI, MIN_TOP_UP_G } from "@/lib/bingo/boost";
 import type { BingoView } from "@/lib/bingo/view";
 import { GOODDOLLAR_ADDRESSES, getForfeitMarketAddress } from "@/lib/constant";
 import { showAppToast, fireConfetti } from "@/lib/celebrate";
+import { waitForMined } from "@/lib/wallet/send-contract";
 import { checkBoost } from "@/lib/bingo/boost-preflight";
 import { cn } from "@/lib/utils";
 
@@ -55,7 +56,6 @@ export function BoostCard({
   const ended = !me || me.phase === "ended" || me.missedDay;
   const { address } = useAuth();
   const chainId = useChainId();
-  const publicClient = usePublicClient();
   const { formatted, refetch } = useTokenBalance(GOODDOLLAR_ADDRESSES.mainnet);
   const market = (() => {
     try {
@@ -107,7 +107,7 @@ export function BoostCard({
         functionName: "boostCommitment",
         args: [BigInt(boost.commitmentId), parseUnits(String(amount), 18)],
       });
-      await publicClient?.waitForTransactionReceipt({ hash: hash as `0x${string}` });
+      await waitForMined(hash, "The top-up was sent but didn't go through. Nothing was added — try again.");
       setStep("saving");
       let saved = false;
       for (let i = 0; i < 6; i++) {

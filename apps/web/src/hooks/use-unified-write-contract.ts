@@ -1,10 +1,12 @@
 "use client";
 
 import { useAccount, useWriteContract } from "wagmi";
-import { createWalletClient, custom, type Abi, type EIP1193Provider } from "viem";
+import { type Abi, type EIP1193Provider } from "viem";
 import { celo } from "wagmi/chains";
 import { getWeb3AuthProvider } from "@/lib/web3auth-bridge";
+import { friendlyTxError, sendContract } from "@/lib/wallet/send-contract";
 import { useState, useCallback } from "react";
+import { useWeb3Auth } from "@web3auth/modal/react";
 import { usePrivy, useWallets } from "@privy-io/react-auth";
 import { pickPrivyWallet } from "@/lib/auth/pick-privy-wallet";
 import { reportClientError } from "@/lib/client-error";
@@ -34,6 +36,7 @@ export function useUnifiedWriteContract() {
   const { isConnected: wagmiIsConnected } = useAccount();
   const { wallets: privyWallets } = useWallets();
   const { authenticated: privyAuthenticated } = usePrivy();
+  const { provider: liveWeb3Auth, isConnected: web3AuthConnected } = useWeb3Auth();
 
   const { trigger: triggerNoGas } = useNoGas();
 
@@ -42,25 +45,14 @@ export function useUnifiedWriteContract() {
   const [error, setError] = useState<Error | null>(null);
 
   const signDirect = useCallback(
-    async (provider: EIP1193Provider, params: WriteContractParams) => {
-      const walletClient = createWalletClient({
-        chain: celo,
-        transport: custom(provider),
-      });
-      const [account] = await walletClient.getAddresses();
-      return walletClient.writeContract({
-        ...(params as Parameters<typeof walletClient.writeContract>[0]),
-        account,
-        chain: celo,
-      });
-    },
-    []
+    (provider: EIP1193Provider, params: WriteContractParams) => sendContract(provider, params),
+    [],
   );
 
   const writeContractAsync = useCallback(
     async (params: WriteContractParams): Promise<`0x${string}`> => {
       setError(null);
-      const w3aProvider = getWeb3AuthProvider();
+      const w3aProvider = ((web3AuthConnected ? liveWeb3Auth : null) ?? getWeb3AuthProvider()) as EIP1193Provider | null;
 
       if (w3aProvider) {
         setIsPending(true);
@@ -69,7 +61,7 @@ export function useUnifiedWriteContract() {
           setHash(txHash);
           return txHash;
         } catch (err) {
-          const e = err instanceof Error ? err : new Error(String(err));
+          const e = friendlyTxError(err);
           setError(e);
           reportClientError("write", e, { fn: params.functionName });
           if (isInsufficientGasError(e)) triggerNoGas({ force: true });
@@ -94,7 +86,7 @@ export function useUnifiedWriteContract() {
           setHash(txHash);
           return txHash;
         } catch (err) {
-          const e = err instanceof Error ? err : new Error(String(err));
+          const e = friendlyTxError(err);
           setError(e);
           reportClientError("write:privy", e, { fn: params.functionName });
           if (isInsufficientGasError(e)) triggerNoGas({ force: true });
@@ -112,7 +104,7 @@ export function useUnifiedWriteContract() {
           setHash(txHash);
           return txHash;
         } catch (err) {
-          const e = err instanceof Error ? err : new Error(String(err));
+          const e = friendlyTxError(err);
           setError(e);
           reportClientError("write", e, { fn: params.functionName });
           if (isInsufficientGasError(e)) triggerNoGas({ force: true });
@@ -138,7 +130,7 @@ export function useUnifiedWriteContract() {
           setHash(txHash);
           return txHash;
         } catch (err) {
-          const e = err instanceof Error ? err : new Error(String(err));
+          const e = friendlyTxError(err);
           setError(e);
           reportClientError("write", e, { fn: params.functionName });
           if (isInsufficientGasError(e)) triggerNoGas({ force: true });
@@ -148,7 +140,7 @@ export function useUnifiedWriteContract() {
         }
       }
     },
-    [wagmiWriteAsync, wagmiIsConnected, privyWallets, privyAuthenticated, signDirect, triggerNoGas]
+    [wagmiWriteAsync, wagmiIsConnected, privyWallets, privyAuthenticated, liveWeb3Auth, web3AuthConnected, signDirect, triggerNoGas]
   );
 
   const writeContract = useCallback(

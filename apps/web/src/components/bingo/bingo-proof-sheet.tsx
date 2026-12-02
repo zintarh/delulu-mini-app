@@ -59,6 +59,7 @@ export function BingoProofSheet({
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [step, setStep] = useState<Step>("pick");
+  const [signNote, setSignNote] = useState("Approve the request in your wallet.");
   const [error, setError] = useState<{ title: string; body: string; tip?: string } | null>(null);
   const { submitCommunityCampaignMilestoneProofAndWait } = useSubmitCommunityMilestoneProofOnChain();
   const { joinCommunityCampaignAndWait } = useJoinCommunityCampaignOnChain();
@@ -74,6 +75,7 @@ export function BingoProofSheet({
     if (!open) return;
     setFile(null);
     setError(null);
+    setSignNote("Approve the request in your wallet.");
     setStep("pick");
     setPreview(resumeUrl);
   }, [open, square?.index, resumeUrl]);
@@ -135,11 +137,14 @@ export function BingoProofSheet({
         // The player signs the day. Cards that still name Delulu's server as verifier
         // are moved to the player's own wallet first — the server no longer marks the day done.
         setStep("signing");
+        setSignNote("Approve the request in your wallet.");
         if (json.serverVerified) {
           if (!wallet) throw Object.assign(new Error("Connect your wallet to sign this day."), { title: "Wallet needed" });
           await takeOverAndWait(json.onChainCommitmentId, wallet as `0x${string}`);
+          setSignNote("Sign once more to record this photo.");
         }
         const proofTx = await submitProofAndWait(json.onChainCommitmentId, json.proofUrl);
+        setSignNote("One more signature to fill this square.");
         const resolveTx = await resolveCommitmentSuccessAndWait(json.onChainCommitmentId);
         setStep("confirming");
         await fetch("/api/forfeit/confirm-proof", {
@@ -288,7 +293,7 @@ export function BingoProofSheet({
                 <span className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-white">
                   <Loader2 className="h-7 w-7 animate-spin" />
                   <span className="text-sm font-bold">{STEP_LABEL[step]}</span>
-                  {step === "signing" ? <span className="max-w-[16rem] text-center text-xs font-semibold">Approve each request. You sign this day.</span> : null}
+                  {step === "signing" ? <span className="max-w-[16rem] text-center text-xs font-semibold">{signNote}</span> : null}
                 </span>
               ) : null}
             </button>

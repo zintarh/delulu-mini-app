@@ -6,6 +6,7 @@ import type { PublicClient } from "viem";
 import { getForfeitMarketAddress } from "@/lib/constant";
 import { FORFEIT_MARKET_ABI } from "@/lib/abi/forfeit-market";
 import { useUnifiedWriteContract } from "@/hooks/use-unified-write-contract";
+import { waitForMined } from "@/lib/wallet/send-contract";
 
 function extractForfeitErrorName(err: unknown): string | null {
   if (err instanceof BaseError) {
@@ -51,18 +52,11 @@ function describeForfeitError(errorName: string | null, fallback: string): strin
 }
 
 async function awaitMinedSuccess(
-  publicClient: PublicClient | undefined,
+  _publicClient: PublicClient | undefined,
   txHash: `0x${string}`,
   failureMessage: string,
 ) {
-  if (!publicClient) return;
-  const receipt = await publicClient.waitForTransactionReceipt({
-    hash: txHash,
-    confirmations: 1,
-    timeout: 120_000,
-    pollingInterval: 1_500,
-  });
-  if (receipt.status !== "success") throw new Error(failureMessage);
+  await waitForMined(txHash, failureMessage);
 }
 
 /** Matches the DestinationType enum declared in ForfeitMarket.sol. */

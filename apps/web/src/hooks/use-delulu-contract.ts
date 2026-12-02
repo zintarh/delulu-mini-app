@@ -3,9 +3,9 @@ import {
   useWriteContract,
 } from "wagmi";
 import { useChainId } from "wagmi";
-import { parseEventLogs, createWalletClient, custom } from "viem";
-import { celo } from "wagmi/chains";
+import { parseEventLogs } from "viem";
 import { getWeb3AuthProvider } from "@/lib/web3auth-bridge";
+import { sendContract } from "@/lib/wallet/send-contract";
 import { useState, useMemo } from "react";
 import { getDeluluContractAddress, isGoodDollarToken, isGoodDollarSupported } from "@/lib/constant";
 import { getTokenSymbol, minStakeWei, parseTokenAmount } from "@/lib/token-amounts";
@@ -140,12 +140,7 @@ export function useCreateDelulu() {
       let txHash: `0x${string}`;
 
       if (w3aProvider) {
-        const walletClient = createWalletClient({
-          chain: celo,
-          transport: custom(w3aProvider),
-        });
-        const [account] = await walletClient.getAddresses();
-        txHash = await walletClient.writeContract({
+        txHash = await sendContract(w3aProvider, {
           address: contractAddress,
           abi: DELULU_ABI,
           functionName: "createDelulu",
@@ -156,8 +151,6 @@ export function useCreateDelulu() {
             resolutionDeadline,
             initialSupportWei,
           ],
-          account,
-          chain: celo,
         });
       } else {
         txHash = await writeContractAsync({

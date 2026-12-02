@@ -6,6 +6,7 @@ import { BaseError, ContractFunctionRevertedError, decodeErrorResult } from "vie
 import { getCommunityMarketV1Address } from "@/lib/constant";
 import { COMMUNITY_CAMPAIGN_ABI } from "@/lib/abi/community-campaign";
 import { useUnifiedWriteContract } from "@/hooks/use-unified-write-contract";
+import { waitForMined } from "@/lib/wallet/send-contract";
 
 /**
  * Waits for a receipt and throws if the transaction actually reverted.
@@ -15,18 +16,11 @@ import { useUnifiedWriteContract } from "@/hooks/use-unified-write-contract";
  * trust them) treated on-chain failures as success.
  */
 async function awaitMinedSuccess(
-  publicClient: PublicClient | undefined,
+  _publicClient: PublicClient | undefined,
   txHash: `0x${string}`,
   failureMessage: string,
 ) {
-  if (!publicClient) return;
-  const receipt = await publicClient.waitForTransactionReceipt({
-    hash: txHash,
-    confirmations: 1,
-    timeout: 120_000,
-    pollingInterval: 1_500,
-  });
-  if (receipt.status !== "success") throw new Error(failureMessage);
+  await waitForMined(txHash, failureMessage);
 }
 
 /** Thrown by endCommunityChallengeAndWait's preflight check so callers can

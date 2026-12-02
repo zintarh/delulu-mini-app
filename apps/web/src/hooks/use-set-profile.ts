@@ -7,12 +7,13 @@ import {
 } from "wagmi";
 import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { createPublicClient, createWalletClient, custom, decodeErrorResult, http, type EIP1193Provider } from "viem";
+import { createPublicClient, decodeErrorResult, http, type EIP1193Provider } from "viem";
 import { celo } from "wagmi/chains";
 import { getDeluluContractAddress } from "@/lib/constant";
 import { DELULU_ABI } from "@/lib/abi";
 import { useWeb3Auth } from "@web3auth/modal/react";
 import { getWeb3AuthProvider } from "@/lib/web3auth-bridge";
+import { sendContract } from "@/lib/wallet/send-contract";
 import { usePrivy, useWallets } from "@privy-io/react-auth";
 import { pickPrivyWallet } from "@/lib/auth/pick-privy-wallet";
 import { useNoGas } from "@/contexts/no-gas-context";
@@ -90,20 +91,13 @@ export function useSetProfile() {
       let txHash: `0x${string}`;
 
       if (w3aProvider) {
-        // Web3Auth / Privy path — wagmi has no wallet client for this user,
-        // so write directly via viem using their EIP-1193 provider.
-        const walletClient = createWalletClient({
-          chain: celo,
-          transport: custom(w3aProvider),
-        });
-        const [account] = await walletClient.getAddresses();
-        txHash = await walletClient.writeContract({
+        // Web3Auth / Privy path — wagmi has no wallet client for this user.
+        // sendContract asks the wallet to sign and always returns the hash or an error.
+        txHash = await sendContract(w3aProvider, {
           address: contractAddress,
           abi: DELULU_ABI,
           functionName: "setProfile",
           args: [trimmed],
-          account,
-          chain: celo,
         });
       } else {
         // Wagmi connector path (MetaMask / injected wallet).

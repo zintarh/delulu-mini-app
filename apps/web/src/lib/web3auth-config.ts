@@ -13,10 +13,10 @@ export const web3AuthContextConfig: Web3AuthContextConfig = {
       {
         chainNamespace: "eip155",
         chainId: "0xa4ec",
-        rpcTarget:
-          process.env.NEXT_PUBLIC_CELO_RPC_URL ??
-          process.env.NEXT_PUBLIC_RPC_URL ??
-          "https://forno.celo.org",
+        // Its own node, not the app's Alchemy key. That key is shared by every
+        // read in the app, and when it hit its rate limit, signing broke too
+        // ("Request exceeds defined limit" on submitProof).
+        rpcTarget: process.env.NEXT_PUBLIC_WALLET_RPC_URL || "https://forno.celo.org",
         displayName: "Celo Mainnet",
         ticker: "CELO",
         tickerName: "Celo",

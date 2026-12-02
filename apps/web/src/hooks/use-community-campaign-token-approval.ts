@@ -1,6 +1,7 @@
 "use client";
 
-import { useWaitForTransactionReceipt, useReadContract, useChainId, usePublicClient } from "wagmi";
+import { useWaitForTransactionReceipt, useReadContract, useChainId } from "wagmi";
+import { waitForMined } from "@/lib/wallet/send-contract";
 import { useState } from "react";
 import { getCommunityMarketV1Address } from "@/lib/constant";
 import { useAuth } from "@/hooks/use-auth";
@@ -37,7 +38,6 @@ const ERC20_ABI = [
 export function useCommunityCampaignTokenApproval(joinTokenSymbol?: string | null) {
   const { address } = useAuth();
   const chainId = useChainId();
-  const publicClient = usePublicClient();
   const joinTokenAddress = resolveJoinTokenAddress(joinTokenSymbol);
   const erc20Token =
     joinTokenAddress === "0x0000000000000000000000000000000000000000"
@@ -78,7 +78,7 @@ export function useCommunityCampaignTokenApproval(joinTokenSymbol?: string | nul
         args: [spender, amountWei],
       });
       setHash(txHash);
-      if (publicClient) await publicClient.waitForTransactionReceipt({ hash: txHash });
+      await waitForMined(txHash, "The approval didn't go through. Nothing was spent — try again.");
       await refetchAllowance();
     } finally {
       setIsPending(false);

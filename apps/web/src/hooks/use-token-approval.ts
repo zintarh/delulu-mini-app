@@ -1,6 +1,7 @@
 "use client";
 
-import { useWaitForTransactionReceipt, useReadContract, useChainId, usePublicClient } from "wagmi";
+import { useWaitForTransactionReceipt, useReadContract, useChainId } from "wagmi";
+import { waitForMined } from "@/lib/wallet/send-contract";
 import { useState } from "react";
 import { maxUint256 } from "viem";
 import { getDeluluContractAddress } from "@/lib/constant";
@@ -45,7 +46,6 @@ const ERC20_ABI = [
 export function useTokenApproval(tokenAddress: string | undefined, spenderAddress?: string) {
   const { address } = useAuth();
   const chainId = useChainId();
-  const publicClient = usePublicClient();
   const token = tokenAddress as `0x${string}` | undefined;
   const { decimals } = useTokenMetadata(tokenAddress);
   const { writeContractAsync } = useUnifiedWriteContract();
@@ -82,9 +82,7 @@ export function useTokenApproval(tokenAddress: string | undefined, spenderAddres
         args: [contractAddress, maxUint256],
       });
       setHash(txHash);
-      if (publicClient) {
-        await publicClient.waitForTransactionReceipt({ hash: txHash });
-      }
+      await waitForMined(txHash, "The approval didn't go through. Nothing was spent — try again.");
       await refetchAllowance();
     } finally {
       setIsPending(false);
