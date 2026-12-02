@@ -511,7 +511,7 @@ export default function DeluluPage() {
     setTipError(null);
     refetchDelulu();
     refetchStakes();
-    queryClient.invalidateQueries();
+    void queryClient.invalidateQueries({ queryKey: ["balance"] });
 
     // Notify creator of the tip
     if (address && delulu?.creator && deluluIdForState !== null) {

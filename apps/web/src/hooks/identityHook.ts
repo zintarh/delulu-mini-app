@@ -79,13 +79,13 @@ export function useIdentity() {
       // giving up, rather than letting one blip immediately fail the check.
       let result: GoodDollarIdentityStatus | null = null;
       let lastError: unknown;
-      for (let attempt = 0; attempt < 3; attempt++) {
+      for (let attempt = 0; attempt < 2; attempt++) {
         try {
           result = await readIdentityStatus(publicClient as any, address);
           break;
         } catch (err) {
           lastError = err;
-          if (attempt < 2) await new Promise((resolve) => setTimeout(resolve, 500));
+          if (attempt < 1) await new Promise((resolve) => setTimeout(resolve, 500));
         }
       }
       if (!result) throw lastError;

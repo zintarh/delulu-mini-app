@@ -67,9 +67,15 @@ export function refetchAfterClaim(
       ],
     });
 
-    // Invalidate wagmi contract reads (getUserPosition, getClaimableAmount)
-    // These will auto-refetch when components re-render
-    queryClient.invalidateQueries();
+    // Balance and the two claim reads. A blanket invalidate refetches every
+    // contract call still mounted, which is what trips the RPC limit.
+    void queryClient.invalidateQueries({ queryKey: ["balance"] });
+    void queryClient.invalidateQueries({
+      predicate: (q) => {
+        const key = JSON.stringify(q.queryKey);
+        return key.includes("getUserPosition") || key.includes("getClaimableAmount");
+      },
+    });
   }, delay);
 }
 

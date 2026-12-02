@@ -59,7 +59,7 @@ export function usePostAuthRoute() {
     abi: DELULU_ABI,
     functionName: "getUsername",
     args: address ? [address] : undefined,
-    query: { enabled: !!authenticated && !!address, staleTime: 0, gcTime: 0 },
+    query: { enabled: !!authenticated && !!address, staleTime: 10 * 60_000, refetchOnWindowFocus: false },
   });
 
   const hasOnChainUsername = !!address && hasChosenUsername(address, typeof username === "string" ? username : "");

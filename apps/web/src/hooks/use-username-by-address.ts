@@ -22,6 +22,8 @@ export function useUsernameByAddress(
     args: address ? [address] : undefined,
     query: {
       enabled: enabled && !!address,
+      staleTime: 10 * 60_000,
+      refetchOnWindowFocus: false,
     },
   });
 

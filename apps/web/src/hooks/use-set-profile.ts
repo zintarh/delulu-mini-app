@@ -5,7 +5,8 @@ import {
   useChainId,
   useWriteContract,
 } from "wagmi";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { createPublicClient, createWalletClient, custom, decodeErrorResult, http, type EIP1193Provider } from "viem";
 import { celo } from "wagmi/chains";
 import { getDeluluContractAddress } from "@/lib/constant";
@@ -31,6 +32,8 @@ export function useSetProfile() {
   const { authenticated: privyAuthenticated } = usePrivy();
   const { wallets: privyWallets } = useWallets();
   const { trigger: triggerNoGas } = useNoGas();
+  const queryClient = useQueryClient();
+  const savedName = useRef<string | null>(null);
   const [hash, setHash] = useState<`0x${string}` | undefined>(undefined);
   const [isPending, setIsPending] = useState(false);
   const [writeError, setWriteError] = useState<Error | null>(null);
@@ -46,6 +49,7 @@ export function useSetProfile() {
       throw new Error("Username is required");
     }
     const trimmed = username.trim();
+    savedName.current = trimmed;
 
     try {
       setIsPending(true);
@@ -123,6 +127,20 @@ export function useSetProfile() {
       setIsPending(false);
     }
   };
+
+  // The name just landed. Write it into the cached username read so the
+  // gate does not send a new player back to welcome, and so a tab focus
+  // does not have to read the contract again.
+  useEffect(() => {
+    if (!isSuccess || !savedName.current) return;
+    const name = savedName.current;
+    queryClient.setQueriesData(
+      {
+        predicate: (q) => JSON.stringify(q.queryKey).includes('"getUsername"'),
+      },
+      () => name,
+    );
+  }, [isSuccess, queryClient]);
 
   const formattedError = writeError || receiptError;
   const displayError = formattedError ? formatErrorForDisplay(formattedError) : null;

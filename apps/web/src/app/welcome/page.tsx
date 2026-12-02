@@ -80,7 +80,7 @@ export default function WelcomePage() {
     abi: DELULU_ABI,
     functionName: "getUsername",
     args: address ? [address] : undefined,
-    query: { enabled: !!address, staleTime: 0, gcTime: 0 },
+    query: { enabled: !!address, staleTime: 10 * 60_000, refetchOnWindowFocus: false },
   });
 
   const alreadyOnboarded =

@@ -22,9 +22,11 @@ export function QueryProvider({ children }: { children: React.ReactNode }) {
             staleTime: 30_000,
             gcTime: 5 * 60 * 1000,
             retry: 1,
-            // PWA resumes often leave queries stale; refetch when the user
-            // returns to the app (browser tab focus / standalone visibility).
-            refetchOnWindowFocus: true,
+            // Coming back from the photo picker or the wallet used to refetch
+            // every contract read at once, which is what hit the RPC limit
+            // right as a proof was submitted. Screens that need a fresh read
+            // on focus set this themselves.
+            refetchOnWindowFocus: false,
           },
         },
       })

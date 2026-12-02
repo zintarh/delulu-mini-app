@@ -2,15 +2,19 @@
 
 import { useCallback, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
+import { parseAbi } from "viem";
+import { usePublicClient } from "wagmi";
 import { useAuth } from "@/hooks/use-auth";
 import { useClaimPanel } from "@/contexts/right-panel-context";
-import {
-  checkGoodDollarWhitelisted,
-  useClaimSDK,
-} from "@/hooks/use-claim-sdk";
 import type { GoodDollarWhitelistAction } from "@/lib/gooddollar-whitelist";
-import { isGoodDollarToken, GOODDOLLAR_ADDRESSES } from "@/lib/constant";
+import { CELO_MAINNET_ID, isGoodDollarToken, GOODDOLLAR_ADDRESSES } from "@/lib/constant";
+import { IDENTITY_ADDRESS } from "@/lib/identity/status";
 import { useTokenBalance } from "@/hooks/use-token-balance";
+
+const ZERO_ADDRESS = "0x0000000000000000000000000000000000000000";
+const ROOT_ABI = parseAbi([
+  "function getWhitelistedRoot(address account) view returns (address)",
+]);
 
 /**
  * Before tipping or creating a delulu, ensure the wallet is GoodDollar-whitelisted.
@@ -18,10 +22,10 @@ import { useTokenBalance } from "@/hooks/use-token-balance";
  * the whitelist only gates zero-balance wallets that need to claim UBI first.
  */
 export function useRequireGoodDollarWhitelist() {
-  const { authenticated } = useAuth();
+  const { authenticated, address } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
-  const { claimSDK, isReady } = useClaimSDK();
+  const celoClient = usePublicClient({ chainId: CELO_MAINNET_ID });
   const { openForWhitelist } = useClaimPanel();
   const [isChecking, setIsChecking] = useState(false);
 
@@ -48,22 +52,32 @@ export function useRequireGoodDollarWhitelist() {
       // User already holds G$ — whitelist is only required to claim UBI (zero-balance)
       if (hasGdBalance) return true;
 
-      if (!isReady || !claimSDK) {
+      if (!address || !celoClient) {
         openForWhitelist(action);
         return false;
       }
 
       setIsChecking(true);
       try {
-        const whitelisted = await checkGoodDollarWhitelisted(claimSDK);
-        if (whitelisted) return true;
+        // One Celo read. The SDK status call walks other chains when the
+        // wallet has nothing to claim today.
+        const root = await celoClient.readContract({
+          address: IDENTITY_ADDRESS,
+          abi: ROOT_ABI,
+          functionName: "getWhitelistedRoot",
+          args: [address as `0x${string}`],
+        });
+        if (root !== ZERO_ADDRESS) return true;
+        openForWhitelist(action);
+        return false;
+      } catch {
         openForWhitelist(action);
         return false;
       } finally {
         setIsChecking(false);
       }
     },
-    [authenticated, claimSDK, hasGdBalance, isReady, openForWhitelist, pathname, router],
+    [address, authenticated, celoClient, hasGdBalance, openForWhitelist, pathname, router],
   );
 
   return { ensureWhitelisted, isChecking };

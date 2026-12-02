@@ -88,33 +88,11 @@ export function hasEverVerified(status: IdentityStatus): boolean {
   return status.state === "verified" || status.state === "lapsed";
 }
 
-// The ladder is immutable in practice; read it once per process/session.
-let rungsCache: number[] | null = null;
-async function readRungs(client: ReadOnlyClient): Promise<number[]> {
-  if (rungsCache) return rungsCache;
-  // The ladder is short ([3, 180]). Probe a small fixed range in PARALLEL —
-  // with multicall batching these collapse into a single round-trip — then
-  // keep the contiguous run starting at index 0 (the first out-of-bounds
-  // index reverts).
-  const probes = await Promise.allSettled(
-    [0, 1, 2, 3, 4, 5, 6, 7].map((i) =>
-      client.readContract({
-        address: IDENTITY_ADDRESS,
-        abi: IDENTITY_ABI,
-        functionName: "reverifyDaysOptions",
-        args: [BigInt(i)],
-      }),
-    ),
-  );
-  const rungs: number[] = [];
-  for (const p of probes) {
-    if (p.status === "fulfilled") rungs.push(Number(p.value));
-    else break; // out of bounds — that's the whole ladder
-  }
-  // Defensive: never let an RPC hiccup produce an empty ladder.
-  rungsCache = rungs.length ? rungs : [3, 180];
-  return rungsCache;
-}
+/**
+ * GoodDollar's re-verify ladder is [3, 180] and does not change per wallet.
+ * Reading it from the contract was eight calls on every face check.
+ */
+const REVERIFY_RUNGS = [3, 180];
 
 export async function readIdentityStatus(
   client: ReadOnlyClient,
@@ -126,7 +104,7 @@ export async function readIdentityStatus(
   // collapse into a SINGLE round-trip. connectedAccounts is only
   // load-bearing for the rare lapsed-linked case below, but batching it in
   // costs nothing.
-  const [root, idSelf, linkedRoot, rungs] = await Promise.all([
+  const [root, idSelf, linkedRoot] = await Promise.all([
     client.readContract({
       address: IDENTITY_ADDRESS,
       abi: IDENTITY_ABI,
@@ -145,8 +123,8 @@ export async function readIdentityStatus(
       functionName: "connectedAccounts",
       args: [addr],
     }) as Promise<`0x${string}`>,
-    readRungs(client),
   ]);
+  const rungs = REVERIFY_RUNGS;
 
   const isWhitelisted = root.toLowerCase() !== ZERO;
 

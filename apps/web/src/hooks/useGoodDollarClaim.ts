@@ -1,14 +1,11 @@
 "use client";
 
-import { useState, useCallback, useEffect, useRef } from "react";
+import { useState, useCallback, useEffect } from "react";
 import { formatUnits, parseAbi } from "viem";
 import { usePublicClient } from "wagmi";
 import { useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/use-auth";
-import {
-  checkGoodDollarWhitelisted,
-  useClaimSDK,
-} from "@/hooks/use-claim-sdk";
+import { useClaimSDK } from "@/hooks/use-claim-sdk";
 import { CELO_MAINNET_ID, GOODDOLLAR_ADDRESSES } from "@/lib/constant";
 import { IDENTITY_ADDRESS } from "@/lib/identity/status";
 import { recordAppEarned } from "@/lib/record-app-earned";
@@ -23,6 +20,75 @@ const READ_ABI = parseAbi([
   "function currentDay() view returns (uint256)",
 ]);
 const DAY_MS = 86_400_000;
+
+type DailyClaim = {
+  isWhitelisted: boolean;
+  entitlement: bigint | null;
+  hasClaimed: boolean;
+  nextClaimTime: Date | null;
+};
+
+/** One Celo read shared by every card that mounts this hook. */
+const claimByAddress = new Map<string, { at: number; data: DailyClaim }>();
+const claimInflight = new Map<string, Promise<DailyClaim>>();
+const CLAIM_FRESH_MS = 60_000;
+
+async function readDailyClaim(
+  client: NonNullable<ReturnType<typeof usePublicClient>>,
+  member: `0x${string}`,
+  force: boolean,
+): Promise<DailyClaim> {
+  const key = member.toLowerCase();
+  if (!force) {
+    const hit = claimByAddress.get(key);
+    if (hit && Date.now() - hit.at < CLAIM_FRESH_MS) return hit.data;
+    const pending = claimInflight.get(key);
+    if (pending) return pending;
+  }
+
+  const job = (async (): Promise<DailyClaim> => {
+    const root = await client.readContract({
+      address: IDENTITY_ADDRESS,
+      abi: READ_ABI,
+      functionName: "getWhitelistedRoot",
+      args: [member],
+    });
+    const whitelisted = root !== ZERO_ADDRESS;
+    let amount = 0n;
+    let next: Date | null = null;
+    if (whitelisted) {
+      amount = await client.readContract({
+        address: UBI_SCHEME_ADDRESS,
+        abi: READ_ABI,
+        functionName: "checkEntitlement",
+        args: [member],
+      });
+      if (amount === 0n) {
+        const [start, day] = await Promise.all([
+          client.readContract({ address: UBI_SCHEME_ADDRESS, abi: READ_ABI, functionName: "periodStart" }),
+          client.readContract({ address: UBI_SCHEME_ADDRESS, abi: READ_ABI, functionName: "currentDay" }),
+        ]);
+        const ref = new Date(Number(start) * 1000 + Number(day) * DAY_MS);
+        next = ref < new Date() ? new Date(ref.getTime() + DAY_MS) : ref;
+      }
+    }
+    return {
+      isWhitelisted: whitelisted,
+      entitlement: amount,
+      hasClaimed: whitelisted && amount === 0n,
+      nextClaimTime: next,
+    };
+  })();
+
+  claimInflight.set(key, job);
+  try {
+    const data = await job;
+    claimByAddress.set(key, { at: Date.now(), data });
+    return data;
+  } finally {
+    if (claimInflight.get(key) === job) claimInflight.delete(key);
+  }
+}
 
 export interface RefreshStatusResult {
   isWhitelisted: boolean;
@@ -64,220 +130,91 @@ export function useGoodDollarClaim(): UseGoodDollarClaimReturn {
   const [claimWindowTick, setClaimWindowTick] = useState(0);
   const [isInitialized, setIsInitialized] = useState(false);
 
-  const pollRef = useRef<NodeJS.Timeout | null>(null);
-  const fetchedForRef = useRef<string | null>(null);
-
   const isLoading = !isReady;
   const celoClient = usePublicClient({ chainId: CELO_MAINNET_ID });
 
-  // Read-only status straight from the chain while the wallet-backed SDK is
-  // still connecting (or never connects this session), so the daily money
-  // card shows the real state instead of a loading placeholder.
+  const applyClaim = useCallback((data: DailyClaim) => {
+    setIsWhitelisted(data.isWhitelisted);
+    setEntitlement(data.entitlement);
+    setHasClaimed(data.hasClaimed);
+    setNextClaimTime(data.nextClaimTime);
+  }, []);
+
+  // One Celo read for the whole page. The SDK's status call walks XDC and
+  // Fuse whenever today's entitlement is already 0, which is the usual case
+  // after a claim. That walk is what filled the console with dead Fuse hosts
+  // and spent the rate limit before a proof could be sent.
   useEffect(() => {
-    if (!isLoading || !address || !celoClient) return;
+    if (!address || !celoClient) {
+      if (!address) setIsInitialized(false);
+      return;
+    }
     let cancelled = false;
-    void (async () => {
-      try {
-        const member = address as `0x${string}`;
-        const root = await celoClient.readContract({
+    void readDailyClaim(celoClient, address as `0x${string}`, false)
+      .then((data) => {
+        if (cancelled) return;
+        applyClaim(data);
+        setIsInitialized(true);
+      })
+      .catch(() => {
+        if (!cancelled) setIsInitialized(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [address, celoClient, claimWindowTick, applyClaim]);
+
+  // Re-read once, when the next claim window opens.
+  useEffect(() => {
+    if (!hasClaimed || !nextClaimTime || !address) return;
+    const delay = Math.max(0, nextClaimTime.getTime() - Date.now()) + 2_000;
+    if (delay > 2_147_000_000) return;
+    const id = setTimeout(() => {
+      claimByAddress.delete(address.toLowerCase());
+      setClaimWindowTick((t) => t + 1);
+    }, delay);
+    return () => clearTimeout(id);
+  }, [hasClaimed, nextClaimTime, address]);
+
+  // While the face-check modal is open, one whitelist read every 5s.
+  useEffect(() => {
+    if (!isVerifying || !address || !celoClient) return;
+    const member = address as `0x${string}`;
+    const id = setInterval(() => {
+      void celoClient
+        .readContract({
           address: IDENTITY_ADDRESS,
           abi: READ_ABI,
           functionName: "getWhitelistedRoot",
           args: [member],
-        });
-        const whitelisted = root !== ZERO_ADDRESS;
-        let amount = 0n;
-        let next: Date | null = null;
-        if (whitelisted) {
-          amount = await celoClient.readContract({
-            address: UBI_SCHEME_ADDRESS,
-            abi: READ_ABI,
-            functionName: "checkEntitlement",
-            args: [member],
-          });
-          if (amount === 0n) {
-            const [start, day] = await Promise.all([
-              celoClient.readContract({ address: UBI_SCHEME_ADDRESS, abi: READ_ABI, functionName: "periodStart" }),
-              celoClient.readContract({ address: UBI_SCHEME_ADDRESS, abi: READ_ABI, functionName: "currentDay" }),
-            ]);
-            const ref = new Date(Number(start) * 1000 + Number(day) * DAY_MS);
-            next = ref < new Date() ? new Date(ref.getTime() + DAY_MS) : ref;
-          }
-        }
-        if (cancelled) return;
-        setIsWhitelisted(whitelisted);
-        setEntitlement(amount);
-        setHasClaimed(whitelisted && amount === 0n);
-        setNextClaimTime(next);
-        setIsInitialized(true);
-      } catch {
-        // Leave it to the SDK path once the wallet connects.
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [isLoading, address, celoClient, claimWindowTick]);
-
-  const checkWhitelisted = useCallback(async (): Promise<boolean> => {
-    return checkGoodDollarWhitelisted(claimSDKInstance);
-  }, [claimSDKInstance]);
-
-  const checkClaimStatus = useCallback(async (): Promise<{
-    entitlement: bigint | null;
-    hasClaimed: boolean;
-  } | null> => {
-    if (!claimSDKInstance) return null;
-    try {
-      const walletStatus = await claimSDKInstance.getWalletClaimStatus();
-      let nextTime: Date;
-      try {
-        nextTime = await claimSDKInstance.nextClaimTime();
-      } catch (nextTimeErr: unknown) {
-        const errorMessage =
-          nextTimeErr instanceof Error
-            ? nextTimeErr.message
-            : String(nextTimeErr);
-        if (
-          errorMessage.includes("ERR_NAME_NOT_RESOLVED") ||
-          errorMessage.includes("fuse-rpc") ||
-          errorMessage.includes("pokt.network") ||
-          errorMessage.includes("network")
-        ) {
-          nextTime = new Date(0);
-        } else {
-          throw nextTimeErr;
-        }
-      }
-
-      const claimed = walletStatus.status === "already_claimed";
-      setEntitlement(walletStatus.entitlement);
-      setHasClaimed(claimed);
-      setNextClaimTime(nextTime.getTime() === 0 ? null : nextTime);
-      return { entitlement: walletStatus.entitlement, hasClaimed: claimed };
-    } catch (err: unknown) {
-      const errorMessage = err instanceof Error ? err.message : String(err);
-      if (
-        errorMessage.includes("ERR_NAME_NOT_RESOLVED") ||
-        errorMessage.includes("fuse-rpc") ||
-        errorMessage.includes("pokt.network") ||
-        errorMessage.includes("network")
-      ) {
-        return null;
-      }
-      console.error("[useGoodDollarClaim] Failed to check claim status:", err);
-      setError(
-        err instanceof Error ? err : new Error("Failed to check claim status"),
-      );
-      return null;
-    }
-  }, [claimSDKInstance]);
-
-  useEffect(() => {
-    if (isLoading || !address) {
-      setIsInitialized(false);
-      // Let the check re-run once the SDK is ready again — otherwise a brief
-      // wallet-client reconnect leaves isInitialized false for good.
-      fetchedForRef.current = null;
-      return;
-    }
-    if (fetchedForRef.current === address) return;
-    fetchedForRef.current = address;
-
-    (async () => {
-      try {
-        const whitelisted = await checkWhitelisted();
-        setIsWhitelisted(whitelisted);
-        await checkClaimStatus();
-        setIsInitialized(true);
-      } catch {
-        setIsInitialized(true);
-      }
-    })();
-  }, [isLoading, address, checkWhitelisted, checkClaimStatus]);
-
-  useEffect(() => {
-    if (isLoading || !address) return;
-
-    const interval = setInterval(() => {
-      checkClaimStatus().catch(() => {});
-      // Retry whitelist status too — a transient RPC/network failure during
-      // the one-time initial check would otherwise mislabel an already
-      // whitelisted wallet as unverified for the rest of the session.
-      if (!isWhitelisted) {
-        checkWhitelisted().then(setIsWhitelisted).catch(() => {});
-      }
-    }, 60000);
-
-    return () => clearInterval(interval);
-  }, [isLoading, address, checkClaimStatus, checkWhitelisted, isWhitelisted]);
-
-  // Re-check the moment the next claim opens — otherwise the card sits on an
-  // expired countdown until the 60s poll (or forever, before the SDK loads).
-  useEffect(() => {
-    if (!hasClaimed || !nextClaimTime) return;
-    const delay = Math.max(0, nextClaimTime.getTime() - Date.now()) + 2_000;
-    // setTimeout overflows past ~24.8 days; a claim window is never that far out.
-    if (delay > 2_147_000_000) return;
-    const id = setTimeout(() => {
-      if (claimSDKInstance) checkClaimStatus().catch(() => {});
-      else setClaimWindowTick((t) => t + 1);
-    }, delay);
-    return () => clearTimeout(id);
-  }, [hasClaimed, nextClaimTime, claimSDKInstance, checkClaimStatus]);
-
-  useEffect(() => {
-    if (!isVerifying) {
-      if (pollRef.current) {
-        clearInterval(pollRef.current);
-        pollRef.current = null;
-      }
-      return;
-    }
-
-    if (!claimSDKInstance) return;
-
-    pollRef.current = setInterval(async () => {
-      const whitelisted = await checkWhitelisted();
-      if (whitelisted) {
-        setIsWhitelisted(true);
-        setIsVerifying(false);
-        if (pollRef.current) {
-          clearInterval(pollRef.current);
-          pollRef.current = null;
-        }
-        await checkClaimStatus();
-      }
-    }, 5000);
-
-    return () => {
-      if (pollRef.current) {
-        clearInterval(pollRef.current);
-        pollRef.current = null;
-      }
-    };
-  }, [isVerifying, claimSDKInstance, checkWhitelisted, checkClaimStatus]);
+        })
+        .then((root) => {
+          if (root === ZERO_ADDRESS) return;
+          setIsWhitelisted(true);
+          setIsVerifying(false);
+          claimByAddress.delete(member.toLowerCase());
+          setClaimWindowTick((t) => t + 1);
+        })
+        .catch(() => {});
+    }, 5_000);
+    return () => clearInterval(id);
+  }, [isVerifying, address, celoClient]);
 
   const refreshStatus = useCallback(async (): Promise<RefreshStatusResult> => {
-    if (!claimSDKInstance) {
-      return {
-        isWhitelisted: false,
-        entitlement: null,
-        hasClaimed: false,
-      };
+    if (!address || !celoClient) {
+      return { isWhitelisted: false, entitlement: null, hasClaimed: false };
     }
-
-    const whitelisted = await checkWhitelisted();
-    setIsWhitelisted(whitelisted);
-    const claimSnapshot = await checkClaimStatus();
+    const member = address as `0x${string}`;
+    claimByAddress.delete(member.toLowerCase());
+    const data = await readDailyClaim(celoClient, member, true);
+    applyClaim(data);
     setIsInitialized(true);
-
     return {
-      isWhitelisted: whitelisted,
-      entitlement: claimSnapshot?.entitlement ?? null,
-      hasClaimed: claimSnapshot?.hasClaimed ?? false,
+      isWhitelisted: data.isWhitelisted,
+      entitlement: data.entitlement,
+      hasClaimed: data.hasClaimed,
     };
-  }, [claimSDKInstance, checkWhitelisted, checkClaimStatus]);
+  }, [address, celoClient, applyClaim]);
 
   const startVerifying = useCallback(() => {
     setIsVerifying(true);
@@ -302,11 +239,9 @@ export function useGoodDollarClaim(): UseGoodDollarClaimReturn {
 
       await new Promise((resolve) => setTimeout(resolve, 2000));
 
-      // The claim SDK auto-tops up CELO gas for low-balance wallets as part of
-      // claim() itself — refetch everything (incl. the gas-balance check
-      // behind the "no gas" prompt) so that top-up is reflected immediately
-      // instead of waiting on the gas hook's own poll interval.
-      void queryClient.invalidateQueries();
+      // The claim SDK tops up CELO gas. Refresh the balance only — wiping
+      // every query refetches the whole home screen at once.
+      void queryClient.invalidateQueries({ queryKey: ["balance"] });
 
       recordAppEarned({
         address,
@@ -315,7 +250,12 @@ export function useGoodDollarClaim(): UseGoodDollarClaimReturn {
         kind: "ubi",
       });
 
-      await checkClaimStatus();
+      if (address && celoClient) {
+        const member = address as `0x${string}`;
+        claimByAddress.delete(member.toLowerCase());
+        const data = await readDailyClaim(celoClient, member, true);
+        applyClaim(data);
+      }
 
       try {
         const confettiModule = await import("canvas-confetti");

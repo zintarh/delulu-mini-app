@@ -144,13 +144,9 @@ function OnboardingGate({ children }: { children: React.ReactNode }) {
   const router = useRouter();
 
   // Same check as usePostAuthRoute: setProfile is the profile. A database row
-  // does not let anyone in. isLoading, not isFetching: only the FIRST read may
-  // hold the app. The global
-  // QueryClient refetches on window focus, and this query is always stale, so
-  // isFetching flips true every time the page regains focus — picking a proof
-  // screenshot from the gallery, signing in the wallet popup, switching apps.
-  // Gating on that swapped the whole app for a spinner and back, unmounting
-  // whatever was open (proof modal, success card + confetti) mid-flow.
+  // does not let anyone in. isLoading, not isFetching: only the first read
+  // may hold the app. This query does not refetch on focus, so picking a
+  // proof photo or opening the wallet does not swap the page for a spinner.
   const {
     data: onChainUsername,
     isLoading: isLoadingUsername,
@@ -161,7 +157,7 @@ function OnboardingGate({ children }: { children: React.ReactNode }) {
     abi: DELULU_ABI,
     functionName: "getUsername",
     args: address ? [address] : undefined,
-    query: { enabled: !!authenticated && !!address, staleTime: 0, gcTime: 0 },
+    query: { enabled: !!authenticated && !!address, staleTime: 10 * 60_000, refetchOnWindowFocus: false },
   });
   const storedName = useStoredUsername(authenticated && address ? address : undefined);
   const storedInvented = !!address && isInventedUsername(address, storedName);
@@ -180,8 +176,8 @@ function OnboardingGate({ children }: { children: React.ReactNode }) {
     return () => window.clearTimeout(id);
   }, [authenticated]);
 
-  // No saved visit skips this. The contract username has to be on screen
-  // before any page renders. A failed read stays on this screen with a retry.
+  // Username does not change during a visit. A long stale time keeps a tab
+  // focus (photo picker, wallet popup) from reading the contract again.
   const profileMissing =
     isReady &&
     authenticated &&

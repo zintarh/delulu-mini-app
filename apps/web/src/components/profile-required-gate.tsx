@@ -49,7 +49,7 @@ export function ProfileRequiredGate({ children }: { children: React.ReactNode })
     abi: DELULU_ABI,
     functionName: "getUsername",
     args: address ? [address] : undefined,
-    query: { enabled: check, staleTime: 0, gcTime: 0 },
+    query: { enabled: check, staleTime: 10 * 60_000, refetchOnWindowFocus: false },
   });
   const storedName = useStoredUsername(check ? address : undefined);
   const storedInvented = !!address && isInventedUsername(address, storedName);
