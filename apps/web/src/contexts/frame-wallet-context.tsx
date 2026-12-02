@@ -14,7 +14,7 @@ export default function WalletProvider({ children }: { children: ReactNode }) {
 
   const wagmiConfig = useMemo(() => {
     const celoTransport = fallback([
-      http(process.env.NEXT_PUBLIC_CELO_RPC_URL ?? process.env.NEXT_PUBLIC_RPC_URL),
+      http(process.env.NEXT_PUBLIC_CELO_RPC_URL ?? process.env.NEXT_PUBLIC_RPC_URL, { retryCount: 0 }),
       http("https://forno.celo.org"),
     ]);
 
