@@ -230,9 +230,17 @@ test("rolling Bingo days follow the Lagos calendar: day 1 closes at midnight; la
 });
 
 test("old join-time cards say when their day resets; midnight cards don't", async () => {
-  const { dayResetLabel } = await import("@/lib/next-step");
+  const { dayResetLabel, proofTimingLine } = await import("@/lib/next-step");
   assert.equal(dayResetLabel("2026-11-18T14:15:13+00:00"), "3:15pm"); // 3:15pm Lagos
   assert.equal(dayResetLabel("2026-11-19T23:00:00+00:00"), null); // Lagos midnight
+  const base = { startedAt: "2026-11-19T23:00:00+00:00", phase: "live", today: 1 };
+  assert.equal(proofTimingLine({ ...base, todayUsed: true }, true), "Done today · back at midnight");
+  assert.equal(proofTimingLine({ ...base, todayUsed: false }, true), "Open now · resets at midnight");
+  assert.equal(
+    proofTimingLine({ startedAt: "2026-11-18T14:15:13+00:00", todayUsed: true, phase: "live", today: 0 }, true),
+    "Done today · back at 3:15pm",
+  );
+  assert.equal(proofTimingLine({ ...base, todayUsed: false, today: null }, true), "Opens at midnight");
 });
 
 test("an approved photo that never confirmed on-chain asks to finish, not 'add a photo'", async () => {

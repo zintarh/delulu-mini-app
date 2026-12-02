@@ -1,9 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { PAST_RECIPIENTS, PROJECT_RECIPIENT, buildFlowVote, flowAllocation, flowClaimMessage, hasUnallocatedVotes, votedForDelulu, type FlowSnapshot } from "@/lib/flow-state";
+import { PAST_RECIPIENTS, PROJECT_RECIPIENT, ballotIsCastable, buildFlowVote, flowAllocation, flowClaimMessage, hasUnallocatedVotes, votedForDelulu, type FlowSnapshot } from "@/lib/flow-state";
 
 const other = "0xb2914810724fe2fb871960eb200dea427854b1c7" as const;
-const snap = (over: Partial<FlowSnapshot> = {}): FlowSnapshot => ({ votingPower: 10n, votes: [], maxSpread: 0, verified: true, recipientActive: true, ...over });
+const snap = (over: Partial<FlowSnapshot> = {}): FlowSnapshot => ({ votingPower: 10n, votes: [], maxSpread: 0, verified: true, recipientActive: true, registered: true, ...over });
 
 test("claim message is Flow State's, byte for byte (lowercase wallet, whole seconds)", () => {
   const msg = flowClaimMessage("0xAbCdEf0000000000000000000000000000000001", Date.parse("2026-11-20T10:37:02.789Z"));
@@ -68,6 +68,12 @@ test("a raised budget leaves the old ballot short, so they can vote again", () =
     ],
   });
   assert.equal(hasUnallocatedVotes(split), false);
+  // A bigger budget is only worth asking about once this wallet can cast it.
+  assert.equal(ballotIsCastable(raised), true);
+  assert.equal(ballotIsCastable(done), false);
+  assert.equal(ballotIsCastable({ ...raised, registered: false }), false);
+  assert.equal(ballotIsCastable({ ...raised, recipientActive: false }), false);
+  assert.equal(ballotIsCastable(snap({ votingPower: 0n })), false);
 });
 
 test("recipient addresses are stored lowercase (every check lowercases the chain's value)", () => {

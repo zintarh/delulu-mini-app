@@ -82,7 +82,7 @@ export function HomeDashboard({ className }: HomeDashboardProps) {
                   slug={b.slug}
                   title={b.title}
                   today={b.me.today}
-                  proofDue={!b.me.todayUsed}
+                  proofDue={!b.me.todayUsed && b.me.phase === "live" && b.me.today != null && !b.me.missedDay}
                   onBoosted={reloadBingos}
                 />
               ) : null,

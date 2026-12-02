@@ -14,6 +14,7 @@ import {
   IDENTITY_ABI,
   IDENTITY_CONTRACT,
   PROJECT_RECIPIENT,
+  ballotIsCastable,
   buildFlowVote,
   flowAllocation,
   hasUnallocatedVotes,
@@ -61,6 +62,8 @@ export function useFlowVote() {
   const { trigger: triggerNoGas } = useNoGas();
 
   const [snapshot, setSnapshot] = useState<FlowSnapshot | null>(null);
+  /** null while the cast is still being checked on chain. */
+  const [canCast, setCanCast] = useState<boolean | null>(null);
   const [pending, setPending] = useState<Pending | null>(null);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
@@ -86,7 +89,14 @@ export function useFlowVote() {
         client.readContract({ address: IDENTITY_CONTRACT, abi: IDENTITY_ABI, functionName: "getWhitelistedRoot", args: [a] }),
         client.readContract({ address: FLOW_COUNCIL, abi: FLOW_ABI, functionName: "getRecipient", args: [PROJECT_RECIPIENT] }),
       ]);
-      return { votingPower: voter.votingPower, votes, maxSpread, verified: root !== zeroAddress, recipientActive: recipient.account.toLowerCase() === PROJECT_RECIPIENT };
+      return {
+        votingPower: voter.votingPower,
+        votes,
+        maxSpread,
+        verified: root !== zeroAddress,
+        recipientActive: recipient.account.toLowerCase() === PROJECT_RECIPIENT,
+        registered: voter.account.toLowerCase() === a.toLowerCase(),
+      };
     },
     [client],
   );
@@ -94,6 +104,7 @@ export function useFlowVote() {
   // Load: the snapshot, plus any vote sent before a reload.
   useEffect(() => {
     setSnapshot(null);
+    setCanCast(null);
     setPending(null);
     setError("");
     setNotice("");
@@ -108,10 +119,43 @@ export function useFlowVote() {
     readSnapshot(address)
       .then((s) => !cancelled && owner.current === address && setSnapshot(s))
       .catch(() => !cancelled && setError("Couldn't load your votes. Try again."));
+    const refresh = () => {
+      if (document.visibilityState !== "visible" || !address) return;
+      readSnapshot(address)
+        .then((s) => !cancelled && owner.current === address && setSnapshot(s))
+        .catch(() => undefined);
+    };
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      cancelled = true;
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [address, readSnapshot]);
+
+  // The ask only opens once this wallet's ballot would be accepted. A raised
+  // budget in our maths is not enough: vote() still reverts until the council
+  // has the new votes live.
+  useEffect(() => {
+    if (!snapshot || !address || !client) return;
+    if (!ballotIsCastable(snapshot)) {
+      setCanCast(false);
+      return;
+    }
+    const votes = buildFlowVote(snapshot, flowAllocation(snapshot).maximum);
+    let cancelled = false;
+    setCanCast(null);
+    client
+      .simulateContract({ account: address, address: FLOW_COUNCIL, abi: FLOW_ABI, functionName: "vote", args: [votes] })
+      .then(() => {
+        if (!cancelled) setCanCast(true);
+      })
+      .catch(() => {
+        if (!cancelled) setCanCast(false);
+      });
     return () => {
       cancelled = true;
     };
-  }, [address, readSnapshot]);
+  }, [snapshot, address, client]);
 
   const finishReceipt = useCallback(
     async (a: Address, record: Pending, wait: boolean) => {
@@ -265,6 +309,8 @@ export function useFlowVote() {
     /** Delulu's votes from this player, and how many they have in all (0 before claiming). */
     votes: allocation ? allocation.current + allocation.past : 0n,
     votingPower: snapshot?.votingPower ?? 0n,
+    /** True only after the council accepts this wallet's vote. null while that check is in flight. */
+    canCast,
     pending,
     busy,
     error,

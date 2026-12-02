@@ -32,12 +32,15 @@ function VotePromptInner() {
   const votersLine = useFlowVotersLine();
   const faceCheck = useFaceCheckOptional();
   const [open, setOpen] = useState(false);
-  const needsVote = vote.status === "vote" || vote.status === "verify";
+  // "vote" waits until this wallet's ballot is accepted on chain. A budget
+  // that only exists in our maths, or a council that isn't taking the new
+  // votes yet, does not open the popup.
+  const needsVote = vote.status === "verify" || (vote.status === "vote" && vote.canCast === true);
   // Gate mode: opened by an action, which waits on this promise.
   const [gate, setGate] = useState(false);
   const release = useRef<{ resolve: () => void; reject: () => void } | null>(null);
-  const live = useRef({ status: vote.status, pending: !!vote.pending });
-  live.current = { status: vote.status, pending: !!vote.pending };
+  const live = useRef({ status: vote.status, pending: !!vote.pending, canCast: vote.canCast });
+  live.current = { status: vote.status, pending: !!vote.pending, canCast: vote.canCast };
   const settle = (ok: boolean) => {
     const waiting = release.current;
     release.current = null;
@@ -55,9 +58,13 @@ function VotePromptInner() {
         let tries = 0;
         const openIfReady = () => {
           const status = live.current.status;
-          if (status === "loading" && tries < 12) {
+          if ((status === "loading" || (status === "vote" && live.current.canCast == null)) && tries < 12) {
             tries += 1;
             window.setTimeout(openIfReady, 250);
+            return;
+          }
+          if (status === "vote" && live.current.canCast !== true) {
+            resolve();
             return;
           }
           if (status !== "vote" && status !== "verify") {
@@ -89,7 +96,7 @@ function VotePromptInner() {
     const onShow = () => {
       if (document.visibilityState !== "visible") return;
       const status = live.current.status;
-      if (status === "vote" || status === "verify") setOpen(true);
+      if (status === "verify" || (status === "vote" && live.current.canCast === true)) setOpen(true);
     };
     document.addEventListener("visibilitychange", onShow);
     window.addEventListener("pageshow", onShow);

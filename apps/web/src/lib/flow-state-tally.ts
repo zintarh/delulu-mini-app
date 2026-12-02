@@ -36,8 +36,16 @@ export async function flowVoteStates(wallets: string[]): Promise<Map<string, Flo
       // Unreadable → leave them out rather than ask someone who already voted.
       if (root.status !== "success" || votes.status !== "success" || voter.status !== "success") return;
       const cast = votes.result as readonly { recipient: Address; amount: bigint }[];
-      const power = (voter.result as { votingPower: bigint }).votingPower;
-      const snapshot: FlowSnapshot = { votingPower: power, votes: cast, maxSpread: 0, verified: true, recipientActive: true };
+      const row = voter.result as { account: Address; votingPower: bigint };
+      const power = row.votingPower;
+      const snapshot: FlowSnapshot = {
+        votingPower: power,
+        votes: cast,
+        maxSpread: 0,
+        verified: true,
+        recipientActive: true,
+        registered: row.account.toLowerCase() === a.toLowerCase(),
+      };
       const backed = votedForDelulu(cast);
       const verified = !/^0x0{40}$/i.test(root.result as string);
       // Budget went up and the old amount is still on Delulu: they can vote again.

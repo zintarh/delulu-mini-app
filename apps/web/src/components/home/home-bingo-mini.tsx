@@ -7,6 +7,7 @@ import { MissionSticker } from "@/components/bingo/mission-stickers";
 import { flexStatus } from "@/components/bingo/bingo-flex-card";
 import { ProofThumb } from "@/components/bingo/proof-thumb";
 import { fmtG } from "@/lib/bingo/format";
+import { proofTimingLine } from "@/lib/next-step";
 import type { BingoCardView, BingoView } from "@/lib/bingo/view";
 import { cn } from "@/lib/utils";
 
@@ -42,6 +43,10 @@ export function HomeBingoMini({
   const keptCount = squares.filter((s) => s.state === "filled").length;
   // Starting stake plus every top-up, so the number grows when they add more.
   const staked = bingo?.me?.boost?.pot ?? card.stake;
+  const timing =
+    bingo?.me && bingo.me.phase !== "ended" && !bingo.me.missedDay
+      ? proofTimingLine(bingo.me, bingo.enrollment === "rolling")
+      : null;
 
   return (
     <div className="rounded-2xl border border-line bg-white p-4">
@@ -108,9 +113,8 @@ export function HomeBingoMini({
           <Camera className="h-4 w-4" />
           {finishing ? "Finish today's photo" : `Add day ${(today ?? 0) + 1} photo`}
         </Link>
-      ) : (
-        <p className="m-0 mt-3 text-[13px] font-medium text-muted-foreground">{status.label}</p>
-      )}
+      ) : null}
+      <p className="m-0 mt-2 text-[12px] font-medium text-muted-foreground">{timing ?? status.label}</p>
     </div>
   );
 }

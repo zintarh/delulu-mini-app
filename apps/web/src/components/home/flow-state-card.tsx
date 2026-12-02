@@ -34,7 +34,8 @@ function FlowStateRow({ place }: { place: "home" | "activity" }) {
   // Seen not-yet-voted this visit → keep the row after voting, for the thank-you.
   const askedHere = useRef(false);
   if (vote.status === "vote" || vote.status === "verify" || vote.status === "full") askedHere.current = true;
-  if (place === "home" && (vote.status === "loading" || vote.status === "closed" || (voted && !askedHere.current))) return null;
+  const castReady = vote.status !== "vote" || vote.canCast === true;
+  if (place === "home" && (vote.status === "loading" || vote.status === "closed" || !castReady || (voted && !askedHere.current))) return null;
   const sub = vote.busy
     ? vote.busy
     : vote.error

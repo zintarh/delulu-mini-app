@@ -49,6 +49,21 @@ export function dayResetLabel(startedAt: string): string | null {
   return t.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: "Africa/Lagos" }).replace(" ", "").toLowerCase();
 }
 
+/**
+ * One short line for a card you're playing. Midnight cards say midnight.
+ * Older cards, which run from the time you joined, say that time instead.
+ */
+export function proofTimingLine(
+  me: { startedAt: string; todayUsed: boolean; phase: string; today: number | null },
+  rolling: boolean,
+): string | null {
+  if (me.phase === "ended") return null;
+  const clock = (rolling ? dayResetLabel(me.startedAt) : null) ?? "midnight";
+  if (me.phase === "upcoming" || me.today == null) return `Opens at ${clock}`;
+  if (me.todayUsed) return `Done today · back at ${clock}`;
+  return `Open now · resets at ${clock}`;
+}
+
 /** The everyday habit a Bingo grows into, for "make it yours". */
 export function habitFor(bingoTitle: string): string {
   if (/pray/i.test(bingoTitle)) return "Pray every day";

@@ -44,7 +44,16 @@ export const FLOW_ABI = parseAbi([
   "function vote((address recipient, uint96 amount)[] votes)",
 ]);
 export type FlowVote = { recipient: Address; amount: bigint };
-export type FlowSnapshot = { votingPower: bigint; votes: readonly FlowVote[]; maxSpread: number; verified: boolean; recipientActive: boolean };
+export type FlowSnapshot = {
+  votingPower: bigint;
+  votes: readonly FlowVote[];
+  maxSpread: number;
+  verified: boolean;
+  /** Delulu is a recipient on the council right now. */
+  recipientActive: boolean;
+  /** This wallet is a voter. vote() reverts UNAUTHORIZED until the council adds them. */
+  registered: boolean;
+};
 
 /** Flow State's claim message, byte for byte (platform: flow-councils/lib/claimMessage.ts). Grants nothing by itself. */
 export function flowClaimMessage(address: Address, issuedAt: number) {
@@ -73,6 +82,21 @@ export function hasUnallocatedVotes(snapshot: FlowSnapshot): boolean {
   return maximum > current;
 }
 
+/**
+ * The numbers say a ballot can be sent. The popup still waits for an eth_call
+ * of that ballot, because the council can reject it until the new votes are live.
+ */
+export function ballotIsCastable(snapshot: FlowSnapshot): boolean {
+  if (!snapshot.recipientActive || !snapshot.registered || !snapshot.verified) return false;
+  if (!hasUnallocatedVotes(snapshot)) return false;
+  try {
+    buildFlowVote(snapshot, flowAllocation(snapshot).maximum);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function buildFlowVote(snapshot: FlowSnapshot, amount: bigint): FlowVote[] {
   if (!snapshot.verified) throw new Error("Verify your face first — it's what gives you votes.");
   if (!snapshot.recipientActive) throw new Error(`${PROJECT_NAME} isn't taking votes in this round right now.`);
@@ -87,7 +111,7 @@ export function buildFlowVote(snapshot: FlowSnapshot, amount: bigint): FlowVote[
 }
 
 export function flowSnapshotKey(snapshot: FlowSnapshot) {
-  return [snapshot.votingPower, snapshot.maxSpread, snapshot.verified, snapshot.recipientActive, ...snapshot.votes.map((v) => `${v.recipient.toLowerCase()}:${v.amount}`).sort()].join("|");
+  return [snapshot.votingPower, snapshot.maxSpread, snapshot.verified, snapshot.recipientActive, snapshot.registered, ...snapshot.votes.map((v) => `${v.recipient.toLowerCase()}:${v.amount}`).sort()].join("|");
 }
 
 export function matchesFlowVoteTransaction(address: Address, amount: string, tx: { from: Address; to: Address | null; input: Hex; value: bigint }) {

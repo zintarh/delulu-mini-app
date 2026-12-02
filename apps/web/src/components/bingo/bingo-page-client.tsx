@@ -24,7 +24,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { useBingo, useBingoBoard, useBingoList, type BoardCard } from "@/hooks/use-bingo";
 import { NextStepCard } from "@/components/next-step-card";
 import { suggestInstall } from "@/components/pwa/install-prompt-gate";
-import { bingoNextStep, comeBackTomorrowNote, type NextStepAction } from "@/lib/next-step";
+import { bingoNextStep, comeBackTomorrowNote, proofTimingLine, type NextStepAction } from "@/lib/next-step";
 import { useRedirectToSignIn } from "@/hooks/use-redirect-to-sign-in";
 import { showAppToast } from "@/lib/celebrate";
 import { buildSquares, type BingoSquareView, type BingoView } from "@/lib/bingo/view";
@@ -263,6 +263,7 @@ export function BingoPageClient({ slug }: { slug: string }) {
   const openBonus = me && myLive ? me.squares.filter((sq) => sq.bonus && availability(sq) === "open") : [];
 
   const doneNote = me && myLive && !addTarget ? comeBackTomorrowNote(step) : null;
+  const timing = me && myLive ? proofTimingLine(me, !!rolling) : null;
 
   const onStepAction = (action: NextStepAction) => {
     if (action === "join") return requireAuth(() => setJoinOpen(true));
@@ -341,6 +342,7 @@ export function BingoPageClient({ slug }: { slug: string }) {
                 }}
                 titleAside={<BoostCard bingo={bingo} onBoosted={reload} />}
               />
+              {timing ? <p className="m-0 mt-2 text-[12px] font-medium text-muted-foreground">{timing}</p> : null}
               <PhotoPrivacySwitch className="mt-3" />
             </section>
 
