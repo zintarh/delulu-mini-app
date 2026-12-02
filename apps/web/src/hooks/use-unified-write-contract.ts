@@ -33,7 +33,7 @@ export function useUnifiedWriteContract() {
     isPending: wagmiIsPending,
     reset: wagmiReset,
   } = useWriteContract();
-  const { isConnected: wagmiIsConnected } = useAccount();
+  const { isConnected: wagmiIsConnected, connector } = useAccount();
   const { wallets: privyWallets } = useWallets();
   const { authenticated: privyAuthenticated } = usePrivy();
   const { provider: liveWeb3Auth, isConnected: web3AuthConnected } = useWeb3Auth();
@@ -97,10 +97,23 @@ export function useUnifiedWriteContract() {
       } else if (wagmiIsConnected) {
         setIsPending(true);
         try {
-          const txHash = await wagmiWriteAsync({
-            ...(params as Parameters<typeof wagmiWriteAsync>[0]),
-            chainId: celo.id,
-          });
+          // Browser wallets (MetaMask, MiniPay): the wallet only signs and
+          // sends. Gas, fees and the nonce come from our public nodes, not
+          // the wallet's own Celo RPC, which can be rate limited
+          // ("Request exceeds defined limit" on eth_getBlockByNumber).
+          const injected = (await connector?.getProvider?.().catch(() => null)) as EIP1193Provider | null;
+          let txHash: `0x${string}`;
+          if (injected?.request) {
+            await injected
+              .request({ method: "wallet_switchEthereumChain", params: [{ chainId: "0xa4ec" }] })
+              .catch(() => {});
+            txHash = await signDirect(injected, params);
+          } else {
+            txHash = await wagmiWriteAsync({
+              ...(params as Parameters<typeof wagmiWriteAsync>[0]),
+              chainId: celo.id,
+            });
+          }
           setHash(txHash);
           return txHash;
         } catch (err) {
@@ -140,7 +153,7 @@ export function useUnifiedWriteContract() {
         }
       }
     },
-    [wagmiWriteAsync, wagmiIsConnected, privyWallets, privyAuthenticated, liveWeb3Auth, web3AuthConnected, signDirect, triggerNoGas]
+    [wagmiWriteAsync, wagmiIsConnected, connector, privyWallets, privyAuthenticated, liveWeb3Auth, web3AuthConnected, signDirect, triggerNoGas]
   );
 
   const writeContract = useCallback(
