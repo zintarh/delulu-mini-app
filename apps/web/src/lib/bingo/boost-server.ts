@@ -1,3 +1,4 @@
+import { celoTransport } from "@/lib/celo/transport";
 import { createPublicClient, http, parseEventLogs, formatUnits, type TransactionReceipt } from "viem";
 import { celo } from "viem/chains";
 import type { getSupabaseAdmin } from "@/lib/push/supabase";
@@ -9,7 +10,7 @@ type Admin = NonNullable<ReturnType<typeof getSupabaseAdmin>>;
 
 const client = createPublicClient({
   chain: celo,
-  transport: http(process.env.NEXT_PUBLIC_CELO_RPC_URL ?? process.env.CELO_RPC_URL ?? "https://forno.celo.org"),
+  transport: celoTransport(process.env.NEXT_PUBLIC_CELO_RPC_URL ?? process.env.CELO_RPC_URL ?? "https://forno.celo.org"),
 });
 
 /** The wallet's RPC can see a tx before ours does: poll a little. */

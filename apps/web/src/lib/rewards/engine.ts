@@ -1,3 +1,4 @@
+import { celoTransport } from "@/lib/celo/transport";
 import { bingoCompletionReward, bingoRewardPerSquare } from "@/lib/bingo/reward";
 import { createPublicClient, http } from "viem";
 import { celo } from "viem/chains";
@@ -51,7 +52,7 @@ const CELO_RPC =
   process.env.CELO_RPC_URL ??
   "https://forno.celo.org";
 
-const publicClient = createPublicClient({ chain: celo, transport: http(CELO_RPC) });
+const publicClient = createPublicClient({ chain: celo, transport: celoTransport(CELO_RPC) });
 
 /** What happened to one reward category for this proof. */
 export type RewardOutcome =

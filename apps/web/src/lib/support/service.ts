@@ -1,3 +1,4 @@
+import { celoTransport } from "@/lib/celo/transport";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createPublicClient, erc20Abi, http, isAddress, parseAbiItem } from "viem";
 import { celo } from "viem/chains";
@@ -25,7 +26,7 @@ const RPC =
   process.env.NEXT_PUBLIC_CELO_RPC_URL ??
   process.env.NEXT_PUBLIC_RPC_URL ??
   "https://forno.celo.org";
-const client = createPublicClient({ chain: celo, transport: http(RPC) });
+const client = createPublicClient({ chain: celo, transport: celoTransport(RPC) });
 
 export const SUPPORT_TOKEN = GOODDOLLAR_ADDRESSES.mainnet.toLowerCase() as `0x${string}`;
 const TRANSFER_EVENT = parseAbiItem("event Transfer(address indexed from, address indexed to, uint256 value)");

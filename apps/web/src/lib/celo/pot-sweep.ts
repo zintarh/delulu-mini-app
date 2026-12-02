@@ -1,3 +1,4 @@
+import { celoTransport } from "@/lib/celo/transport";
 import { createPublicClient, createWalletClient, formatUnits, http } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { celo } from "viem/chains";
@@ -25,7 +26,7 @@ const isAddress = (a: string | null | undefined): a is `0x${string}` => !!a && /
 export async function collectCommunityPoolRevenue(): Promise<{ collected: number; to: string | null; txHash: `0x${string}` | null; skipped?: string }> {
   const market = getForfeitMarketAddress(CELO_MAINNET_ID);
   const token = GOODDOLLAR_ADDRESSES.mainnet as `0x${string}`;
-  const pub = createPublicClient({ chain: celo, transport: http(rpc()) });
+  const pub = createPublicClient({ chain: celo, transport: celoTransport(rpc()) });
 
   const pool = (await pub.readContract({ address: market, abi: FORFEIT_MARKET_ABI, functionName: "communityPoolBalance", args: [token] })) as bigint;
   const poolG = Number(formatUnits(pool, 18));
@@ -47,7 +48,7 @@ export async function collectCommunityPoolRevenue(): Promise<{ collected: number
     return { collected: 0, to, txHash: null, skipped: "signing key is not the ForfeitMarket owner" };
   }
 
-  const wallet = createWalletClient({ account, chain: celo, transport: http(rpc()) });
+  const wallet = createWalletClient({ account, chain: celo, transport: celoTransport(rpc()) });
   const txHash = await wallet.writeContract({ address: market, abi: FORFEIT_MARKET_ABI, functionName: "withdrawCommunityPool", args: [token, to, pool] });
   const receipt = await pub.waitForTransactionReceipt({ hash: txHash, timeout: 90_000 });
   if (receipt.status !== "success") throw new Error(`Community pool withdrawal reverted (${txHash})`);

@@ -1,5 +1,6 @@
 "use client";
 
+import { celoTransport } from "@/lib/celo/transport";
 import {
   useWaitForTransactionReceipt,
   useChainId,
@@ -61,7 +62,7 @@ export function useSetProfile() {
       // revert, which causes MetaMask to show a scary "Network fee: Unavailable" warning.
       const publicClient = createPublicClient({
         chain: celo,
-        transport: http(
+        transport: celoTransport(
           process.env.NEXT_PUBLIC_CELO_RPC_URL ??
             process.env.NEXT_PUBLIC_RPC_URL ??
             "https://forno.celo.org",

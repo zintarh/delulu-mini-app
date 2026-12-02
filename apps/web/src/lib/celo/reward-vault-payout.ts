@@ -1,3 +1,4 @@
+import { celoTransport } from "@/lib/celo/transport";
 import { createPublicClient, createWalletClient, formatEther, formatUnits, http, keccak256, parseAbiItem, toHex } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { celo } from "viem/chains";
@@ -51,7 +52,7 @@ export type VaultDepositResult = {
 export type ReferralPayoutResult = VaultDepositResult;
 
 function vaultPublicClient() {
-  return createPublicClient({ chain: celo, transport: http(getRpcUrl()) });
+  return createPublicClient({ chain: celo, transport: celoTransport(getRpcUrl()) });
 }
 
 /** Whether RewardVault has already consumed `rewardId` — i.e. that reward was credited on-chain. */
@@ -116,7 +117,7 @@ export async function submitPoolCredit(params: {
     );
   }
 
-  const walletClient = createWalletClient({ account, chain: celo, transport: http(getRpcUrl()) });
+  const walletClient = createWalletClient({ account, chain: celo, transport: celoTransport(getRpcUrl()) });
   const txHash = await walletClient.writeContract({
     address: vault,
     abi: REWARD_VAULT_ABI,
@@ -362,7 +363,7 @@ export async function getRewarderStatus(): Promise<RewarderStatus> {
   const rpc = getRpcUrl();
   const vault = getRewardVaultAddress(CELO_MAINNET_ID);
   const token = GOODDOLLAR_ADDRESSES.mainnet;
-  const publicClient = createPublicClient({ chain: celo, transport: http(rpc) });
+  const publicClient = createPublicClient({ chain: celo, transport: celoTransport(rpc) });
 
   const [celoWei, availableWei, owedWei] = await Promise.all([
     publicClient.getBalance({ address: account.address }),

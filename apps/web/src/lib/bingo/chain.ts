@@ -1,3 +1,4 @@
+import { celoTransport } from "@/lib/celo/transport";
 import { createPublicClient, createWalletClient, formatEther, http, parseEventLogs, parseUnits } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { celo } from "viem/chains";
@@ -24,7 +25,7 @@ const market = () => getCommunityMarketV1Address(DELULU_CHAIN_ID);
 
 function clients() {
   const account = signer();
-  const transport = http(rpc());
+  const transport = celoTransport(rpc());
   return {
     account,
     pub: createPublicClient({ chain: celo, transport }),
@@ -77,7 +78,7 @@ export async function challengeIdFromCreateTx(hash: `0x${string}`): Promise<numb
 
 /** Read-only — no signer needed. */
 function reader() {
-  return createPublicClient({ chain: celo, transport: http(rpc()) });
+  return createPublicClient({ chain: celo, transport: celoTransport(rpc()) });
 }
 
 export async function readMilestoneCompleted(challengeId: number, milestoneId: number, wallet: string): Promise<boolean> {

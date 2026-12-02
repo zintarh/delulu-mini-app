@@ -1,3 +1,4 @@
+import { celoTransport } from "@/lib/celo/transport";
 import { NextRequest, NextResponse } from "next/server";
 import { createPublicClient, http } from "viem";
 import { celo } from "viem/chains";
@@ -36,7 +37,7 @@ const CELO_RPC =
 
 const publicClient = createPublicClient({
   chain: celo,
-  transport: http(CELO_RPC),
+  transport: celoTransport(CELO_RPC),
 });
 
 async function requirePlatformAdminSession() {

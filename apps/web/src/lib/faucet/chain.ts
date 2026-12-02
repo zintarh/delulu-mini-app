@@ -1,3 +1,4 @@
+import { celoTransport } from "@/lib/celo/transport";
 import { createPublicClient, createWalletClient, http, type Hash } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { celo } from "viem/chains";
@@ -10,7 +11,7 @@ const RPC =
   process.env.NEXT_PUBLIC_RPC_URL ??
   "https://forno.celo.org";
 
-export const faucetPublicClient = createPublicClient({ chain: celo, transport: http(RPC, { retryCount: 2 }) });
+export const faucetPublicClient = createPublicClient({ chain: celo, transport: celoTransport(RPC, { retryCount: 2 }) });
 
 /**
  * Player gas comes ONLY from the dedicated gas wallet (GAS_SPONSOR_PRIVATE_KEY).
@@ -74,7 +75,7 @@ const NONCE_ERROR = /nonce|replacement transaction underpriced|already known|tra
  */
 export async function broadcastCelo(to: `0x${string}`, valueWei: bigint): Promise<Hash> {
   const account = faucetAccount();
-  const wallet = createWalletClient({ account, chain: celo, transport: http(RPC) });
+  const wallet = createWalletClient({ account, chain: celo, transport: celoTransport(RPC) });
   let lastErr: unknown;
   for (let attempt = 0; attempt < 4; attempt++) {
     try {

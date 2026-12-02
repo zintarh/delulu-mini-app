@@ -1,3 +1,4 @@
+import { celoTransport } from "@/lib/celo/transport";
 import { createPublicClient, formatUnits, http, zeroAddress } from "viem";
 import { celo } from "viem/chains";
 import { COMMUNITY_CAMPAIGN_ABI } from "@/lib/abi/community-campaign";
@@ -12,7 +13,7 @@ import { getTokenDecimals } from "@/lib/token-amounts";
 
 const publicClient = createPublicClient({
   chain: celo,
-  transport: http(
+  transport: celoTransport(
     process.env.NEXT_PUBLIC_CELO_RPC_URL ?? process.env.NEXT_PUBLIC_RPC_URL ?? "https://forno.celo.org",
   ),
 });

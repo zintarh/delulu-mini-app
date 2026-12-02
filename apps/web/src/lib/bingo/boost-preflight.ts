@@ -1,3 +1,4 @@
+import { celoTransport } from "@/lib/celo/transport";
 import { BaseError, ContractFunctionRevertedError, createPublicClient, http, parseAbi } from "viem";
 import { celo } from "viem/chains";
 
@@ -25,7 +26,7 @@ const ABI = parseAbi([
 
 const client = createPublicClient({
   chain: celo,
-  transport: http(process.env.NEXT_PUBLIC_CELO_RPC_URL ?? process.env.NEXT_PUBLIC_RPC_URL ?? "https://forno.celo.org"),
+  transport: celoTransport(process.env.NEXT_PUBLIC_CELO_RPC_URL ?? process.env.NEXT_PUBLIC_RPC_URL ?? "https://forno.celo.org"),
 });
 
 export async function checkBoost(p: { market: `0x${string}`; account: `0x${string}`; commitmentId: bigint; amountWei: bigint }): Promise<void> {

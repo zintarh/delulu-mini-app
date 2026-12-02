@@ -1,3 +1,4 @@
+import { celoTransport } from "@/lib/celo/transport";
 import { NextRequest, NextResponse } from "next/server";
 import { createPublicClient, http } from "viem";
 import { celo } from "viem/chains";
@@ -10,7 +11,7 @@ export const dynamic = "force-dynamic";
 
 const publicClient = createPublicClient({
   chain: celo,
-  transport: http(
+  transport: celoTransport(
     process.env.NEXT_PUBLIC_CELO_RPC_URL ?? process.env.NEXT_PUBLIC_RPC_URL ?? "https://forno.celo.org",
   ),
 });

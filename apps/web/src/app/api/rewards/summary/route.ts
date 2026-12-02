@@ -1,3 +1,4 @@
+import { celoTransport } from "@/lib/celo/transport";
 import { NextRequest, NextResponse } from "next/server";
 import { createPublicClient, getAddress, http, isAddress } from "viem";
 import { celo } from "viem/chains";
@@ -60,7 +61,7 @@ export type RewardsSummaryDto = {
 
 const CELO_RPC =
   process.env.NEXT_PUBLIC_CELO_RPC_URL ?? process.env.NEXT_PUBLIC_RPC_URL ?? process.env.CELO_RPC_URL ?? "https://forno.celo.org";
-const publicClient = createPublicClient({ chain: celo, transport: http(CELO_RPC) });
+const publicClient = createPublicClient({ chain: celo, transport: celoTransport(CELO_RPC) });
 
 /**
  * Everything the Rewards page shows about the G$ Rewards Engine, for the

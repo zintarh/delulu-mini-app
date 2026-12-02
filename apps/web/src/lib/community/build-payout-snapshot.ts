@@ -1,3 +1,4 @@
+import { celoTransport } from "@/lib/celo/transport";
 import { createPublicClient, formatUnits, http, parseUnits, type Address, type Hex, getAddress } from "viem";
 import { celo } from "viem/chains";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -11,7 +12,7 @@ import { fetchAllCommunityCampaignPointsFromGraph } from "@/lib/community/campai
 
 const publicClient = createPublicClient({
   chain: celo,
-  transport: http(
+  transport: celoTransport(
     process.env.NEXT_PUBLIC_CELO_RPC_URL ?? process.env.NEXT_PUBLIC_RPC_URL ?? "https://forno.celo.org",
   ),
 });

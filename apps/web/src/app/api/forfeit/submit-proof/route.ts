@@ -1,3 +1,4 @@
+import { celoTransport } from "@/lib/celo/transport";
 import { bingoAttemptForCommitment } from "@/lib/bingo/rolling";
 import { NextRequest, NextResponse } from "next/server";
 import { reviewProof } from "@/lib/proof-integrity/review";
@@ -10,7 +11,7 @@ import { FORFEIT_MARKET_ABI } from "@/lib/abi/forfeit-market";
 import { DELULU_CHAIN_ID, getForfeitMarketAddress } from "@/lib/constant";
 import { periodOpensAt } from "@/lib/forfeit/period-window";
 
-const publicClient = createPublicClient({ chain: celo, transport: http() });
+const publicClient = createPublicClient({ chain: celo, transport: celoTransport() });
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;

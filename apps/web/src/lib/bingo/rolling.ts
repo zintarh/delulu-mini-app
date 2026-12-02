@@ -1,3 +1,4 @@
+import { celoTransport } from "@/lib/celo/transport";
 import { keeperAddress } from "@/lib/celo/forfeit-keeper";
 import { isFirstWeekEligible, isFirstWeekSlug } from "@/lib/bingo/first-week";
 import { createPublicClient, http, parseUnits } from "viem";
@@ -17,7 +18,7 @@ export const COMMUNITY_POOL_DESTINATION = 3;
 export const DAILY_CADENCE = 1;
 
 const reader = () =>
-  createPublicClient({ chain: celo, transport: http(process.env.NEXT_PUBLIC_CELO_RPC_URL ?? process.env.NEXT_PUBLIC_RPC_URL ?? "https://forno.celo.org") });
+  createPublicClient({ chain: celo, transport: celoTransport(process.env.NEXT_PUBLIC_CELO_RPC_URL ?? process.env.NEXT_PUBLIC_RPC_URL ?? "https://forno.celo.org") });
 const market = () => getForfeitMarketAddress(DELULU_CHAIN_ID);
 
 /** commitments(id) → creator, token, stake, destType, destAddr, cadence, periodSeconds, deadline, index, total, verifier, active, cancelled */

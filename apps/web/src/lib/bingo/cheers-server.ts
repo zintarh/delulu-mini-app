@@ -1,3 +1,4 @@
+import { celoTransport } from "@/lib/celo/transport";
 import { createPublicClient, decodeEventLog, http, parseUnits } from "viem";
 import { REWARD_VAULT_ABI } from "@/lib/abi/reward-vault";
 import { CELO_MAINNET_ID, getRewardVaultAddress } from "@/lib/constant";
@@ -22,7 +23,7 @@ import {
 type Admin = NonNullable<ReturnType<typeof getSupabaseAdmin>>;
 
 const RPC = process.env.NEXT_PUBLIC_CELO_RPC_URL ?? process.env.CELO_RPC_URL ?? "https://forno.celo.org";
-const client = createPublicClient({ chain: celo, transport: http(RPC) });
+const client = createPublicClient({ chain: celo, transport: celoTransport(RPC) });
 const G = GOODDOLLAR_ADDRESSES.mainnet.toLowerCase();
 
 export class CheerError extends Error {}

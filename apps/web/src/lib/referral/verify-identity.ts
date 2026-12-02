@@ -1,3 +1,4 @@
+import { celoTransport } from "@/lib/celo/transport";
 import { createPublicClient, http, type Address } from "viem";
 import { celo } from "viem/chains";
 import { IDENTITY_ABI, IDENTITY_ADDRESS, hasEverVerified, readIdentityStatus } from "@/lib/identity/status";
@@ -10,13 +11,13 @@ const CELO_RPC =
 
 const publicClient = createPublicClient({
   chain: celo,
-  transport: http(CELO_RPC),
+  transport: celoTransport(CELO_RPC),
 });
 
 /** Bulk face checks go through the public Celo node so a large partner list does not trip a keyed RPC limit. */
 const bulkClient = createPublicClient({
   chain: celo,
-  transport: http("https://forno.celo.org"),
+  transport: celoTransport("https://forno.celo.org"),
 });
 
 const ZERO = "0x0000000000000000000000000000000000000000";

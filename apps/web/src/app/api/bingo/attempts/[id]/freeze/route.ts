@@ -1,3 +1,4 @@
+import { celoTransport } from "@/lib/celo/transport";
 import { NextRequest, NextResponse } from "next/server";
 import { createPublicClient, decodeEventLog, http, keccak256, parseUnits, toHex } from "viem";
 import { celo } from "viem/chains";
@@ -51,7 +52,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   if ("error" in check) return err(check.error ?? "Freeze isn't available.", 409);
 
   // The payment: a Purchased event from the vault, by this wallet, for this card's day, at the price.
-  const client = createPublicClient({ chain: celo, transport: http(process.env.NEXT_PUBLIC_RPC_URL ?? "https://forno.celo.org") });
+  const client = createPublicClient({ chain: celo, transport: celoTransport(process.env.NEXT_PUBLIC_RPC_URL ?? "https://forno.celo.org") });
   const receipt = await client.waitForTransactionReceipt({ hash: txHash as `0x${string}`, timeout: 60_000 }).catch(() => null);
   if (!receipt || receipt.status !== "success") return err("We couldn't find that payment yet. Try again in a moment.", 409);
   const vault = getRewardVaultAddress(CELO_MAINNET_ID).toLowerCase();

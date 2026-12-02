@@ -1,3 +1,4 @@
+import { celoTransport } from "@/lib/celo/transport";
 import { createPublicClient, http, parseEventLogs, type TransactionReceipt } from "viem";
 import { celo } from "viem/chains";
 import { FORFEIT_MARKET_ABI } from "@/lib/abi/forfeit-market";
@@ -11,7 +12,7 @@ const CELO_RPC =
 
 const publicClient = createPublicClient({
   chain: celo,
-  transport: http(CELO_RPC),
+  transport: celoTransport(CELO_RPC),
 });
 
 function sleep(ms: number) {

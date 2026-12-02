@@ -1,3 +1,4 @@
+import { celoTransport } from "@/lib/celo/transport";
 import { createPublicClient, createWalletClient, formatEther, http } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { celo } from "viem/chains";
@@ -35,7 +36,7 @@ function getRpcUrl(): string {
  */
 export async function getKeeperStatus(): Promise<{ address: string; celoBalance: string }> {
   const account = getKeeperAccount();
-  const publicClient = createPublicClient({ chain: celo, transport: http(getRpcUrl()) });
+  const publicClient = createPublicClient({ chain: celo, transport: celoTransport(getRpcUrl()) });
   const balance = await publicClient.getBalance({ address: account.address });
   return { address: account.address, celoBalance: formatEther(balance) };
 }
@@ -48,8 +49,8 @@ export async function resolveCommitmentForfeitedAsKeeper(
   const rpc = getRpcUrl();
   const address = getForfeitMarketAddress(DELULU_CHAIN_ID);
 
-  const publicClient = createPublicClient({ chain: celo, transport: http(rpc) });
-  const walletClient = createWalletClient({ account, chain: celo, transport: http(rpc) });
+  const publicClient = createPublicClient({ chain: celo, transport: celoTransport(rpc) });
+  const walletClient = createWalletClient({ account, chain: celo, transport: celoTransport(rpc) });
 
   const hash = await walletClient.writeContract({
     address,
@@ -91,8 +92,8 @@ export async function resolveCommitmentSuccessAsKeeper(commitmentId: bigint): Pr
   const account = getKeeperAccount();
   const rpc = getRpcUrl();
   const address = getForfeitMarketAddress(DELULU_CHAIN_ID);
-  const publicClient = createPublicClient({ chain: celo, transport: http(rpc) });
-  const walletClient = createWalletClient({ account, chain: celo, transport: http(rpc) });
+  const publicClient = createPublicClient({ chain: celo, transport: celoTransport(rpc) });
+  const walletClient = createWalletClient({ account, chain: celo, transport: celoTransport(rpc) });
 
   let lastErr: unknown = null;
   for (let attempt = 0; attempt < 3; attempt++) {
