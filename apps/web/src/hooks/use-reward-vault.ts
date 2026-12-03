@@ -117,8 +117,20 @@ export function useClaimReward() {
     [chainId, publicClient, writeContractAsync],
   );
 
+  /**
+   * Stop waiting on a claim (the player tapped Cancel): frees the lock so the
+   * next tap can claim again. A transaction already sent can still land; a
+   * second claim then finds nothing left and the simulation says so.
+   */
+  const cancel = useCallback(() => {
+    isRunningRef.current = false;
+    setIsConfirming(false);
+    reset();
+  }, [reset]);
+
   return {
     claimReward,
+    cancel,
     hash,
     isPending: isPending || isConfirming,
     error,

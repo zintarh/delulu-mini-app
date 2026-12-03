@@ -5,7 +5,7 @@ import { hidesBottomNav } from "@/components/main-nav-config";
 
 import { Chest } from "@/components/ds";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { formatUnits } from "viem";
 import { Gift, Loader2, X } from "lucide-react";
@@ -30,7 +30,12 @@ export function RewardsClaimBanner() {
     address as `0x${string}` | undefined,
     GOOD_DOLLAR,
   );
-  const { claimReward, isPending, error, reset } = useClaimReward();
+  const { claimReward, cancel } = useClaimReward();
+  // Our own run state, so Cancel frees the button at once even while the
+  // wallet is still holding the request.
+  const [running, setRunning] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const runId = useRef(0);
   const [mounted, setMounted] = useState(false);
   // Focused screens (contract, campaign, settings…) have no dock and their own bottom action.
   const focusedScreen = hidesBottomNav(usePathname() ?? "");
@@ -45,17 +50,28 @@ export function RewardsClaimBanner() {
   const amount = formatGAmount(parseFloat(formatUnits(pending, 18)));
 
   const handleClose = () => {
+    runId.current += 1;
+    if (running) cancel();
+    setRunning(false);
+    setError(null);
     setOpen(false);
-    reset();
+    void refetch();
   };
 
   const handleClaim = async () => {
+    const id = ++runId.current;
+    setRunning(true);
+    setError(null);
     try {
       await claimReward(GOOD_DOLLAR);
+      if (id !== runId.current) return;
       await refetch();
       setOpen(false);
-    } catch {
-      // Surfaced below via `error` from useClaimReward.
+    } catch (err) {
+      if (id !== runId.current) return;
+      setError(err instanceof Error && err.message.length < 200 ? err.message : "The claim didn't go through. Try again.");
+    } finally {
+      if (id === runId.current) setRunning(false);
     }
   };
 
@@ -107,24 +123,23 @@ export function RewardsClaimBanner() {
               Earned from referrals and app rewards
             </p>
 
-            {error ? (
-              <p className="mt-3 text-center text-xs font-semibold text-orange">
-                {error instanceof Error ? error.message : "Claim failed"}
-              </p>
-            ) : null}
+            {error ? <p className="mt-3 text-center text-xs font-semibold text-orange">{error}</p> : null}
 
             <button
               type="button"
               onClick={handleClaim}
-              disabled={isPending}
+              disabled={running}
               className="press-edge mt-5 flex h-[52px] w-full items-center justify-center gap-2 rounded-2xl bg-green px-4 text-[15px] font-extrabold uppercase tracking-[0.06em] text-ink shadow-edge-green disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {isPending ? (
+              {running ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
               ) : (
                 <Gift className="h-4 w-4" strokeWidth={2} />
               )}
-              {isPending ? "Claiming…" : `Claim ${amount} G$`}
+              {running ? "Claiming…" : `Claim ${amount} G$`}
+            </button>
+            <button type="button" onClick={handleClose} className="mt-2 h-10 w-full text-[13px] font-bold text-muted-foreground">
+              Cancel
             </button>
           </div>
         </div>
