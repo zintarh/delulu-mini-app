@@ -22,6 +22,7 @@ import { SwapGuideSheet } from "@/components/wallet/swap-guide-sheet";
 import { CashOutSheet } from "@/components/cashout/cash-out-sheet";
 import { useCashOutInfo } from "@/hooks/use-cash-out-info";
 import { formatNaira, nairaFor } from "@/lib/cashout/goodcash";
+import { showAppToast } from "@/lib/celebrate";
 import { LeaderboardPrizeCard } from "@/components/leaderboard/prize-card";
 import { MainPage } from "@/components/main-app-header";
 import { LeaderboardPagination } from "@/components/leaderboard-pagination";
@@ -305,6 +306,20 @@ export default function RewardsPage() {
   const canCashOut = cashOut.enabled && cashOut.inNigeria && gdBalanceNum != null && gdDisplay >= 1;
   const hasSendableBalance =
     gdDisplay > 0 || cusdDisplay > 0 || usdtDisplay > 0 || celoDisplay > 0;
+
+  // Arrived from Home's cash-out banner (?cashout=1): open the sheet once the
+  // balance and cash-out info are in. No G$ to cash out → say what to do next.
+  const [cashOutAsked, setCashOutAsked] = useState(false);
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("cashout") === "1") setCashOutAsked(true);
+  }, []);
+  useEffect(() => {
+    if (!cashOutAsked || !cashOut.enabled || !cashOut.inNigeria || isGdLoading || gdBalanceNum == null) return;
+    setCashOutAsked(false);
+    router.replace("/rewards", { scroll: false });
+    if (gdDisplay >= 1) setCashOutOpen(true);
+    else showAppToast("You need some G$ to cash out. Claim your free daily G$ first.");
+  }, [cashOutAsked, cashOut.enabled, cashOut.inNigeria, isGdLoading, gdBalanceNum, gdDisplay, router]);
 
   // Drop optimistic spends once RPC balances have caught up (full drain),
   // or when the raw balance alone already reflects the spend.
