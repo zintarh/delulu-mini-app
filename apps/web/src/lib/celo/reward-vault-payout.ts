@@ -12,7 +12,7 @@ import { parseTokenAmount } from "@/lib/token-amounts";
  * on Celo mainnet, so no separate rewarder grant is needed. It only pays gas:
  * reward G$ comes out of the vault's own pre-funded pool, not this wallet.
  */
-function getRewarderAccount() {
+export function getRewarderAccount() {
   const raw = process.env.CELO_FAUCET_PRIVATE_KEY;
   if (!raw) throw new Error("CELO_FAUCET_PRIVATE_KEY is not configured");
   const key = (raw.startsWith("0x") ? raw : `0x${raw}`) as `0x${string}`;

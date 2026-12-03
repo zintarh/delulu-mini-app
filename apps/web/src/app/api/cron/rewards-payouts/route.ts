@@ -11,6 +11,7 @@ import { retryLegacyFailedProofRewards } from "@/lib/proof-reward/grant";
 import { reconcileSupports } from "@/lib/support/service";
 import { reconcileFaucetClaims } from "@/lib/faucet/service";
 import { collectCommunityPoolRevenue } from "@/lib/celo/pot-sweep";
+import { checkWalletAlerts } from "@/lib/alerts/wallet-alerts";
 
 /**
  * Rewards Engine upkeep. Hit every 15 minutes by GitHub Actions
@@ -22,6 +23,7 @@ import { collectCommunityPoolRevenue } from "@/lib/celo/pot-sweep";
  *                or stuck rewards within the vault pool's balance
  *  3. legacy:    drains old 10 G$ per-proof rewards that had failed
  *  4. gas:       settles sponsored-gas drips a request didn't finish
+ *  5. alerts:    emails ALERT_EMAIL when a wallet or the vault pool runs low
  *
  * Each step is independent and idempotent — one failing doesn't hide the others.
  */
@@ -47,5 +49,8 @@ export async function GET(req: NextRequest) {
   // Delulu Support: settle submitted transfers, recover lost hashes, expire leftovers.
   const support = await step("support", () => reconcileSupports(admin, { deadlineMs: 25_000 }));
 
-  return jsonResponse({ ok: true, pot, sweep, reconcile, legacy, gas, support });
+  // Last, so it sees what's still stuck after this run's retries.
+  const alerts = await step("alerts", () => checkWalletAlerts(admin));
+
+  return jsonResponse({ ok: true, pot, sweep, reconcile, legacy, gas, support, alerts });
 }
