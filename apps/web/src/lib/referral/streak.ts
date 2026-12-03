@@ -2,7 +2,7 @@ import type { getSupabaseAdmin } from "@/lib/push/supabase";
 import { payoutReferralReward } from "@/lib/celo/reward-vault-payout";
 import { isReferralCreditCountable } from "@/lib/referral/eligibility";
 import { getReferrerStanding, notifyReferralPayoutHeld } from "@/lib/referral/standing";
-import { referralRoundAt, roundFirstPayment } from "@/lib/referral/campaign";
+import { referralRoundAt, streakBonusFor } from "@/lib/referral/campaign";
 
 type Admin = NonNullable<ReturnType<typeof getSupabaseAdmin>>;
 
@@ -40,7 +40,7 @@ export async function payReferralStreakBonus(admin: Admin, referredWallet: strin
   const friend = referredWallet.toLowerCase();
   const { data: credit, error } = await admin
     .from("referral_credits")
-    .select("id, referrer_wallet, credited_at, payout_status, streak_status")
+    .select("id, referrer_wallet, credited_at, payout_status, streak_status, gdollars_amount")
     .eq("referred_wallet", friend)
     .maybeSingle();
   if (error) {
@@ -55,7 +55,7 @@ export async function payReferralStreakBonus(admin: Admin, referredWallet: strin
 
   const round = referralRoundAt(credit.credited_at as string);
   if (!round) return "skipped";
-  const bonus = round.reward - roundFirstPayment(round);
+  const bonus = streakBonusFor(round, credit.gdollars_amount != null ? Number(credit.gdollars_amount) : null);
   if (bonus <= 0) return "skipped";
 
   // From round 4 the streak has to be done within a few days of the credit.

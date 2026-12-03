@@ -49,9 +49,11 @@ export type ReferralRound = {
  * a Tuesday demo day (1 Dec, 15 Dec, 29 Dec, 12 Jan, 26 Jan, 9 Feb). Referrals
  * run weekly inside them — two rounds per epoch, Tuesday to Tuesday (Lagos
  * midnight). Round 1 (17 Nov): 7,000 = 4,000 on qualify + 3,000 after 3 days
- * in a row. Rounds 2–3 (24 Nov, 1 Dec): 2,630 G$, about $0.30, all at once.
- * From round 4 (Tue 8 Dec): 3,000 = 1,000 when the friend qualifies + 2,000
- * once they show up 3 days in a row within 7 days (lib/referral/streak.ts).
+ * in a row. Round 2 (24 Nov): 2,630 G$, about $0.30, all at once.
+ * From round 3 (Tue 1 Dec, switched on 3 Dec): 3,000 = 1,000 when the friend
+ * qualifies + 2,000 once they show up 3 days in a row within 7 days
+ * (lib/referral/streak.ts). Credits from 1–3 Dec already paid 2,630 get the
+ * remaining 370 at the streak (streakBonusFor).
  * Paid at once, only 3 of 46 friends came back on 3+ days; with the split,
  * 8 of 17 kept the streak. Spots per round are set from the admin; `slots`
  * is the default.
@@ -71,10 +73,10 @@ const seasonDay = (days: number) => Date.parse(`${SEASON_START_LAGOS}T00:00:00Z`
  */
 export const DEFAULT_WEEKLY_SPOTS = [50, 50, 100, 100, 125, 125, 150, 150, 175, 175, 200, 200];
 
-/** About $0.30. 5,000 G$ was about $0.57, so 2,630 G$ is 0.30 / 0.57 of that. Rounds 2–3. */
+/** About $0.30. 5,000 G$ was about $0.57, so 2,630 G$ is 0.30 / 0.57 of that. Round 2. */
 export const REFERRAL_REWARD_G = 2_630;
-/** From round 4 (Tue 8 Dec 2026): 3,000 in two parts, most of it for friends who stay. */
-export const REFERRAL_SPLIT_FROM_ROUND = 3;
+/** From round 3 (Tue 1 Dec 2026): 3,000 in two parts, most of it for friends who stay. */
+export const REFERRAL_SPLIT_FROM_ROUND = 2;
 export const REFERRAL_SPLIT = { reward: 3_000, firstPayment: 1_000, streakWindowDays: 7 } as const;
 
 export const REFERRAL_ROUNDS: ReferralRound[] = Array.from({ length: EPOCH_COUNT * 2 }, (_, i) => ({
@@ -119,6 +121,19 @@ export function referralRoundAt(iso: string | null | undefined): ReferralRound |
 /** What the first payment is (the rest is the 3-day bonus). */
 export function roundFirstPayment(round: ReferralRound): number {
   return Math.min(round.reward, round.firstPayment ?? round.reward);
+}
+
+/**
+ * The 3-day bonus still owed on a credit: the round's total minus what its
+ * first payment actually paid. A credit paid before its round switched to
+ * the split (1–3 Dec, 2,630 at once) gets only the rest of the 3,000.
+ * `paidFirst` = the credit's gdollars_amount once sent (null = not paid yet).
+ * Round 1 keeps its fixed 3,000 bonus.
+ */
+export function streakBonusFor(round: ReferralRound, paidFirst: number | null | undefined): number {
+  const first = roundFirstPayment(round);
+  const paid = round.streakWindowDays && paidFirst != null && paidFirst > first ? paidFirst : first;
+  return Math.max(0, round.reward - paid);
 }
 
 /** Whether this round holds part of the reward back for the 3-day streak. */

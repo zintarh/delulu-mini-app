@@ -4,7 +4,7 @@ import { isGoodDollarVerified } from "@/lib/referral/verify-identity";
 import { totalProofPointsOnGraph } from "@/lib/community/campaign-subgraph";
 import { REFERRAL_MIN_POINTS, evaluateAndCreditReferral, hasStaked } from "@/lib/referral/evaluate";
 import { hasConsecutiveDays, payReferralStreakBonus } from "@/lib/referral/streak";
-import { REFERRAL_PAUSE_UNTIL, referralRoundAt, roundFirstPayment } from "@/lib/referral/campaign";
+import { REFERRAL_PAUSE_UNTIL, referralRoundAt, streakBonusFor } from "@/lib/referral/campaign";
 
 export const dynamic = "force-dynamic";
 
@@ -96,7 +96,8 @@ export async function GET(request: NextRequest) {
       if (payoutStatus) {
         const row = creditRow.get(wallet);
         const round = row ? referralRoundAt(row.credited_at) : null;
-        const bonusAmount = round ? round.reward - roundFirstPayment(round) : 0;
+        const paidFirst = payoutStatus === "sent" ? amountByWallet.get(wallet) : null;
+        const bonusAmount = round ? streakBonusFor(round, paidFirst) : 0;
         const streak3 = await streakOf(wallet);
         let bonusPaid = row?.streak_status === "sent";
         // Due but not paid yet (a missed trigger) — settle it here too.
