@@ -58,13 +58,16 @@ export async function payReferralStreakBonus(admin: Admin, referredWallet: strin
   const bonus = round.reward - roundFirstPayment(round);
   if (bonus <= 0) return "skipped";
 
+  // From round 4 the streak has to be done within a few days of the credit.
+  const deadline = round.streakWindowDays ? Date.parse(credit.credited_at as string) + round.streakWindowDays * 86_400_000 : null;
   const { data: proofs } = await admin
     .from("proof_image_fingerprints")
     .select("created_at")
     .eq("status", "accepted")
     .ilike("wallet", friend)
     .limit(500);
-  if (!hasConsecutiveDays((proofs ?? []).map((p) => String(p.created_at)))) return "not_yet";
+  const times = (proofs ?? []).map((p) => String(p.created_at)).filter((t) => deadline == null || Date.parse(t) < deadline);
+  if (!hasConsecutiveDays(times)) return deadline != null && Date.now() > deadline ? "skipped" : "not_yet";
 
   const referrer = String(credit.referrer_wallet).toLowerCase();
   // Same holds as the first payment: held (not lost) while the referrer isn't eligible or is behind.
@@ -114,6 +117,9 @@ export async function sweepReferralStreakBonuses(admin: Admin) {
     .eq("payout_status", "sent")
     .or("streak_status.is.null,streak_status.eq.failed,streak_status.eq.not_eligible")
     .gte("credited_at", "2026-11-16T23:00:00Z") // Season 2 start, Tue 17 Nov Lagos
+    // Newest first: credits whose streak window has passed stay unsettled
+    // and must never crowd out the ones still running.
+    .order("credited_at", { ascending: false })
     .limit(300);
   if (error) return { checked: 0, paid: 0, error: error.message };
   let paid = 0;

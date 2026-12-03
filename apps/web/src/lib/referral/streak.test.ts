@@ -23,10 +23,21 @@ test("round 1 keeps 7,000 = 4,000 first + 3,000 bonus", () => {
   assert.equal(roundCapacity(r), r.slots);
 });
 
-test("from round 2: 2,630 per friend, about $0.30, all at once, no streak bonus", () => {
-  for (const r of REFERRAL_ROUNDS.slice(1)) {
+test("rounds 2–3: 2,630 per friend, about $0.30, all at once, no streak bonus", () => {
+  for (const r of REFERRAL_ROUNDS.slice(1, 3)) {
     assert.equal(r.reward, 2_630);
     assert.equal(roundFirstPayment(r), 2_630);
     assert.equal(roundHasStreakBonus(r), false);
+  }
+});
+
+test("from round 4 (8 Dec): 3,000 = 1,000 on qualify + 2,000 after 3 days in a row within 7 days", () => {
+  assert.equal(REFERRAL_ROUNDS[3].start, "2026-12-08T00:00:00+01:00");
+  for (const r of REFERRAL_ROUNDS.slice(3)) {
+    assert.equal(r.reward, 3_000);
+    assert.equal(roundFirstPayment(r), 1_000);
+    assert.equal(r.reward - roundFirstPayment(r), 2_000);
+    assert.equal(roundHasStreakBonus(r), true);
+    assert.equal(r.streakWindowDays, 7);
   }
 });

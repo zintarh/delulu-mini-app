@@ -418,7 +418,7 @@ function pickNudgeBase(p: Person, nowMs: number, history: NudgeHistory, facts: E
       emailSubject: `This week only: ${reward} G$ for every friend you bring`,
       emailHeading: `${reward} G$ per friend — this week`,
       emailBody: withOffers(
-        `Referrals are open this week. Share your link from Rewards → Invite friends.\n\nYou earn ${reward} G$ per friend: ${roundFirstPayment(ref.round).toLocaleString("en-US")} G$ when they verify and earn their first 1,000 points, and the rest once they've shown up 3 days in a row — so help them keep going. Each week's budget is limited, so the earliest invites count first.`,
+        `Referrals are open this week. Share your link from Rewards → Invite friends.\n\nYou earn ${reward} G$ per friend: ${roundFirstPayment(ref.round).toLocaleString("en-US")} G$ when they verify and earn their first 1,000 points, and the rest once they've shown up 3 days in a row${ref.round.streakWindowDays ? ` within ${ref.round.streakWindowDays} days` : ""} — so help them keep going. Each week's budget is limited, so the earliest invites count first.`,
         nowMs,
         "referral", p),
       cta: "Get my invite link",
@@ -671,7 +671,7 @@ export function referralNudge(p: Person, nowMs: number, history: NudgeHistory, f
         emailHeading: `${name(p)}nudge your friends, get paid`,
         emailBody:
           `You've earned ${g(r.earnedG)} so far, and ${g(waitingG)} more is waiting on friends who haven't finished yet:\n\n${lines}\n\n` +
-          `Send them a quick message today. You get ${g(roundFirstPayment(round))} when a friend is verified and posts their first photo, and ${g(bonus)} more when they show up 3 days in a row.` +
+          `Send them a quick message today. You get ${g(roundFirstPayment(round))} when a friend is verified and posts their first photo, and ${g(bonus)} more when they show up 3 days in a row${round.streakWindowDays ? ` within ${round.streakWindowDays} days` : ""}.` +
           VOTE_FAVOUR(p),
         cta: "See my friends",
       };

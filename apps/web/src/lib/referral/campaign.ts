@@ -29,6 +29,11 @@ export type ReferralRound = {
    * shown up 3 days in a row (lib/referral/streak.ts). Unset = all at once.
    */
   firstPayment?: number;
+  /**
+   * Days after the credit the friend has to finish the 3 days in a row, or
+   * the bonus isn't paid. Unset = no deadline (round 1).
+   */
+  streakWindowDays?: number;
   /** Total G$ this round may pay out (reward × referrals). */
   budget: number;
   /**
@@ -43,11 +48,12 @@ export type ReferralRound = {
  * GoodBuilders Season 2: six 2-week epochs from Tue 17 Nov 2026, each ending on
  * a Tuesday demo day (1 Dec, 15 Dec, 29 Dec, 12 Jan, 26 Jan, 9 Feb). Referrals
  * run weekly inside them — two rounds per epoch, Tuesday to Tuesday (Lagos
- * midnight). From round 2 (Tue 24 Nov): 2,630 G$ per friend, about $0.30 at
- * the rate where 5,000 G$ was about $0.57, paid in full the moment they
- * qualify. Round 1 keeps its 7,000 = 4,000 on qualify + 3,000 after 3 days
- * in a row, so credits earned then still get the bonus they were promised
- * (lib/referral/streak.ts). Spots per round are set from the admin; `slots`
+ * midnight). Round 1 (17 Nov): 7,000 = 4,000 on qualify + 3,000 after 3 days
+ * in a row. Rounds 2–3 (24 Nov, 1 Dec): 2,630 G$, about $0.30, all at once.
+ * From round 4 (Tue 8 Dec): 3,000 = 1,000 when the friend qualifies + 2,000
+ * once they show up 3 days in a row within 7 days (lib/referral/streak.ts).
+ * Paid at once, only 3 of 46 friends came back on 3+ days; with the split,
+ * 8 of 17 kept the streak. Spots per round are set from the admin; `slots`
  * is the default.
  */
 export const SEASON_START_LAGOS = "2026-11-17";
@@ -65,13 +71,16 @@ const seasonDay = (days: number) => Date.parse(`${SEASON_START_LAGOS}T00:00:00Z`
  */
 export const DEFAULT_WEEKLY_SPOTS = [50, 50, 100, 100, 125, 125, 150, 150, 175, 175, 200, 200];
 
-/** About $0.30. 5,000 G$ was about $0.57, so 2,630 G$ is 0.30 / 0.57 of that. */
+/** About $0.30. 5,000 G$ was about $0.57, so 2,630 G$ is 0.30 / 0.57 of that. Rounds 2–3. */
 export const REFERRAL_REWARD_G = 2_630;
+/** From round 4 (Tue 8 Dec 2026): 3,000 in two parts, most of it for friends who stay. */
+export const REFERRAL_SPLIT_FROM_ROUND = 3;
+export const REFERRAL_SPLIT = { reward: 3_000, firstPayment: 1_000, streakWindowDays: 7 } as const;
 
 export const REFERRAL_ROUNDS: ReferralRound[] = Array.from({ length: EPOCH_COUNT * 2 }, (_, i) => ({
   start: lagosMidnightIso(seasonDay(i * 7)),
   end: lagosMidnightIso(seasonDay((i + 1) * 7)),
-  ...(i === 0 ? { reward: 7_000, firstPayment: 4_000 } : { reward: REFERRAL_REWARD_G }),
+  ...(i === 0 ? { reward: 7_000, firstPayment: 4_000 } : i < REFERRAL_SPLIT_FROM_ROUND ? { reward: REFERRAL_REWARD_G } : { ...REFERRAL_SPLIT }),
   budget: 50_000,
   slots: DEFAULT_WEEKLY_SPOTS[i] ?? 100,
 }));
