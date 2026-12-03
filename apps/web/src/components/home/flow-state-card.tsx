@@ -47,7 +47,7 @@ function FlowStateRow({ place }: { place: "home" | "activity" }) {
           : vote.status === "verify"
             ? "Verify your face to get your votes"
             : vote.again
-              ? `New round · budget is now ${Number(vote.votingPower)}`
+              ? `+${vote.newVotes} new votes · you voted last round`
               : `Free · one tap${FLOW_STATE.endsOn ? ` · ends ${FLOW_STATE.endsOn}` : ""}`;
 
   const action =
@@ -67,7 +67,7 @@ function FlowStateRow({ place }: { place: "home" | "activity" }) {
         className="press-edge inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl bg-yellow px-3 text-[13px] font-bold text-ink shadow-edge-yellow disabled:opacity-70"
       >
         {vote.busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-        {vote.status === "verify" ? "Verify" : "Vote"}
+        {vote.status === "verify" ? "Verify" : vote.again ? `Add +${vote.newVotes}` : "Vote"}
       </button>
     );
 

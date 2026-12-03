@@ -123,7 +123,11 @@ function VotePromptInner() {
     else setOpen(false);
   };
   const voteCount = Number(vote.votingPower);
-  const votesToGive = voteCount > 0 ? voteCount : 10;
+  // What this tap adds: the round's fresh votes for a returning voter, or the whole budget.
+  const votesToGive = vote.newVotes > 0 ? vote.newVotes : voteCount > 0 ? voteCount : 10;
+  // Remember a returning voter for the thank-you after the ballot fills up.
+  const wasAgain = useRef(false);
+  if (vote.again) wasAgain.current = true;
   const line = vote.busy || vote.error || vote.notice;
 
   return (
@@ -151,16 +155,21 @@ function VotePromptInner() {
             <span className="animate-bob">
               <Lulu size={72} mood="kept" />
             </span>
+            {vote.again && !voted ? (
+              <span className="label-mono mt-2 rounded-full bg-yellow px-3 py-1 text-[10px] font-extrabold uppercase text-ink">New round</span>
+            ) : null}
             <p className="m-0 mt-2 font-display text-[28px] font-extrabold uppercase leading-none">
-              {voted ? "Thank you!" : vote.again ? "New round" : "Vote for Delulu 🗳️"}
+              {voted ? "Thank you!" : vote.again ? `+${votesToGive} new votes` : "Vote for Delulu 🗳️"}
             </p>
             <p className="m-0 mt-2 max-w-[280px] text-[14px] font-semibold leading-snug text-white/75">
               {voted
-                ? "Thank you for supporting Delulu."
+                ? wasAgain.current
+                  ? `All ${voteCount} of your votes are on Delulu. See you next round.`
+                  : "Thank you for supporting Delulu."
                 : vote.status === "verify"
                   ? "A quick face check gives you votes. Then one tap."
                   : vote.again
-                    ? `Your budget went up to ${votesToGive} votes. One tap puts them on Delulu.`
+                    ? "You voted last round, thank you. This is a new round with fresh votes. Add them to Delulu."
                     : `Please support Delulu so we can keep going. Give us your ${votesToGive} votes.`}
             </p>
             {votersLine && !voted ? <p className="m-0 mt-2 text-[12px] font-bold text-white/90">{votersLine}</p> : null}
@@ -187,7 +196,7 @@ function VotePromptInner() {
                 className="press-edge mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-yellow text-[15px] font-extrabold uppercase text-ink shadow-[0_3px_0_#b38f00] disabled:opacity-70"
               >
                 {vote.busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-                {vote.status === "verify" ? "Verify my face" : `Give your ${votesToGive} votes`}
+                {vote.status === "verify" ? "Verify my face" : vote.again ? `Add my ${votesToGive} votes` : `Give your ${votesToGive} votes`}
               </button>
             )}
           </div>

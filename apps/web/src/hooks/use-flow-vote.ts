@@ -38,7 +38,9 @@ const isNoGas = (err: unknown): boolean => {
   return /insufficient funds|insufficient balance|exceeds balance|gas required exceeds|InsufficientFunds/i.test(text) || isNoGas(e.cause);
 };
 
-type Pending = { hash: Hash; amount: string };
+/** at: when it was sent. A hash with no receipt after STALE_MS never landed. */
+type Pending = { hash: Hash; amount: string; at?: number };
+const STALE_MS = 5 * 60_000;
 const pendingKey = (address: Address) => `flow-vote:${FLOW_CHAIN}:${FLOW_COUNCIL}:${address.toLowerCase()}`;
 const sleep = (ms: number) => new Promise((r) => window.setTimeout(r, ms));
 
@@ -112,6 +114,7 @@ export function useFlowVote() {
     try {
       const saved = JSON.parse(localStorage.getItem(pendingKey(address)) ?? "null");
       if (saved && /^0x[0-9a-f]{64}$/i.test(saved.hash) && /^\d{1,29}$/.test(saved.amount)) setPending(saved);
+      else if (saved) localStorage.removeItem(pendingKey(address));
     } catch {
       /* storage blocked — the in-memory state still guards this visit */
     }
@@ -158,20 +161,37 @@ export function useFlowVote() {
   }, [snapshot, address, client]);
 
   const finishReceipt = useCallback(
-    async (a: Address, record: Pending, wait: boolean) => {
+    async (a: Address, record: Pending, wait: boolean): Promise<boolean> => {
       if (!client) throw new Error("Can't reach Celo right now.");
+      const clear = () => {
+        try {
+          localStorage.removeItem(pendingKey(a));
+        } catch {
+          /* optional */
+        }
+        setPending(null);
+      };
       let receipt;
       try {
         receipt = wait ? await client.waitForTransactionReceipt({ hash: record.hash, confirmations: 1, timeout: 45_000 }) : await client.getTransactionReceipt({ hash: record.hash });
       } catch {
+        // Celo makes a block every second. A vote with no receipt after a few
+        // minutes was never mined (or is from an old round with no time
+        // saved). Drop it so the next tap votes, instead of a tap that only
+        // ever says "still confirming". Sending it again is safe: vote()
+        // sets Delulu's amount, it doesn't add to it.
+        if (!wait && (!record.at || Date.now() - record.at > STALE_MS)) {
+          clear();
+          return true;
+        }
         setNotice("Your vote is sent and still confirming — don't vote again.");
-        return;
+        return false;
       }
       if (receipt.status === "success") {
         const tx = await client.getTransaction({ hash: receipt.transactionHash }).catch(() => null);
         if (!tx) {
           setNotice("Your vote is in — still checking it. Tap to check again.");
-          return;
+          return false;
         }
         if (!matchesFlowVoteTransaction(a, record.amount, tx)) {
           try {
@@ -193,6 +213,7 @@ export function useFlowVote() {
       assertOwner(a);
       setNotice("");
       setSnapshot(await readSnapshot(a).catch(() => null));
+      return true;
     },
     [client, assertOwner, readSnapshot],
   );
@@ -225,14 +246,18 @@ export function useFlowVote() {
     () =>
       run("Getting your votes…", async (a) => {
         if (!client) throw new Error("Can't reach Celo right now.");
+        // A vote from before (often last round's) is checked first. Once it's
+        // settled the same tap carries on, so a returning voter never taps
+        // and sees nothing happen.
         if (pending) {
           setBusy("Checking your vote…");
-          await finishReceipt(a, pending, false);
-          return;
+          if (!(await finishReceipt(a, pending, false))) return;
+          setBusy("Getting your votes…");
         }
         let state = await readSnapshot(a);
         assertOwner(a);
         setSnapshot(state);
+        if (flowAllocation(state).voted && !hasUnallocatedVotes(state)) return;
         if (!state.verified) throw new Error("Verify your face first — it's what gives you votes.");
 
         // 1. Claim: one signed message (no fee). Flow State's bot adds the wallet as a voter.
@@ -274,7 +299,7 @@ export function useFlowVote() {
         }
         assertOwner(a);
         const hash = await writeContractAsync({ address: FLOW_COUNCIL, abi: FLOW_ABI, functionName: "vote", args: [votes] });
-        const record = { hash, amount: votes[0].amount.toString() };
+        const record: Pending = { hash, amount: votes[0].amount.toString(), at: Date.now() };
         try {
           localStorage.setItem(pendingKey(a), JSON.stringify(record));
         } catch {
@@ -309,6 +334,8 @@ export function useFlowVote() {
     /** Delulu's votes from this player, and how many they have in all (0 before claiming). */
     votes: allocation ? allocation.current + allocation.past : 0n,
     votingPower: snapshot?.votingPower ?? 0n,
+    /** Votes this tap gives Delulu: everything free minus what's already on it (10 in a new round). */
+    newVotes: allocation ? Number(allocation.maximum > allocation.current ? allocation.maximum - allocation.current : 0n) : 0,
     /** True only after the council accepts this wallet's vote. null while that check is in flight. */
     canCast,
     pending,

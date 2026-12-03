@@ -219,7 +219,7 @@ function VoteHere() {
       <span className="pointer-events-none absolute -right-10 -top-12 h-36 w-36 rounded-full bg-yellow/30 blur-3xl" aria-hidden />
       <div className="relative">
         <p className="m-0 font-display text-[22px] font-extrabold uppercase leading-none">
-          {voted ? `${vote.votes} votes for Delulu ✓` : vote.status === "verify" ? "Verify to vote" : "Vote in one tap"}
+          {voted ? `${vote.votes} votes for Delulu ✓` : vote.status === "verify" ? "Verify to vote" : vote.again ? `New round · +${vote.newVotes} votes` : "Vote in one tap"}
         </p>
         <p className="m-0 mt-1.5 text-[13px] font-semibold text-white/75">
           {voted
@@ -230,7 +230,9 @@ function VoteHere() {
                 ? "All your votes are on other projects. Change them on Flow State to back Delulu."
                 : vote.status === "closed"
                   ? "Delulu isn't taking votes in this round right now."
-                  : "Free · one tap — we claim your votes and give them to Delulu. Your other votes stay as they are."}
+                  : vote.again
+                    ? "You voted last round, thank you. Every round brings fresh votes. Add them to Delulu."
+                    : "Free · one tap — we claim your votes and give them to Delulu. Your other votes stay as they are."}
         </p>
         {votersLine && !voted ? <p className="m-0 mt-2 text-[12px] font-bold text-white/90">{votersLine}</p> : null}
         {line ? <p className={cn("m-0 mt-2 text-[12px] font-bold", vote.error ? "text-orange" : "text-yellow")}>{line}</p> : null}
@@ -242,7 +244,7 @@ function VoteHere() {
             className="press-edge mt-3.5 flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-yellow text-[14px] font-extrabold uppercase text-ink shadow-[0_3px_0_#b38f00] disabled:opacity-70"
           >
             {vote.busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-            {vote.status === "verify" ? "Verify my face" : "Vote for Delulu"}
+            {vote.status === "verify" ? "Verify my face" : vote.again ? `Add my ${vote.newVotes} votes` : "Vote for Delulu"}
           </button>
         ) : vote.status === "full" ? (
           <a href={FLOW_URL} target="_blank" rel="noopener noreferrer" className="press-edge mt-3.5 flex h-12 w-full items-center justify-center rounded-2xl bg-white text-[14px] font-extrabold uppercase text-ink no-underline">
