@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ChevronRight, Gift, TrendingUp } from "lucide-react";
 import { POINTS_PER_STAKE_DIVISOR, POINTS_STAKE_CAP } from "@/lib/season/rules";
 import { CONSISTENCY_BOOST_PER_DAY } from "@/lib/leaderboard/windows";
+import { movementIsContest, movementMinLabel } from "@/lib/movement/config";
 import { cn } from "@/lib/utils";
 
 /**
@@ -24,6 +25,26 @@ const BOOST = Math.round(CONSISTENCY_BOOST_PER_DAY * 100);
 const HEIGHTS = ["h-7", "h-12", "h-[72px]"] as const;
 
 export function StakeClimbCard({ compact = false, className }: { compact?: boolean; className?: string }) {
+  if (movementIsContest()) {
+    const min = movementMinLabel();
+    if (compact) {
+      return (
+        <Link
+          href="/leaderboard"
+          className={cn("flex items-center gap-3 rounded-2xl border border-line bg-white py-2.5 pl-3 pr-2 text-ink no-underline", className)}
+        >
+          <TrendingUp className="h-6 w-6 shrink-0" strokeWidth={2.6} />
+          <span className="min-w-0 flex-1">
+            <span className="block text-[14px] font-extrabold leading-tight">G$ Movement Week</span>
+            <span className="block text-[11px] font-bold text-[#5c4a0a]">Rank is times you top up or cheer a {min}</span>
+          </span>
+          <ChevronRight className="h-4 w-4 shrink-0" />
+        </Link>
+      );
+    }
+    return null;
+  }
+
   if (compact) {
     return (
       <Link

@@ -27,6 +27,7 @@ import { BUY_GD_URL } from "@/lib/buy-gd";
 import { Chip, HoldToSign, OptionTile, Segmented, gameButtonClass } from "@/components/ds";
 import { APP_HOME } from "@/components/main-nav-config";
 import { StakeTicketsHint, TicketChip } from "@/components/pot/stake-tickets";
+import { movementIsContest, movementMinLabel } from "@/lib/movement/config";
 import { cn } from "@/lib/utils";
 import { buildSignInUrl, persistSignInRedirect } from "@/lib/auth-redirect";
 import { ResponsiveSheet } from "@/components/ui/responsive-sheet";
@@ -1729,7 +1730,9 @@ export function ForfeitCreatePage() {
           </h2>
           <p className="mb-3 flex items-center gap-1.5 text-[13px] font-extrabold text-ink" style={MANROPE}>
             <TrendingUp className="h-4 w-4 shrink-0" strokeWidth={2.6} />
-            Higher stake, higher you climb on the leaderboard
+            {movementIsContest()
+              ? `This week's board ranks by a ${movementMinLabel()} top-up or cheer — not this stake`
+              : "Higher stake, higher you climb on the leaderboard"}
           </p>
 
           {wordPledgeAllowed ? (

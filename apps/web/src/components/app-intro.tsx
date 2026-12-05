@@ -6,6 +6,7 @@ import { Camera } from "lucide-react";
 import { CheckDot, Coin, Flame, GameButton, Lulu } from "@/components/ds";
 import { useAuth } from "@/hooks/use-auth";
 import { ACTIVE_POT } from "@/lib/pool/tickets";
+import { MOVEMENT, movementIsContest, movementMinLabel } from "@/lib/movement/config";
 import { hasStoredAuthSession } from "@/lib/auth-session-hint";
 import { buildSignInUrl, persistSignInRedirect } from "@/lib/auth-redirect";
 import { hasSeenIntro, markIntroDone, markIntroShowing } from "@/lib/app-intro";
@@ -95,7 +96,9 @@ const SLIDES: { title: string; body: string; art: ReactNode; learnMore?: boolean
   },
   {
     title: "Earn it.",
-    body: "Show up all 7 days and share $100, worth 1,000,000 G$. Cash your G$ to a Naira bank account on the app.",
+    body: movementIsContest()
+      ? `This week is G$ Movement Week. Rank by a ${movementMinLabel()} top-up or cheer. The ${ACTIVE_POT.weeklyG.toLocaleString("en-US")} G$ pot is paid by hand. Nobody more than $${MOVEMENT.capUsd}.`
+      : "Show up all 7 days and share $100, worth 1,000,000 G$. Cash your G$ to a Naira bank account on the app.",
     art: <EarnItArt />,
     learnMore: true,
   },

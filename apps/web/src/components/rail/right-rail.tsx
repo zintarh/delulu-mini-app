@@ -20,7 +20,8 @@ import { ACTIVE_POT } from "@/lib/pool/tickets";
 import { afterVote } from "@/lib/vote-gate";
 import { cn } from "@/lib/utils";
 import { MovementAfterClaim, useMovementAfterClaim } from "@/components/movement/after-claim";
-import { movementMinLabel, movementPhase } from "@/lib/movement/config";
+import { MovementBoard } from "@/components/movement/board";
+import { MOVEMENT, movementIsContest, movementMinLabel, movementPhase } from "@/lib/movement/config";
 
 /**
  * The desktop status column (≥1280px), Duolingo-style: what you have and where you
@@ -152,6 +153,7 @@ type PotView = {
 
 /** The reward pool on the homepage sidebar: 1,000,000 G$, about $100. */
 function PotCard({ address }: { address: string | null }) {
+  const contest = movementIsContest();
   const { data } = useQuery<PotView>({
     queryKey: ["rail-pot", address],
     queryFn: async () => {
@@ -160,7 +162,25 @@ function PotCard({ address }: { address: string | null }) {
       return r.json();
     },
     staleTime: 60_000,
+    enabled: !contest,
   });
+
+  if (contest) {
+    return (
+      <Card>
+        <CardTitle href="/leaderboard" action="See the board">
+          G$ Movement Week
+        </CardTitle>
+        <p className="m-0 text-[28px] font-bold leading-none">
+          {fmt(ACTIVE_POT.weeklyG)} <span className="text-[15px] font-semibold text-muted-foreground">G$</span>
+        </p>
+        <p className="m-0 mt-1 text-[13px] font-semibold text-muted-foreground">≈ ${ACTIVE_POT.weeklyUsd}</p>
+        <p className="m-0 mt-3 text-[14px] font-semibold leading-snug text-muted-foreground">
+          Paid by hand from how you rank — times of a {movementMinLabel()} top-up or cheer. Nobody is paid more than ${MOVEMENT.capUsd}.
+        </p>
+      </Card>
+    );
+  }
 
   return (
     <Card>
@@ -277,7 +297,11 @@ export function RightRail() {
       {signedIn && !onMoney ? <ClaimCard /> : null}
       {signedIn ? <FlowStateCard /> : null}
       <PotCard address={signedIn ? address! : null} />
-      {onBoard || pathname.startsWith("/movement") || movementPhase() !== "before" ? null : <BoardCard address={signedIn ? address! : null} />}
+      {onBoard || pathname.startsWith("/movement") ? null : movementIsContest() ? (
+        <MovementBoard compact />
+      ) : (
+        <BoardCard address={signedIn ? address! : null} />
+      )}
       <nav aria-label="More" className="mt-auto grid grid-cols-2 gap-x-4 gap-y-1.5 px-1 text-[13px] font-bold text-muted-foreground">
         <Link href="/how-to-earn" className="text-muted-foreground no-underline hover:text-ink">
           How to earn

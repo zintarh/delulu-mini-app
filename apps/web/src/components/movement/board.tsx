@@ -9,6 +9,7 @@ import { UserAvatar } from "@/components/ui/user-avatar";
 import { LeaderboardPagination } from "@/components/leaderboard-pagination";
 import { MOVEMENT, movementCountdown, movementDates, movementMinLabel, movementPhase } from "@/lib/movement/config";
 import type { NamedRow } from "@/lib/movement/report";
+import { ACTIVE_POT } from "@/lib/pool/tickets";
 import { cn } from "@/lib/utils";
 
 const PAGE = 10;
@@ -136,7 +137,7 @@ export function MovementBoard({ compact = false }: { compact?: boolean }) {
             </Link>
           </div>
           <p className="m-0 text-[12px] font-semibold text-muted-foreground">
-            A {min} · first {MOVEMENT.dailyBoostCap} top-ups today on each card · one cheer per card a day. Rank is times; a tie goes to more G$.
+            A {min} top-up or cheer ranks you. First {MOVEMENT.dailyBoostCap} top-ups today on each card · one cheer per card a day. Rank is times; a tie goes to more G$. This week&apos;s {ACTIVE_POT.weeklyG.toLocaleString("en-US")} G$ pot (≈ ${ACTIVE_POT.weeklyUsd}) is paid by hand. Nobody is paid more than ${MOVEMENT.capUsd}.
           </p>
         </div>
       )}
@@ -151,32 +152,34 @@ export function MovementBoard({ compact = false }: { compact?: boolean }) {
             <div key={i} className="h-14 animate-pulse rounded-2xl bg-line" />
           ))}
         </div>
-      ) : empty ? (
-        <p className="m-0 py-6 text-center text-sm font-semibold text-muted-foreground">
-          Nobody on the board yet. A {min} top-up or cheer puts you first.
-        </p>
       ) : (
         <div>
           <Head compact={compact} />
-          <div className="flex flex-col gap-1">
-            {shown.map((row) => (
-              <Row key={row.wallet} row={row} isMe={row.wallet === meWallet} pfp={pfps[row.wallet]} />
-            ))}
-            {pinMe && meRow ? <Row row={meRow} isMe pfp={pfps[meWallet!]} /> : null}
-            {!isLoading && meWallet && !meRow ? (
-              <div className="flex items-center gap-3 rounded-2xl border-2 border-yellow-line bg-yellow-soft px-3 py-2 shadow-edge-yellow-line">
-                <span className="w-[30px] shrink-0 text-center font-display text-[16px] font-extrabold text-muted-foreground">—</span>
-                <UserAvatar address={meWallet} pfpUrl={pfps[meWallet]} size={38} />
-                <span className="min-w-0 flex-1 truncate font-bold">You</span>
-                <span className="w-[4.25rem] shrink-0 text-center">
-                  <Score n={0} />
-                </span>
-                <span className="w-[4.25rem] shrink-0 text-center">
-                  <Score n={0} />
-                </span>
-              </div>
-            ) : null}
-          </div>
+          {empty ? (
+            <p className="m-0 py-6 text-center text-sm font-semibold text-muted-foreground">
+              Nobody on the board yet. A {min} top-up or cheer puts you first.
+            </p>
+          ) : (
+            <div className="flex flex-col gap-1">
+              {shown.map((row) => (
+                <Row key={row.wallet} row={row} isMe={row.wallet === meWallet} pfp={pfps[row.wallet]} />
+              ))}
+              {pinMe && meRow ? <Row row={meRow} isMe pfp={pfps[meWallet!]} /> : null}
+            </div>
+          )}
+          {!isLoading && meWallet && !meRow ? (
+            <div className="flex items-center gap-3 rounded-2xl border-2 border-yellow-line bg-yellow-soft px-3 py-2 shadow-edge-yellow-line">
+              <span className="w-[30px] shrink-0 text-center font-display text-[16px] font-extrabold text-muted-foreground">—</span>
+              <UserAvatar address={meWallet} pfpUrl={pfps[meWallet]} size={38} />
+              <span className="min-w-0 flex-1 truncate font-bold">You</span>
+              <span className="w-[4.25rem] shrink-0 text-center">
+                <Score n={0} />
+              </span>
+              <span className="w-[4.25rem] shrink-0 text-center">
+                <Score n={0} />
+              </span>
+            </div>
+          ) : null}
         </div>
       )}
 
