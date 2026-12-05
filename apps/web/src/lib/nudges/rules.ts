@@ -442,10 +442,10 @@ function pickNudgeBase(p: Person, nowMs: number, history: NudgeHistory, facts: E
       const copy = [
         {
           title: `${friend} saved you a spot 👀`,
-          body: pitch ? `Come back for 7 days and earn ${fmtMoney(facts!.sevenDay!.entry)}. One photo a day.` : "Come back and earn: free money every day + 100 G$ for each photo.",
+          body: pitch ? `Come back for 7 days and earn ${fmtMoney(facts!.sevenDay!.entry)}. One photo a day.` : "Come back and earn: free money every day + G$ for every photo.",
           emailSubject: `${friend} brought you to Delulu — your money's waiting`,
           emailHeading: `${name(p)}${friend} wants you back`,
-          emailBody: `${friend} invited you to Delulu because it pays to show up.\n\nClaim your free daily money, then post one photo a day on a Bingo — every photo earns you 100 G$.`,
+          emailBody: `${friend} invited you to Delulu because it pays to show up.\n\nClaim your free daily money, then post one photo a day on a Bingo — every photo earns you G$.`,
           cta: "Claim today's money",
           path: "/home",
         },
