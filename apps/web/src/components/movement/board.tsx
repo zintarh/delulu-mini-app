@@ -20,7 +20,7 @@ const COL = "w-[4.75rem] shrink-0 text-center";
 const STREAK = "w-11 shrink-0 text-center";
 
 function fmtAmount(n: number) {
-  if (n <= 0) return "—";
+  if (n <= 0) return "0";
   if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1).replace(/\.0$/, "")}M`;
   if (n >= 10_000) return `${(n / 1_000).toFixed(1).replace(/\.0$/, "")}k`;
   return n.toLocaleString("en-US");
@@ -65,7 +65,7 @@ function StreakMark({ n }: { n: number }) {
   return (
     <span className="inline-flex items-center justify-center gap-0.5" title={n > 0 ? `${n} day streak` : "No streak yet"}>
       <Flame size={14} lit={hot} />
-      <span className="label-mono text-[11px] font-semibold tabular-nums text-ink">{n > 0 ? n : "—"}</span>
+      <span className="label-mono text-[11px] font-semibold tabular-nums text-ink">{n > 0 ? n : 0}</span>
     </span>
   );
 }
