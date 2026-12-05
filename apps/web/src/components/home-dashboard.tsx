@@ -14,6 +14,9 @@ import { FIRST_WEEK_SLUG } from "@/lib/bingo/first-week";
 import { HomeFirstWeek } from "@/components/home/home-first-week";
 import { FirstWeekWelcome } from "@/components/home/first-week-welcome";
 import { HomeWalletStrip } from "@/components/home/home-wallet-strip";
+import { MovementBanner } from "@/components/movement/banner";
+import { MovementBoard } from "@/components/movement/board";
+import { movementPhase } from "@/lib/movement/config";
 import { FlowStateCard } from "@/components/home/flow-state-card";
 import { useLuluHomeNews } from "@/components/home/home-lulu-news";
 import { useBingoList } from "@/hooks/use-bingo";
@@ -58,6 +61,11 @@ export function HomeDashboard({ className }: HomeDashboardProps) {
     .filter((b) => b.me && b.me.status === "active" && !b.me.missedDay && b.me.phase !== "ended" && b.slug !== FIRST_WEEK_SLUG)
     .sort((a, b) => Number(!!a.me?.todayUsed) - Number(!!b.me?.todayUsed));
 
+  useEffect(() => {
+    if (typeof window === "undefined" || window.location.hash !== "#top-up") return;
+    document.getElementById("top-up")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [playing.length, pageDataReady]);
+
   return (
     <HomeReadyGate
       waitFor={address ? ["lulu", "money", "feed"] : ["feed"]}
@@ -67,26 +75,31 @@ export function HomeDashboard({ className }: HomeDashboardProps) {
     >
       <div className={cn("mx-auto flex w-full flex-col gap-5 px-5 pb-10 pt-3", className)}>
         <HomeGreeting address={address} />
+        {playing.length === 0 && movementPhase() === "before" ? <MovementBanner /> : null}
         <HomeFirstWeek guest={!address} />
         {address ? <FirstWeekWelcome /> : null}
 
+        {address ? <LuluHero address={address} extra={news} /> : null}
+        <div id="top-up" className="flex scroll-mt-24 flex-col gap-5">
+          {address
+            ? playing.map((b) =>
+                b.me ? (
+                  <HomeBingoMini
+                    key={b.id}
+                    bingo={b}
+                    card={b.me}
+                    slug={b.slug}
+                    title={b.title}
+                    today={b.me.today}
+                    proofDue={!b.me.todayUsed && b.me.phase === "live" && b.me.today != null && !b.me.missedDay}
+                    onBoosted={reloadBingos}
+                  />
+                ) : null,
+              )
+            : null}
+        </div>
         {address ? (
           <>
-            <LuluHero address={address} extra={news} />
-            {playing.map((b) =>
-              b.me ? (
-                <HomeBingoMini
-                  key={b.id}
-                  bingo={b}
-                  card={b.me}
-                  slug={b.slug}
-                  title={b.title}
-                  today={b.me.today}
-                  proofDue={!b.me.todayUsed && b.me.phase === "live" && b.me.today != null && !b.me.missedDay}
-                  onBoosted={reloadBingos}
-                />
-              ) : null,
-            )}
             {/* Balance and the daily claim live in the right column on wide screens. */}
             <HomeWalletStrip className="xl:hidden" />
             <div id="forfeit-day-card" className="flex flex-col gap-5">
@@ -95,6 +108,7 @@ export function HomeDashboard({ className }: HomeDashboardProps) {
             </div>
           </>
         ) : null}
+        {movementPhase() !== "before" ? <MovementBoard compact /> : null}
         {/* One feed for guest and signed-in, so a late wallet doesn't fetch it again. */}
         <HomeFeed />
         <HomeBingo newcomer={!address} exclude={address ? playing.map((b) => b.slug) : null} />

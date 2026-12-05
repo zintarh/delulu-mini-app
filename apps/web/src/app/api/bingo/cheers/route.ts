@@ -6,7 +6,7 @@ import { CheerError, recordCheer } from "@/lib/bingo/cheers-server";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-/** POST { attemptId, txHash, amount } — count a cheer once its G$ transfer is on-chain. */
+/** POST { attemptId, txHash, amount } — count a cheer once RewardVault.cheer is on-chain. */
 export async function POST(request: NextRequest) {
   let wallet: string;
   try {

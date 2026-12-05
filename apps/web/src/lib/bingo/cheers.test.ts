@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { scoreCards } from "@/lib/bingo/cheers";
+import { cheerRecordWeek, scoreCards } from "@/lib/bingo/cheers";
+import { MOVEMENT } from "@/lib/movement/config";
 
 test("many people beat one big wallet", () => {
   const crowd = Array.from({ length: 10 }, (_, i) => ({ attemptId: "crowd", fromWallet: `v${i}`, amount: 100 }));
@@ -15,4 +16,10 @@ test("many people beat one big wallet", () => {
   const twice = scoreCards([{ attemptId: "c", fromWallet: "a", amount: 100 }, { attemptId: "c", fromWallet: "a", amount: 300 }]);
   assert.equal(twice[0].score, 2);
   assert.equal(twice[0].cheers, 2);
+});
+
+test("cheers still have a week to record during G$ Movement Week", () => {
+  const week = cheerRecordWeek(MOVEMENT.startMs + 60_000);
+  assert.ok(week);
+  assert.ok(Date.parse(week.end) > MOVEMENT.startMs);
 });

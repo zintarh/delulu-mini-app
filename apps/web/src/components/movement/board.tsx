@@ -1,0 +1,202 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import { useAuth } from "@/hooks/use-auth";
+import { useMovement } from "@/hooks/use-movement";
+import { usePfps } from "@/hooks/use-profile-pfp";
+import { UserAvatar } from "@/components/ui/user-avatar";
+import { LeaderboardPagination } from "@/components/leaderboard-pagination";
+import { MOVEMENT, movementCountdown, movementDates, movementMinLabel, movementPhase } from "@/lib/movement/config";
+import type { NamedRow } from "@/lib/movement/report";
+import { cn } from "@/lib/utils";
+
+const PAGE = 10;
+const HOME = 8;
+
+const MEDALS: Record<number, [string, string]> = {
+  1: ["#F6C324", "#C99A0A"],
+  2: ["#D9D9D4", "#AFAFA8"],
+  3: ["#F2B48A", "#C98352"],
+};
+
+function displayName(row: { username: string | null }, isMe: boolean) {
+  if (isMe) return "You";
+  return row.username ? `@${row.username}` : "Player";
+}
+
+function RankBadge({ rank }: { rank: number }) {
+  const medal = MEDALS[rank];
+  if (medal) {
+    return (
+      <span
+        className="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-full font-display text-base font-extrabold text-ink"
+        style={{ background: medal[0], boxShadow: `0 3px 0 ${medal[1]}` }}
+      >
+        {rank}
+      </span>
+    );
+  }
+  return (
+    <span className="w-[30px] shrink-0 text-center font-display text-[22px] font-extrabold uppercase leading-[0.88] tabular-nums">
+      {rank}
+    </span>
+  );
+}
+
+function Score({ n }: { n: number }) {
+  return <span className="label-mono text-xs font-semibold tabular-nums text-ink">{n > 0 ? n.toLocaleString("en-US") : "—"}</span>;
+}
+
+function Row({
+  row,
+  isMe,
+  pfp,
+}: {
+  row: NamedRow;
+  isMe: boolean;
+  pfp: string | null | undefined;
+}) {
+  return (
+    <div
+      className={cn(
+        "flex items-center gap-3 rounded-2xl px-3 py-2",
+        isMe && "border-2 border-yellow-line bg-yellow-soft shadow-edge-yellow-line",
+      )}
+    >
+      <RankBadge rank={row.rank} />
+      <UserAvatar address={row.wallet} username={row.username} pfpUrl={pfp} size={38} />
+      <span className="min-w-0 flex-1 truncate font-bold">{displayName(row, isMe)}</span>
+      <span className="w-[4.25rem] shrink-0 text-center">
+        <Score n={row.boosts} />
+      </span>
+      <span className="w-[4.25rem] shrink-0 text-center">
+        <Score n={row.cheers} />
+      </span>
+    </div>
+  );
+}
+
+function Head({ compact }: { compact: boolean }) {
+  return (
+    <div className={cn("flex items-center gap-3 px-3", compact ? "pb-0.5" : "pb-1")}>
+      <span className="w-[30px] shrink-0" />
+      <span className="w-[38px] shrink-0" />
+      <span className="min-w-0 flex-1" />
+      <span className="w-[4.25rem] shrink-0 text-center text-[10px] font-extrabold uppercase leading-tight text-muted-foreground">
+        Daily Boosts
+      </span>
+      <span className="w-[4.25rem] shrink-0 text-center text-[10px] font-extrabold uppercase leading-tight text-muted-foreground">
+        Cheers
+      </span>
+    </div>
+  );
+}
+
+/**
+ * Same shape as the usual leaderboard: rank, name, then Daily Boosts and Cheers.
+ * One rank for the week (how many times, G$ breaks a tie).
+ */
+export function MovementBoard({ compact = false }: { compact?: boolean }) {
+  const { address } = useAuth();
+  const { data, isLoading, error } = useMovement(address);
+  const [page, setPage] = useState(0);
+  const phase = movementPhase();
+  const dates = movementDates();
+  const clock = movementCountdown();
+  const meWallet = address?.toLowerCase() ?? null;
+  const rows = data?.overall ?? [];
+  const min = movementMinLabel();
+  const clockLine = phase === "before" ? `Starts in ${clock.label}` : phase === "live" ? `Ends in ${clock.label}` : "This week has ended";
+  const shown = compact ? rows.slice(0, HOME) : rows.slice(page * PAGE, page * PAGE + PAGE);
+  const pfps = usePfps([...shown.map((r) => r.wallet), ...(meWallet ? [meWallet] : [])]);
+  const meRow = meWallet ? rows.find((r) => r.wallet === meWallet) ?? null : null;
+  const onPage = !!meWallet && shown.some((r) => r.wallet === meWallet);
+  const pinMe = !!meWallet && !!meRow && !onPage;
+  const empty = rows.length === 0;
+
+  return (
+    <section className="flex flex-col gap-3" aria-label="G$ Movement Week leaderboard">
+      <header className="flex items-center justify-between gap-4 rounded-[22px] bg-ink px-4 py-3.5 text-white">
+        <p className={cn("m-0 min-w-0 font-black tracking-tight", compact ? "text-[18px]" : "text-xl")}>G$ Movement Week</p>
+        <div className="shrink-0 text-right">
+          <p className="m-0 text-[11px] font-bold uppercase tracking-widest text-yellow">{clockLine}</p>
+          <p className="m-0 mt-1 text-[13px] font-semibold text-white/85">{dates.range}</p>
+        </div>
+      </header>
+
+      {compact ? null : (
+        <div className="flex flex-col gap-2">
+          <div className="flex flex-wrap gap-2">
+            <Link href="/home#top-up" className="rounded-full bg-ink px-4 py-2 text-sm font-bold text-white">
+              Top up
+            </Link>
+            <Link href="/explore" className="rounded-full bg-yellow px-4 py-2 text-sm font-bold text-ink">
+              Cheer someone
+            </Link>
+          </div>
+          <p className="m-0 text-[12px] font-semibold text-muted-foreground">
+            A {min} · first {MOVEMENT.dailyBoostCap} top-ups today on each card · one cheer per card a day. Rank is times; a tie goes to more G$.
+          </p>
+        </div>
+      )}
+
+      {error ? (
+        <p className="text-sm font-semibold text-destructive" role="alert">
+          {error instanceof Error ? error.message : "The board could not be loaded."}
+        </p>
+      ) : isLoading && empty ? (
+        <div className="flex flex-col gap-1">
+          {Array.from({ length: compact ? 5 : 7 }).map((_, i) => (
+            <div key={i} className="h-14 animate-pulse rounded-2xl bg-line" />
+          ))}
+        </div>
+      ) : empty ? (
+        <p className="m-0 py-6 text-center text-sm font-semibold text-muted-foreground">
+          Nobody on the board yet. A {min} top-up or cheer puts you first.
+        </p>
+      ) : (
+        <div>
+          <Head compact={compact} />
+          <div className="flex flex-col gap-1">
+            {shown.map((row) => (
+              <Row key={row.wallet} row={row} isMe={row.wallet === meWallet} pfp={pfps[row.wallet]} />
+            ))}
+            {pinMe && meRow ? <Row row={meRow} isMe pfp={pfps[meWallet!]} /> : null}
+            {!isLoading && meWallet && !meRow ? (
+              <div className="flex items-center gap-3 rounded-2xl border-2 border-yellow-line bg-yellow-soft px-3 py-2 shadow-edge-yellow-line">
+                <span className="w-[30px] shrink-0 text-center font-display text-[16px] font-extrabold text-muted-foreground">—</span>
+                <UserAvatar address={meWallet} pfpUrl={pfps[meWallet]} size={38} />
+                <span className="min-w-0 flex-1 truncate font-bold">You</span>
+                <span className="w-[4.25rem] shrink-0 text-center">
+                  <Score n={0} />
+                </span>
+                <span className="w-[4.25rem] shrink-0 text-center">
+                  <Score n={0} />
+                </span>
+              </div>
+            ) : null}
+          </div>
+        </div>
+      )}
+
+      {!compact && rows.length > PAGE ? (
+        <LeaderboardPagination
+          page={page}
+          rangeStart={page * PAGE + 1}
+          rangeEnd={page * PAGE + shown.length}
+          total={rows.length}
+          hasNextPage={(page + 1) * PAGE < rows.length}
+          onPrev={() => setPage((p) => Math.max(0, p - 1))}
+          onNext={() => setPage((p) => p + 1)}
+        />
+      ) : null}
+
+      {compact ? (
+        <Link href="/leaderboard" className="text-center text-[14px] font-bold text-ink no-underline">
+          See the full board
+        </Link>
+      ) : null}
+    </section>
+  );
+}

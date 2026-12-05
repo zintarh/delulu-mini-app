@@ -1,27 +1,26 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { erc20Abi, keccak256, parseUnits, toHex } from "viem";
-import { useVaultFunds, useVaultStake } from "@/hooks/use-vault-stake";
+import { keccak256, parseUnits, toHex } from "viem";
+import { useVaultStake } from "@/hooks/use-vault-stake";
 import { Loader2 } from "lucide-react";
-import { Coin, Lulu, Trophy } from "@/components/ds";
+import { Coin, Lulu } from "@/components/ds";
 import { ResponsiveSheet } from "@/components/ui/responsive-sheet";
 import { useAuth } from "@/hooks/use-auth";
 import { useEarnFacts } from "@/hooks/use-earn-facts";
 import { useTokenBalance } from "@/hooks/use-token-balance";
-import { useUnifiedWriteContract } from "@/hooks/use-unified-write-contract";
 import { useRedirectToSignIn } from "@/hooks/use-redirect-to-sign-in";
 import { GOODDOLLAR_ADDRESSES } from "@/lib/constant";
-import { CHEER_AMOUNTS, LEADERBOARD_SIZE } from "@/lib/bingo/cheers";
+import { CHEER_AMOUNTS } from "@/lib/bingo/cheers";
+import { MOVEMENT, movementCheerAgainCopy, movementDates, movementMinLabel, movementPhase } from "@/lib/movement/config";
 import type { CheerContest } from "@/lib/bingo/cheers-server";
 import { fmtNgn } from "@/lib/earn/format";
 import { fireConfetti, showAppToast } from "@/lib/celebrate";
 import { cn } from "@/lib/utils";
 
 const k = (n: number) => (n >= 1000 ? `${n / 1000}k` : String(n));
-const lagosWeekday = (iso: string) =>
-  new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Lagos", weekday: "long" }).format(new Date(Date.parse(iso) - 1));
 
 export function useCheerContest(slug: string) {
   const { address } = useAuth();
@@ -36,36 +35,21 @@ export function useCheerContest(slug: string) {
   });
 }
 
-/** The weekly prize, front and centre: Lulu with the trophy, the prize, the top 3. */
+/** G$ Movement Week: cheer 500 G$+ to rank on Cheers. No best-card prize. */
 export function CheerContestBanner({ contest, onCheer }: { contest: CheerContest; onCheer?: () => void }) {
-  if (!contest.live) return null;
-  const top = contest.leaderboard.slice(0, 3);
+  if (movementPhase() !== "live" || !contest.live) return null;
+  const dates = movementDates();
   return (
     <div className="relative overflow-hidden rounded-[24px] border-2 border-ink bg-yellow p-4 shadow-[0_4px_0_#000]">
-      {/* Lulu cheering next to the trophy */}
-      <div className="absolute -right-2 -top-1 flex items-end">
-        <span className="animate-bob">
-          <Trophy size={52} />
-        </span>
-        <Lulu size={64} mood="kept" wave className="-ml-3" />
+      <div className="absolute -right-2 -top-1">
+        <Lulu size={64} mood="kept" wave />
       </div>
-      <p className="label-mono m-0 text-[10px] text-[#5c4a0a]">Best card this week</p>
-      <p className="m-0 mt-0.5 font-display text-[30px] font-extrabold uppercase leading-none">Wins {k(contest.prizeG)} G$</p>
-      <p className="m-0 mt-1 max-w-[62%] text-[12px] font-bold leading-snug">
-        {contest.eligible
-          ? `Cheer cards to vote · ends ${contest.endsAt ? lagosWeekday(contest.endsAt) : "soon"}`
-          : `Unlocks at ${contest.minPlayers} players · ${contest.players}/${contest.minPlayers} so far`}
+      <p className="label-mono m-0 text-[10px] text-[#5c4a0a]">{dates.range}</p>
+      <p className="m-0 mt-0.5 font-display text-[26px] font-extrabold uppercase leading-none">G$ Movement Week</p>
+      <p className="m-0 mt-1 max-w-[70%] text-[12px] font-bold leading-snug">
+        Cheer a {movementMinLabel()}. You rank on Cheers. They get the G$.
       </p>
-      {top.length ? (
-        <div className="mt-3 flex items-center gap-1.5">
-          {top.map((e, i) => (
-            <span key={e.attemptId} className="inline-flex items-center gap-1 rounded-full bg-white px-2 py-0.5 text-[11px] font-extrabold">
-              {["🥇", "🥈", "🥉"][i]} {e.username ? `@${e.username}` : "Player"} <span className="text-orange">🔥{e.score}</span>
-            </span>
-          ))}
-        </div>
-      ) : null}
-      {onCheer && contest.eligible ? (
+      {onCheer ? (
         <button
           type="button"
           onClick={onCheer}
@@ -101,10 +85,9 @@ export function CheerPanel({
   const facts = useEarnFacts();
   const { formatted } = useTokenBalance(GOODDOLLAR_ADDRESSES.mainnet);
   const balance = Number(formatted) || 0;
-  const { writeContractAsync } = useUnifiedWriteContract();
-  const vault = useVaultFunds(address);
   const { cheerAndWait } = useVaultStake();
-  const [amount, setAmount] = useState<number>(CHEER_AMOUNTS[0]);
+  const weekLive = movementPhase() === "live";
+  const [amount, setAmount] = useState<number>(weekLive ? MOVEMENT.minG : CHEER_AMOUNTS[0]);
   const [step, setStep] = useState<"pick" | "sending" | "counting" | "done">("pick");
   const [error, setError] = useState<string | null>(null);
 
@@ -122,19 +105,13 @@ export function CheerPanel({
       setStep("sending");
       let hash: `0x${string}`;
       try {
-        // Through Delulu's RewardVault once it's live: the cheer lands on our contract
-        // (counted on-chain), the player gets it minus a small cut that feeds the pot.
-        hash = vault.live
-          ? await cheerAndWait(ownerWallet as `0x${string}`, parseUnits(String(amount), 18), keccak256(toHex(`cheer:${attemptId}`)))
-          : await writeContractAsync({
-              address: GOODDOLLAR_ADDRESSES.mainnet as `0x${string}`,
-              abi: erc20Abi,
-              functionName: "transfer",
-              args: [ownerWallet as `0x${string}`, parseUnits(String(amount), 18)],
-            });
+        // Always through Delulu's RewardVault, signed by the player's own wallet:
+        // G$ goes player → vault (counts as a G$ sender into Delulu), the card's
+        // owner gets it minus a small cut that feeds the pot. Never a direct transfer.
+        hash = await cheerAndWait(ownerWallet as `0x${string}`, parseUnits(String(amount), 18), keccak256(toHex(`cheer:${attemptId}`)));
       } catch (e) {
         const msg = e instanceof Error ? e.message : "";
-        setError(/reject|denied|cancel/i.test(msg) ? "Cancelled — nothing was sent." : "Couldn't send. Check you have a little CELO for gas.");
+        setError(/reject|denied|cancel/i.test(msg) ? "Cancelled — nothing was sent." : "Couldn't send — nothing was taken. Try again.");
         setStep("pick");
         return;
       }
@@ -151,9 +128,15 @@ export function CheerPanel({
       } else {
         setStep("done");
         void fireConfetti();
-        showAppToast(`🔥 You cheered ${ownerName}!`);
+        const ranked = amount >= MOVEMENT.minG && movementPhase() === "live";
+        showAppToast(
+          ranked
+            ? `🔥 You cheered ${ownerName} · that counts on Cheers. ${movementCheerAgainCopy()}`
+            : `🔥 You cheered ${ownerName}! ${movementCheerAgainCopy()}`,
+        );
       }
       void qc.invalidateQueries({ queryKey: ["cheers", slug] });
+      void qc.invalidateQueries({ queryKey: ["movement"] });
     });
 
   if (mine) {
@@ -161,7 +144,7 @@ export function CheerPanel({
       <div className="mt-3 flex items-center gap-3 rounded-2xl bg-yellow-soft px-3 py-3">
         <Lulu size={44} mood="kept" />
         <p className="m-0 text-[13px] font-bold leading-snug">
-          {score ? `🔥 ${score.score} · ${score.voters} ${score.voters === 1 ? "person" : "people"} cheered you` : "Share your card — every cheer is a vote and G$ in your pocket."}
+          {score ? `🔥 ${score.score} · ${score.voters} ${score.voters === 1 ? "person" : "people"} cheered you` : "Share your card — every cheer sends you G$."}
           {rank ? ` · #${rank}` : ""}
         </p>
       </div>
@@ -173,7 +156,16 @@ export function CheerPanel({
       <div className="mt-3 flex flex-col items-center gap-1 rounded-2xl bg-green-soft px-3 py-4 text-center">
         <Lulu size={72} mood="kept" wave />
         <p className="m-0 font-display text-[22px] font-extrabold uppercase text-green-edge">Cheered!</p>
-        <p className="m-0 text-[12px] font-bold text-green-edge">One vote for {ownerName} today · come back tomorrow</p>
+        <p className="m-0 text-[13px] font-bold text-green-edge">You cheered {ownerName}.</p>
+        <p className="m-0 max-w-[16rem] text-[12px] font-semibold text-green-edge">
+          {movementCheerAgainCopy()} Pick another card.
+        </p>
+        <Link
+          href="/explore"
+          className="press-edge mt-2 inline-flex h-10 items-center justify-center rounded-full bg-ink px-4 text-[12px] font-extrabold uppercase text-white no-underline shadow-[0_3px_0_#000]"
+        >
+          Cheer someone else
+        </Link>
       </div>
     );
   }
@@ -187,7 +179,7 @@ export function CheerPanel({
           <p className="m-0 text-[16px] font-extrabold leading-tight">Cheer {ownerName}</p>
           <p className="m-0 text-[12px] font-semibold text-muted-foreground">
             {score ? `🔥 ${score.score} · ${score.voters} cheering` : "Be the first to cheer"}
-            {rank ? ` · #${rank} of top ${LEADERBOARD_SIZE}` : ""}
+            {rank ? ` · #${rank}` : ""}
           </p>
         </div>
       </div>
@@ -207,6 +199,11 @@ export function CheerPanel({
               <Coin size={16} /> {k(a)}
             </span>
             {ngn(a) ? <span className="text-[10px] font-bold opacity-70">≈ {ngn(a)}</span> : null}
+            {weekLive ? (
+              <span className="mt-0.5 text-[9px] font-extrabold uppercase tracking-wide opacity-80">
+                {a >= MOVEMENT.minG ? "ranks this week" : "won't rank"}
+              </span>
+            ) : null}
           </button>
         ))}
       </div>
@@ -220,18 +217,23 @@ export function CheerPanel({
         {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : "🔥"}
         {step === "sending" ? "Confirm in your wallet…" : step === "counting" ? "Counting your vote…" : address && balance < amount ? "Not enough G$" : `Cheer ${k(amount)} G$`}
       </button>
-      <p className="m-0 mt-1.5 text-center text-[10px] font-semibold text-muted-foreground">{vault.live ? `Goes to ${ownerName} · 5% feeds the pot` : `Goes straight to ${ownerName}`} · 1 cheer per card a day</p>
+      <p className="m-0 mt-1.5 text-center text-[10px] font-semibold text-muted-foreground">
+        {weekLive
+          ? `A ${movementMinLabel()} ranks you on Cheers · ${movementCheerAgainCopy()}`
+          : `Goes to ${ownerName} · 5% feeds the pot · ${movementCheerAgainCopy()}`}
+      </p>
     </div>
   );
 }
 
 const PROMPT_KEY = "delulu:cheer-prompt";
 
-/** Once a day on a Bingo with a live contest: Lulu asks you to cheer someone into the top 10. */
+/** Once a day during G$ Movement Week: Lulu asks you to cheer 500 G$+. */
 export function CheerPrompt({ contest, onPick }: { contest: CheerContest | undefined; onPick: () => void }) {
   const { address } = useAuth();
   const [open, setOpen] = useState(false);
-  const show = !!address && !!contest?.live && contest.eligible && !contest.setupPending && contest.cheeredToday.length === 0;
+  const weekLive = movementPhase() === "live";
+  const show = weekLive && !!address && !!contest?.live && !contest.setupPending && contest.cheeredToday.length === 0;
   useEffect(() => {
     if (!show) return;
     const today = new Date(Date.now() + 3_600_000).toISOString().slice(0, 10);
@@ -244,18 +246,17 @@ export function CheerPrompt({ contest, onPick }: { contest: CheerContest | undef
     const t = window.setTimeout(() => setOpen(true), 900);
     return () => window.clearTimeout(t);
   }, [show]);
-  if (!contest) return null;
+  if (!contest || !weekLive) return null;
+  const dates = movementDates();
   return (
     <ResponsiveSheet open={open} onOpenChange={setOpen} title="Cheer someone" hideTitleVisually sheetClassName="rounded-t-3xl pb-10" modalClassName="max-w-xl">
       <div className="flex flex-col items-center gap-2 px-5 pb-2 pt-2 text-center">
-        <div className="flex items-end">
-          <Lulu size={96} mood="kept" wave />
-          <span className="-ml-4 mb-1 animate-bob">
-            <Trophy size={64} />
-          </span>
-        </div>
-        <p className="m-0 font-display text-[28px] font-extrabold uppercase leading-none">Best card wins {k(contest.prizeG)} G$</p>
-        <p className="m-0 text-[14px] font-semibold text-muted-foreground">Cheer someone into the top {LEADERBOARD_SIZE}. More cheers, higher they climb.</p>
+        <Lulu size={96} mood="kept" wave />
+        <p className="label-mono m-0 text-[11px] text-muted-foreground">{dates.range}</p>
+        <p className="m-0 font-display text-[28px] font-extrabold uppercase leading-none">G$ Movement Week</p>
+        <p className="m-0 text-[14px] font-semibold text-muted-foreground">
+          Cheer a {movementMinLabel()}. You rank on Cheers. They get the G$.
+        </p>
         <button
           type="button"
           onClick={() => {

@@ -3,6 +3,7 @@ import { getSupabaseAdmin } from "@/lib/push/supabase";
 import { requireAuthenticatedWallet, walletAuthErrorResponse } from "@/lib/auth/wallet-session";
 import { loadAttempt } from "@/lib/bingo/attempts";
 import { boostsInTx } from "@/lib/bingo/boost-server";
+import { MOVEMENT, lagosDayBounds, movementPhase } from "@/lib/movement/config";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -55,5 +56,34 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     console.error("[bingo/boost] record failed", error);
     return NextResponse.json({ error: "Boost is on your card — we'll catch up on it shortly.", retryable: true }, { status: 503 });
   }
-  return NextResponse.json({ ok: true, boosted: mine.reduce((n, b) => n + b.amount, 0) });
+  const boosted = mine.reduce((n, b) => n + b.amount, 0);
+  const standing = await movementRankForCard(admin, attempt.id, wallet, txHash);
+  return NextResponse.json({ ok: true, boosted, ...standing });
+}
+
+/** Whether this top-up is one of the first five of a minimum of 500 G$ on this card today. */
+async function movementRankForCard(
+  admin: NonNullable<ReturnType<typeof getSupabaseAdmin>>,
+  attemptId: string,
+  wallet: string,
+  txHash: string,
+): Promise<{ ranked: boolean; remainingToday: number }> {
+  const cap = MOVEMENT.dailyBoostCap;
+  if (movementPhase() !== "live") return { ranked: false, remainingToday: cap };
+  const { startIso, endIso } = lagosDayBounds();
+  const { data } = await admin
+    .from("bingo_boosts")
+    .select("tx_hash, amount, created_at, log_index")
+    .eq("attempt_id", attemptId)
+    .eq("wallet", wallet)
+    .gte("created_at", startIso)
+    .lt("created_at", endIso)
+    .limit(50);
+  const counted = (data ?? [])
+    .filter((r) => Math.floor(Number(r.amount)) >= MOVEMENT.minG)
+    .sort((a, b) => Date.parse(String(a.created_at)) - Date.parse(String(b.created_at)) || Number(a.log_index) - Number(b.log_index));
+  const hash = txHash.toLowerCase();
+  const index = counted.findIndex((r) => String(r.tx_hash).toLowerCase() === hash);
+  const ranked = index >= 0 && index < cap;
+  return { ranked, remainingToday: Math.max(0, cap - Math.min(counted.length, cap)) };
 }

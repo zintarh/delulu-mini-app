@@ -10,6 +10,9 @@ import { fmtG } from "@/lib/bingo/format";
 import { proofTimingLine } from "@/lib/next-step";
 import type { BingoCardView, BingoView } from "@/lib/bingo/view";
 import { cn } from "@/lib/utils";
+import { movementMinLabel, movementPhase } from "@/lib/movement/config";
+import { useMovement } from "@/hooks/use-movement";
+import { useAuth } from "@/hooks/use-auth";
 
 /**
  * A card you're playing, on Home. A kept day shows the photo that filled it.
@@ -47,6 +50,10 @@ export function HomeBingoMini({
     bingo?.me && bingo.me.phase !== "ended" && !bingo.me.missedDay
       ? proofTimingLine(bingo.me, bingo.enrollment === "rolling")
       : null;
+  const { address } = useAuth();
+  const { data: week } = useMovement(address);
+  const weekLive = movementPhase() === "live";
+  const boostRank = week?.me?.boost?.rank;
 
   return (
     <div className="rounded-2xl border border-line bg-white p-4">
@@ -112,6 +119,12 @@ export function HomeBingoMini({
         >
           <Camera className="h-4 w-4" />
           {finishing ? "Finish today's photo" : `Add day ${(today ?? 0) + 1} photo`}
+        </Link>
+      ) : null}
+      {weekLive ? (
+        <Link href="/movement" className="mt-2 block text-[12px] font-bold text-ink no-underline">
+          This week: Top up a {movementMinLabel()} to rank on Daily Boosts
+          {boostRank != null ? ` · you’re #${boostRank}` : ""}.
         </Link>
       ) : null}
       <p className="m-0 mt-2 text-[12px] font-medium text-muted-foreground">{timing ?? status.label}</p>

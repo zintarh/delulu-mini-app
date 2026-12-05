@@ -18,6 +18,8 @@ import { UserAvatar } from "@/components/ui/user-avatar";
 import { formatCompact } from "@/lib/levels";
 import Link from "next/link";
 import { StakeClimbCard } from "@/components/home/stake-climb-card";
+import { MovementBoard } from "@/components/movement/board";
+import { movementPhase } from "@/lib/movement/config";
 
 const PAGE_SIZE = 10;
 
@@ -301,8 +303,22 @@ function Board({ win }: { win: BoardWindow }) {
   );
 }
 
-/** Leaderboard: this week and the last 2 weeks — both scored by stake (bigger stake, more points). */
+/** During G$ Movement Week the trophy tab is that board — no This week / 2 weeks. */
 export default function LeaderboardPage() {
+  if (movementPhase() !== "after") {
+    return (
+      <MainPage className="bg-wash min-h-full">
+        <div className="mx-auto w-full max-w-3xl px-4 py-5 lg:px-0 lg:pt-8">
+          <MovementBoard />
+        </div>
+      </MainPage>
+    );
+  }
+
+  return <SeasonLeaderboard />;
+}
+
+function SeasonLeaderboard() {
   const [activeTab, setActiveTab] = useState<Tab>("fortnight");
 
   return (

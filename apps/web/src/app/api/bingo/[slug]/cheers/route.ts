@@ -5,7 +5,7 @@ import { loadCheerContest } from "@/lib/bingo/cheers-server";
 
 export const dynamic = "force-dynamic";
 
-/** GET — this Bingo's "Best card" contest this week: prize, top cards by cheers, the viewer's cheers today. */
+/** GET — this Bingo's cheers this week: top cards, the viewer's cheers today. */
 export async function GET(request: NextRequest, { params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const admin = getSupabaseAdmin();

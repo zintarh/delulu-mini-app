@@ -16,7 +16,7 @@ import { BingoPlayers } from "@/components/bingo/bingo-players";
 import { PhotoPrivacySwitch } from "@/components/bingo/photo-privacy-switch";
 import { BoostCard } from "@/components/bingo/boost-card";
 import { BingoEarnings, BingoEarningsLine } from "@/components/bingo/bingo-earnings";
-import { CheerPrompt, useCheerContest } from "@/components/bingo/cheers";
+import { CheerContestBanner, CheerPrompt, useCheerContest } from "@/components/bingo/cheers";
 import { BingoJoinSheet } from "@/components/bingo/bingo-join-sheet";
 import { BingoProofSheet } from "@/components/bingo/bingo-proof-sheet";
 import { StreakFreezeButton } from "@/components/bingo/streak-freeze-button";
@@ -401,13 +401,11 @@ export function BingoPageClient({ slug }: { slug: string }) {
 
         {showBoard ? (
           <section id="players" className="mt-9 scroll-mt-20">
-            {/* Best card prize banner ("Wins 10k G$") hidden for now.
             {cheers.data?.live && !cheers.data.setupPending ? (
               <div className="mb-4">
                 <CheerContestBanner contest={cheers.data} onCheer={() => document.getElementById("players-list")?.scrollIntoView({ behavior: "smooth" })} />
               </div>
             ) : null}
-            */}
             <div id="players-list" className="flex scroll-mt-20 items-baseline justify-between">
               <h2 className="font-display text-xl font-extrabold uppercase">Leaderboard</h2>
               <span className="label-mono text-[11px] text-muted-foreground">{board.total} {rolling ? "recent" : "playing"}</span>

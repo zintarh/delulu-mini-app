@@ -35,7 +35,7 @@ export function BingoPlayers({
   bingoTitle: string;
   myAttemptId: string | null;
   slug: string;
-  /** This week's "Best card" contest: rank by cheers once anyone's been cheered. */
+  /** Cheer ranking for this Bingo once anyone's been cheered. */
   contest?: CheerContest;
 }) {
   const [open, setOpen] = useState<BoardCard | null>(null);
@@ -155,8 +155,7 @@ export function BingoPlayers({
         {open ? (
           <div className="pb-2 pt-1">
             <BingoCollage card={open} bingoTitle={bingoTitle} required={required} mine={open.attemptId === myAttemptId} columns={2} />
-            {/* Every card is one tap from a cheer — the vote in this week's Best card contest. */}
-            {/* Private cards can't be seen, so they sit out the cheer contest. */}
+            {/* Private cards can't be seen, so they sit out cheers. */}
             {open.photosPrivate ? null : (
             <CheerPanel
               slug={slug}

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { parseUnits } from "viem";
 import { useChainId } from "wagmi";
 import { Loader2 } from "lucide-react";
@@ -10,6 +11,7 @@ import { useTokenApproval } from "@/hooks/use-token-approval";
 import { useTokenBalance } from "@/hooks/use-token-balance";
 import { useUnifiedWriteContract } from "@/hooks/use-unified-write-contract";
 import { BOOST_ABI, MIN_TOP_UP_G } from "@/lib/bingo/boost";
+import { MOVEMENT, movementBoostAgainCopy, movementBoostCappedCopy, movementMinLabel, movementPhase } from "@/lib/movement/config";
 import type { BingoView } from "@/lib/bingo/view";
 import { GOODDOLLAR_ADDRESSES, getForfeitMarketAddress } from "@/lib/constant";
 import { showAppToast, fireConfetti } from "@/lib/celebrate";
@@ -66,10 +68,15 @@ export function BoostCard({
   })();
   const approval = useTokenApproval(GOODDOLLAR_ADDRESSES.mainnet, market);
   const { writeContractAsync } = useUnifiedWriteContract();
+  const qc = useQueryClient();
+  const weekLive = movementPhase() === "live";
   const [open, setOpen] = useState(false);
-  const [step, setStep] = useState<"idle" | "boosting" | "saving">("idle");
+  const [step, setStep] = useState<"idle" | "boosting" | "saving" | "done">("idle");
   const [raw, setRaw] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
+  const [lastAdded, setLastAdded] = useState(0);
+  const [lastRanked, setLastRanked] = useState(false);
+  const [lastCapped, setLastCapped] = useState(false);
 
   if (!boost || ended || boost.openSlot == null) return null;
 
@@ -110,15 +117,17 @@ export function BoostCard({
       await waitForMined(hash, "The top-up was sent but didn't go through. Nothing was added — try again.");
       setStep("saving");
       let saved = false;
+      let ranked = false;
       for (let i = 0; i < 6; i++) {
         const res = await fetch(`/api/bingo/attempts/${me.attemptId}/boost`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ txHash: hash }),
         });
-        const j = (await res.json().catch(() => ({}))) as { error?: string; retryable?: boolean };
+        const j = (await res.json().catch(() => ({}))) as { error?: string; retryable?: boolean; ranked?: boolean };
         if (res.ok) {
           saved = true;
+          ranked = weekLive && (typeof j.ranked === "boolean" ? j.ranked : amount >= MOVEMENT.minG);
           break;
         }
         if (!j.retryable) throw new Error(j.error ?? "Couldn't save your top-up.");
@@ -126,16 +135,27 @@ export function BoostCard({
       }
       if (!saved) throw new Error("Top-up is on your card. Pull to refresh if the number doesn't move.");
       fireConfetti?.();
+      const capped = weekLive && amount >= MOVEMENT.minG && !ranked;
+      setLastAdded(amount);
+      setLastRanked(ranked);
+      setLastCapped(capped);
       setRaw("");
-      setOpen(false);
-      showAppToast(`Added ${k(amount)} G$ to your stake.`);
+      setFormError(null);
+      setStep("done");
+      showAppToast(
+        ranked
+          ? `Added ${k(amount)} G$ · that counts on Daily Boosts. You can top up every card you've joined.`
+          : capped
+            ? `Added ${k(amount)} G$ to your stake. ${movementBoostCappedCopy()}`
+            : `Added ${k(amount)} G$ to your stake. You can top up every card you've joined.`,
+      );
       void refetch();
+      void qc.invalidateQueries({ queryKey: ["movement"] });
       await onBoosted();
     } catch (e) {
       const text = topUpError(e instanceof Error ? e.message : String(e));
       setFormError(text);
       showAppToast(text);
-    } finally {
       setStep("idle");
     }
   };
@@ -146,6 +166,7 @@ export function BoostCard({
         type="button"
         onClick={() => {
           setFormError(null);
+          if (!raw && weekLive) setRaw(String(MOVEMENT.minG));
           setOpen(true);
         }}
         className={cn(
@@ -155,11 +176,78 @@ export function BoostCard({
       >
         {label}
       </button>
-      <ResponsiveSheet open={open} onOpenChange={(o) => !busy && setOpen(o)} title="Top up your stake" sheetClassName="rounded-t-3xl pb-10" modalClassName="max-w-xl">
+      <ResponsiveSheet
+        open={open}
+        onOpenChange={(o) => {
+          if (busy && step !== "done") return;
+          setOpen(o);
+          if (!o) {
+            setStep("idle");
+            setFormError(null);
+          }
+        }}
+        title={step === "done" ? "Topped up" : "Top up your stake"}
+        sheetClassName="rounded-t-3xl pb-10"
+        modalClassName="max-w-xl"
+      >
+        {step === "done" ? (
+          <div className="flex flex-col gap-3 px-5 pt-1">
+            <p className="m-0 text-[16px] font-extrabold">
+              {lastRanked ? `Added ${k(lastAdded)} G$ · that counts on Daily Boosts.` : `Added ${k(lastAdded)} G$ to your stake.`}
+            </p>
+            <p className="m-0 text-[13px] font-semibold text-muted-foreground">
+              {lastCapped ? movementBoostCappedCopy() : weekLive ? movementBoostAgainCopy() : "You can top up every card you've joined."}
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setStep("idle");
+                setFormError(null);
+                if (weekLive) setRaw(String(MOVEMENT.minG));
+              }}
+              className="press-edge flex h-12 w-full items-center justify-center rounded-2xl bg-green text-[14px] font-extrabold uppercase text-white shadow-[0_3px_0_#1d8a52]"
+            >
+              Top up again
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setOpen(false);
+                setStep("idle");
+              }}
+              className="h-10 text-[13px] font-bold text-muted-foreground"
+            >
+              Done
+            </button>
+          </div>
+        ) : (
         <div className="flex flex-col gap-3 px-5 pt-1">
           <p className="m-0 text-[13px] font-semibold text-muted-foreground">
-            Add at least {MIN_TOP_UP_G.toLocaleString("en-US")} G$ from your wallet. The higher your stake, the higher your reward. You have {k(balance)} G$.
+            {weekLive
+              ? `A ${movementMinLabel()} ranks on Daily Boosts. First ${MOVEMENT.dailyBoostCap} today on this card count. You can top up every card you've joined. You have ${k(balance)} G$.`
+              : `Add at least ${MIN_TOP_UP_G.toLocaleString("en-US")} G$ from your wallet. You can top up every card you've joined. You have ${k(balance)} G$.`}
           </p>
+          {weekLive ? (
+            <div className="flex gap-2">
+              {[MOVEMENT.minG, 1_000, 2_500].map((n) => (
+                <button
+                  key={n}
+                  type="button"
+                  disabled={busy || n > balance}
+                  onClick={() => {
+                    setRaw(String(n));
+                    setFormError(null);
+                  }}
+                  className={cn(
+                    "h-9 flex-1 rounded-full text-[12px] font-extrabold disabled:opacity-40",
+                    amount === n ? "bg-ink text-white" : "bg-well text-ink",
+                  )}
+                >
+                  {k(n)}
+                </button>
+              ))}
+            </div>
+          ) : null}
           <label className="block">
             <span className="label-mono text-[10px] text-muted-foreground">Amount in G$</span>
             <input
@@ -167,7 +255,7 @@ export function BoostCard({
               pattern="[0-9]*"
               value={raw}
               disabled={busy}
-              placeholder={String(MIN_TOP_UP_G)}
+              placeholder={String(weekLive ? MOVEMENT.minG : MIN_TOP_UP_G)}
               autoFocus
               onChange={(e) => {
                 setRaw(e.target.value.replace(/\D/g, ""));
@@ -195,6 +283,8 @@ export function BoostCard({
             <p className="m-0 text-center text-[12px] font-bold text-orange">{formError}</p>
           ) : amount > 0 && amount < MIN_TOP_UP_G ? (
             <p className="m-0 text-center text-[12px] font-bold text-orange">Top up at least {MIN_TOP_UP_G.toLocaleString("en-US")} G$.</p>
+          ) : weekLive && amount > 0 && amount < MOVEMENT.minG ? (
+            <p className="m-0 text-center text-[12px] font-bold text-orange">That tops up your card. A {movementMinLabel()} ranks this week.</p>
           ) : null}
           <button
             type="button"
@@ -206,6 +296,7 @@ export function BoostCard({
             {step === "boosting" ? "Topping up…" : step === "saving" ? "Saving…" : amount > 0 ? `Top up ${k(amount)} G$` : "Top up"}
           </button>
         </div>
+        )}
       </ResponsiveSheet>
     </>
   );

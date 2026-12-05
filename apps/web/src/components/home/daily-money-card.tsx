@@ -11,6 +11,8 @@ import { useGoodDollarClaim } from "@/hooks/useGoodDollarClaim";
 import { formatCountdown } from "@/components/home-stakes-hero";
 import { useFaceCheck } from "@/contexts/right-panel-context";
 import { useAuth } from "@/hooks/use-auth";
+import { MovementAfterClaim, useMovementAfterClaim } from "@/components/movement/after-claim";
+import { movementPhase } from "@/lib/movement/config";
 
 /** When this wallet's next free-money claim opens — set after a claim, read on the next visit. */
 const CLAIMED_UNTIL_KEY = (address: string) => `delulu:gd-claimed-until:${address.toLowerCase()}`;
@@ -212,21 +214,28 @@ export function DailyMoneyCard() {
   // so Home doesn't carry a done card all day. Right after claiming in this visit,
   // the "Claimed" state shows briefly so the tap clearly worked, then folds away.
   const [justClaimed, setJustClaimed] = useState(false);
+  const [moveOpen, setMoveOpen] = useState(false);
   const prevState = useRef(state);
   useEffect(() => {
     const was = prevState.current;
     prevState.current = state;
     if (was === "claimable" && state === "claimed") {
       setJustClaimed(true);
+      if (movementPhase() === "live") setMoveOpen(true);
       const id = window.setTimeout(() => setJustClaimed(false), 3500);
       return () => window.clearTimeout(id);
     }
   }, [state]);
 
-  if (knownClaimed && !justClaimed && state !== "claimable") return null;
-  if ((state === "claimed" && !justClaimed) || state === "empty") return null;
+  if (knownClaimed && !justClaimed && state !== "claimable") {
+    return <MovementAfterClaim open={moveOpen} onOpenChange={setMoveOpen} />;
+  }
+  if ((state === "claimed" && !justClaimed) || state === "empty") {
+    return <MovementAfterClaim open={moveOpen} onOpenChange={setMoveOpen} />;
+  }
 
   return (
+    <>
     <DailyMoneyCardView
       state={state}
       amount={amount}
@@ -236,6 +245,8 @@ export function DailyMoneyCard() {
       onClaim={() => void afterVote(claim)}
       onVerify={startFaceCheck}
     />
+    <MovementAfterClaim open={moveOpen} onOpenChange={setMoveOpen} />
+    </>
   );
 }
 
@@ -248,6 +259,7 @@ export function RewardsDailyCard() {
   const { isInitialized, isWhitelisted, hasClaimed, entitlement, nextClaimTime, claim, isClaiming, sdkReady } =
     useGoodDollarClaim();
   const { start: startFaceCheck } = useFaceCheck();
+  const afterClaim = useMovementAfterClaim(claim, hasClaimed);
   const nextClaim = useNextClaimLabel(hasClaimed, nextClaimTime);
   const canClaim = !hasClaimed && entitlement !== null && entitlement > 0n;
 
@@ -278,6 +290,7 @@ export function RewardsDailyCard() {
   }
 
   return (
+    <>
     <div
       className={cn(
         "flex animate-rise items-center gap-4 rounded-[20px] border-2 p-4",
@@ -301,12 +314,14 @@ export function RewardsDailyCard() {
           </div>
         </div>
         {canClaim ? (
-          <GameButton variant="ink" size="sm" className="self-start" onClick={() => void afterVote(claim)} disabled={isClaiming || !sdkReady}>
+          <GameButton variant="ink" size="sm" className="self-start" onClick={() => void afterVote(afterClaim.claim)} disabled={isClaiming || !sdkReady}>
             {isClaiming || !sdkReady ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
             Open
           </GameButton>
         ) : null}
       </div>
     </div>
+    <MovementAfterClaim open={afterClaim.open} onOpenChange={afterClaim.setOpen} />
+    </>
   );
 }
