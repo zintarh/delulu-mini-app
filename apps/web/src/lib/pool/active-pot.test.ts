@@ -57,9 +57,9 @@ test("streak bonus: weeks in a row multiply tickets, up to ×2", () => {
   assert.equal(s.get("b"), 15_000);
 });
 
-test("nobody takes more than 100,000 G$ a week", () => {
+test("nobody takes more than 50,000 G$ (~$5) a week", () => {
   const s = potShares({ potG: 1_000_000, players: [p("whale", 1_000_000, false)] }, 7, new Map([["whale", 4]]));
-  assert.equal(s.get("whale"), 80_000); // 40 × 2 × 1,000, under the cap
+  assert.equal(s.get("whale"), 50_000); // 40 × 2 × 1,000 = 80,000, capped at ~$5
   const big = potShares({ potG: 1_000_000, players: [p("x", 100_000, false)] }, 7, new Map([["x", 4]]));
   assert.ok((big.get("x") ?? 0) <= ACTIVE_POT.maxShareG);
 });

@@ -10,8 +10,8 @@ export const ACTIVE_POT = {
   stakeCap: 100_000,
   /** What one ticket pays (G$). A week pays tickets × this, so a quiet week leaves the rest saved in the vault. */
   ticketValueG: 1_000,
-  /** Nobody takes more than this in one week (10% of the pot). */
-  maxShareG: 100_000,
+  /** Nobody takes more than this in one week: ~$5 at ~$0.0001 a G$ (5% of the pot). Also a hard ceiling in lib/rewards/ledger.ts. */
+  maxShareG: 50_000,
   /** A week never pays out more than this share of the pot; the rest is always saved. */
   maxPayoutShare: 0.6,
   /** Fewest days kept in a week that still earn something. */

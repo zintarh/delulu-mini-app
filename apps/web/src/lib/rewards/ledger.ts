@@ -9,8 +9,24 @@ import {
 } from "@/lib/celo/reward-vault-payout";
 import { loadRewardsConfig } from "@/lib/rewards/config";
 import type { GoalKind, RewardCategory } from "@/lib/rewards/rules";
+import { ACTIVE_POT } from "@/lib/pool/tickets";
 
 type SupabaseAdmin = NonNullable<ReturnType<typeof getSupabaseAdmin>>;
+
+/**
+ * Hard ceilings checked right before money moves, whatever computed the
+ * amount (an old formula, a stale row, a bug). A row over its ceiling is
+ * never reserved, sent or retried.
+ */
+export function payoutCeiling(dedupeKey: string): number | null {
+  if (dedupeKey.startsWith("active-pot:")) return ACTIVE_POT.maxShareG;
+  return null;
+}
+export function overCeiling(dedupeKey: string, amount: number): boolean {
+  const cap = payoutCeiling(dedupeKey);
+  return cap != null && !(Number(amount) <= cap);
+}
+const CEILING_NOTE = "Blocked: over the payout ceiling, never sent";
 
 export type PayoutStatus = "pending" | "processing" | "submitted" | "confirmed" | "failed";
 
@@ -60,6 +76,9 @@ export async function reserveReward(
     metadata?: Record<string, unknown>;
   },
 ): Promise<{ id: string; status: PayoutStatus; created: boolean }> {
+  if (overCeiling(row.dedupeKey, row.amount)) {
+    throw new Error(`[rewards] ${row.dedupeKey}: ${row.amount} G$ is over the ceiling (${payoutCeiling(row.dedupeKey)})`);
+  }
   const { data: inserted, error } = await admin
     .from("reward_payouts")
     .upsert(
@@ -161,9 +180,15 @@ export async function processPayout(
   // Budget check before taking the lease, so held-back rows don't rack up attempts.
   const { data: before } = await admin
     .from("reward_payouts")
-    .select("amount, status, last_error")
+    .select("amount, status, last_error, dedupe_key")
     .eq("id", payoutId)
     .maybeSingle();
+  if (before && overCeiling(String(before.dedupe_key), Number(before.amount))) {
+    if (before.status !== "confirmed" && before.last_error !== CEILING_NOTE) {
+      await admin.from("reward_payouts").update({ status: "failed", locked_at: null, last_error: CEILING_NOTE }).eq("id", payoutId).neq("status", "confirmed");
+    }
+    return before.status === "confirmed" ? "confirmed" : "failed";
+  }
   if (before && (before.status === "pending" || before.status === "failed")) {
     if (!(await withinDailyBudget(admin, Number(before.amount)))) {
       if (before.last_error !== BUDGET_NOTE) {
@@ -183,6 +208,10 @@ export async function processPayout(
   if (!row) {
     const { data: current } = await admin.from("reward_payouts").select("status").eq("id", payoutId).maybeSingle();
     return (current?.status as PayoutStatus) ?? "failed";
+  }
+  if (overCeiling(row.dedupe_key, Number(row.amount))) {
+    await markFailed(admin, row.id, "processing", CEILING_NOTE);
+    return "failed";
   }
 
   let txHash: `0x${string}`;
@@ -312,7 +341,7 @@ export async function reconcilePayouts(
   const leaseCutoff = new Date(Date.now() - LEASE_STALE_SECONDS * 1000).toISOString();
   const { data: retryable, error: retryError } = await admin
     .from("reward_payouts")
-    .select("id, amount, status, updated_at")
+    .select("id, amount, status, updated_at, dedupe_key")
     .or(
       `status.eq.failed,and(status.eq.pending,updated_at.lt.${pendingCutoff}),and(status.eq.processing,updated_at.lt.${leaseCutoff})`,
     )
@@ -326,6 +355,8 @@ export async function reconcilePayouts(
   let budget = await getPoolAvailableWhole();
   result.poolAvailable = budget;
   for (const row of retryable) {
+    // Over a hard ceiling: never resent (processPayout would refuse it too).
+    if (overCeiling(String(row.dedupe_key), Number(row.amount))) continue;
     if (Date.now() > deadline || result.budgetReached) {
       result.stillOpen++;
       continue;
