@@ -1,9 +1,10 @@
 /**
- * Cheers: send G$ to someone's Bingo card. Each cheer is a vote in that
- * Bingo's weekly "Best card" contest; the money goes to the card's owner.
- * Pure — shared by the API and the UI, unit-tested.
+ * Cheers: send G$ to someone's Bingo card. The money goes to the card's
+ * owner (minus a small pot cut). During G$ Movement Week, 500 G$+ ranks
+ * the sender on Cheers. Pure — shared by the API and the UI, unit-tested.
  */
 import { currentReferralRound, nextReferralRound } from "@/lib/referral/campaign";
+import { MOVEMENT, movementPhase } from "@/lib/movement/config";
 
 export const CHEER_AMOUNTS = [100, 500, 1_000] as const;
 /** Scoring unit (√ of G$ ÷ this). Not the minimum a player can send: see moveMinFor. */
@@ -18,9 +19,7 @@ export type MoveTier = keyof typeof MOVE_MIN_G;
 export const moveMinFor = (tier: MoveTier) => MOVE_MIN_G[tier];
 /** Cheer buttons by tier. */
 export const cheerAmountsFor = (tier: MoveTier): readonly number[] => (tier === "newcomer" ? [100, 500, 1_000] : [500, 1_000, 2_500]);
-/** The best card each week, per Bingo. */
-export const BEST_CARD_PRIZE_G = 10_000;
-/** A Bingo needs this many players that week for its contest to run. */
+/** A Bingo needs this many players that week for cheer ranking to show. */
 export const CONTEST_MIN_PLAYERS = 5;
 export const LEADERBOARD_SIZE = 10;
 
@@ -28,6 +27,19 @@ export const LEADERBOARD_SIZE = 10;
 export function contestWeek(nowMs = Date.now()): { start: string; end: string } | null {
   const r = currentReferralRound(new Date(nowMs));
   return r ? { start: r.start, end: r.end } : null;
+}
+
+/**
+ * Week key used when recording a cheer. Prefer the referral contest week.
+ * During G$ Movement Week, cheers still record if that contest week is off.
+ */
+export function cheerRecordWeek(nowMs = Date.now()): { start: string; end: string } | null {
+  const contest = contestWeek(nowMs);
+  if (contest) return contest;
+  if (movementPhase(nowMs) === "live") {
+    return { start: new Date(MOVEMENT.startMs).toISOString(), end: new Date(MOVEMENT.endMs).toISOString() };
+  }
+  return null;
 }
 export const nextContestStart = (nowMs = Date.now()) => nextReferralRound(new Date(nowMs))?.start ?? null;
 

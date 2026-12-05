@@ -2,6 +2,8 @@
 
 import { useMemo } from "react";
 import Link from "next/link";
+import { MovementAfterClaim, useMovementAfterClaim } from "@/components/movement/after-claim";
+import { movementMinLabel, movementPhase } from "@/lib/movement/config";
 import { formatUnits } from "viem";
 import { Gift, Loader2, ShieldCheck, ShoppingBag } from "lucide-react";
 import { Coin } from "@/components/ds";
@@ -38,6 +40,8 @@ export function HomeWalletStrip({ className }: { className?: string }) {
   const { usd } = useGoodDollarPrice();
   const { isInitialized, isWhitelisted, hasClaimed, entitlement, nextClaimTime, claim, isClaiming, sdkReady } = useGoodDollarClaim();
   const { start: startFaceCheck } = useFaceCheck();
+  const afterClaim = useMovementAfterClaim(claim, hasClaimed);
+  const weekLive = movementPhase() === "live";
   useReportHomeReady("money", isInitialized);
 
   const balance = Number(formatted) || 0;
@@ -53,7 +57,7 @@ export function HomeWalletStrip({ className }: { className?: string }) {
       <ShieldCheck className="h-4 w-4" /> Verify for free G$
     </button>
   ) : claimable > 0 ? (
-    <button type="button" onClick={() => void afterVote(claim)} disabled={isClaiming || !sdkReady} className={btn("bg-green text-white shadow-edge-green")}>
+    <button type="button" onClick={() => void afterVote(afterClaim.claim)} disabled={isClaiming || !sdkReady} className={btn("bg-green text-white shadow-edge-green")}>
       {isClaiming ? <Loader2 className="h-4 w-4 animate-spin" /> : <Gift className="h-4 w-4" />} Claim {fmtG(claimable)} G$
     </button>
   ) : (
@@ -85,6 +89,12 @@ export function HomeWalletStrip({ className }: { className?: string }) {
           <ShoppingBag className="h-4 w-4" /> Buy G$
         </a>
       </div>
+      {weekLive ? (
+        <Link href="/movement" className="mt-2 block text-[12px] font-bold text-ink no-underline">
+          This week: a {movementMinLabel()} top-up or cheer ranks. Claim does not.
+        </Link>
+      ) : null}
+      <MovementAfterClaim open={afterClaim.open} onOpenChange={afterClaim.setOpen} />
     </section>
   );
 }

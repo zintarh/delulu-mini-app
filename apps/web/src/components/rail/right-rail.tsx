@@ -19,6 +19,8 @@ import { GOODDOLLAR_ADDRESSES } from "@/lib/constant";
 import { ACTIVE_POT } from "@/lib/pool/tickets";
 import { afterVote } from "@/lib/vote-gate";
 import { cn } from "@/lib/utils";
+import { MovementAfterClaim, useMovementAfterClaim } from "@/components/movement/after-claim";
+import { movementMinLabel, movementPhase } from "@/lib/movement/config";
 
 /**
  * The desktop status column (≥1280px), Duolingo-style: what you have and where you
@@ -89,6 +91,8 @@ function StatRow({ address }: { address: string }) {
 function ClaimCard() {
   const { isInitialized, isWhitelisted, hasClaimed, entitlement, nextClaimTime, claim, isClaiming, sdkReady } = useGoodDollarClaim();
   const { start: startFaceCheck } = useFaceCheck();
+  const afterClaim = useMovementAfterClaim(claim, hasClaimed);
+  const weekLive = movementPhase() === "live";
   const claimable = useMemo(
     () => (entitlement != null && entitlement > 0n && !hasClaimed ? Number(formatUnits(entitlement, 18)) : 0),
     [entitlement, hasClaimed],
@@ -99,6 +103,7 @@ function ClaimCard() {
   // GoodDollar's SDK can take a while: show the card once its state is known, never a lasting spinner.
   if (!isInitialized) return null;
   return (
+    <>
     <Card>
       <CardTitle>Free G$ today</CardTitle>
       {!isInitialized ? (
@@ -115,7 +120,7 @@ function ClaimCard() {
       ) : claimable > 0 ? (
         <button
           type="button"
-          onClick={() => void afterVote(claim)}
+          onClick={() => void afterVote(afterClaim.claim)}
           disabled={isClaiming || !sdkReady}
           className={cn(button, "press-edge bg-green text-white shadow-edge-green")}
         >
@@ -126,7 +131,14 @@ function ClaimCard() {
           Claimed for today.{next ? ` Next one at ${next}.` : ""}
         </p>
       )}
+      {weekLive ? (
+        <Link href="/movement" className="mt-2 block text-[12px] font-bold text-ink no-underline">
+          This week: a {movementMinLabel()} top-up or cheer ranks. Claim does not.
+        </Link>
+      ) : null}
     </Card>
+    <MovementAfterClaim open={afterClaim.open} onOpenChange={afterClaim.setOpen} />
+    </>
   );
 }
 
@@ -265,7 +277,7 @@ export function RightRail() {
       {signedIn && !onMoney ? <ClaimCard /> : null}
       {signedIn ? <FlowStateCard /> : null}
       <PotCard address={signedIn ? address! : null} />
-      {onBoard ? null : <BoardCard address={signedIn ? address! : null} />}
+      {onBoard || pathname.startsWith("/movement") || movementPhase() !== "before" ? null : <BoardCard address={signedIn ? address! : null} />}
       <nav aria-label="More" className="mt-auto grid grid-cols-2 gap-x-4 gap-y-1.5 px-1 text-[13px] font-bold text-muted-foreground">
         <Link href="/how-to-earn" className="text-muted-foreground no-underline hover:text-ink">
           How to earn

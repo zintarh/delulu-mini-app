@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { scoreCards } from "@/lib/bingo/cheers";
+import { cheerRecordWeek, scoreCards } from "@/lib/bingo/cheers";
+import { MOVEMENT } from "@/lib/movement/config";
 
 test("many people beat one big wallet", () => {
   const crowd = Array.from({ length: 10 }, (_, i) => ({ attemptId: "crowd", fromWallet: `v${i}`, amount: 100 }));
@@ -23,4 +24,10 @@ test("only new players can cheer or top up from 100 G$; everyone else from 500",
   assert.equal(moveMinFor("regular"), 500);
   assert.deepEqual([...cheerAmountsFor("newcomer")], [100, 500, 1_000]);
   assert.ok(cheerAmountsFor("regular").every((a) => a >= 500));
+});
+
+test("cheers still have a week to record during G$ Movement Week", () => {
+  const week = cheerRecordWeek(MOVEMENT.startMs + 60_000);
+  assert.ok(week);
+  assert.ok(Date.parse(week.end) > MOVEMENT.startMs);
 });

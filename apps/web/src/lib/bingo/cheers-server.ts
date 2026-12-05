@@ -5,7 +5,6 @@ import { CELO_MAINNET_ID, getRewardVaultAddress } from "@/lib/constant";
 import { celo } from "viem/chains";
 import type { getSupabaseAdmin } from "@/lib/push/supabase";
 import { GOODDOLLAR_ADDRESSES } from "@/lib/constant";
-import { matchTransfer } from "@/lib/support/transfer-match";
 import { isGoodDollarVerified } from "@/lib/referral/verify-identity";
 import { sendPushAndNotification } from "@/lib/push/notify-recipients";
 import { unlockForMove } from "@/lib/rewards/move-gate";
@@ -13,11 +12,10 @@ import { loadStakeActivity } from "@/lib/season/activity";
 import { stakeTierFor } from "@/lib/season/rules";
 import { arePhotosPrivate, privatePhotoWallets } from "@/lib/bingo/privacy";
 import {
-  BEST_CARD_PRIZE_G,
   CONTEST_MIN_PLAYERS,
   LEADERBOARD_SIZE,
   moveMinFor,
-  contestWeek,
+  cheerRecordWeek,
   lagosDay,
   nextContestStart,
   scoreCards,
@@ -32,13 +30,15 @@ const G = GOODDOLLAR_ADDRESSES.mainnet.toLowerCase();
 export class CheerError extends Error {}
 
 /**
- * Records a cheer once its G$ transfer (voter → card owner) is on-chain.
- * Rules: face-verified voters, not your own card, one cheer per card per day,
- * at least 100 G$, during a contest week.
+ * Records a cheer once RewardVault.cheer is on-chain (G$ goes to the vault,
+ * the card owner is credited minus the pot cut). Direct wallet-to-wallet
+ * transfers do not count. Rules: face-verified voters, not your own card,
+ * one cheer per card per day, at least 100 G$, during a contest week or
+ * G$ Movement Week.
  */
 export async function recordCheer(admin: Admin, voter: string, attemptId: string, txHash: `0x${string}`, amount: number) {
   const from = voter.toLowerCase();
-  const week = contestWeek();
+  const week = cheerRecordWeek();
   if (!week) throw new CheerError("Cheering opens with the next round.");
   const minCheer = moveMinFor(stakeTierFor(await loadStakeActivity(admin, from)));
   if (!(amount >= minCheer)) throw new CheerError(`Cheers start at ${minCheer.toLocaleString("en-US")} G$.`);
@@ -52,21 +52,20 @@ export async function recordCheer(admin: Admin, voter: string, attemptId: string
 
   const day = lagosDay(Date.now());
   const { data: dup } = await admin.from("card_cheers").select("id").eq("attempt_id", attemptId).eq("from_wallet", from).eq("lagos_day", day).maybeSingle();
-  if (dup) throw new CheerError("You've cheered this card today — come back tomorrow.");
+  if (dup) throw new CheerError("You've cheered this card today. Cheer someone else — you can cheer as many cards as you want.");
 
-  // The wallet's hash isn't proof: wait for the receipt and match the transfer.
+  // The wallet's hash isn't proof: wait for the receipt and match RewardVault.cheer.
   let receipt = null;
   for (let i = 0; i < 12 && !receipt; i++) {
     receipt = await client.getTransactionReceipt({ hash: txHash }).catch(() => null);
     if (!receipt) await new Promise((r) => setTimeout(r, 2_500));
   }
   if (!receipt) throw new CheerError("Still confirming — your cheer will count in a moment. Pull to refresh.");
-  if (receipt.status !== "success") throw new CheerError("That transfer failed, nothing was sent.");
-  // Either a direct G$ transfer (older app) or a cheer through Delulu's RewardVault
-  // (on-chain on our contract: the player gets it minus the pot's small cut).
+  if (receipt.status !== "success") throw new CheerError("That cheer didn't go through, nothing was sent.");
   const wei = parseUnits(String(amount), 18);
-  const match = matchTransfer(receipt.logs, { token: G, from, to, amountWei: wei }) || matchVaultCheer(receipt.logs, from, to, wei);
-  if (!match) throw new CheerError("That transfer doesn't match this cheer.");
+  if (!matchVaultCheer(receipt.logs, from, to, wei)) {
+    throw new CheerError("That transaction isn't a cheer through Delulu.");
+  }
 
   const { error } = await admin.from("card_cheers").insert({
     attempt_id: attemptId,
@@ -92,7 +91,7 @@ export async function recordCheer(admin: Admin, voter: string, attemptId: string
     ]);
     const who = voterProfile?.username ? `@${voterProfile.username}` : "Someone";
     const title = `🔥 ${who} cheered your card +${amount.toLocaleString("en-US")} G$`;
-    const body = camp?.title ? `${camp.title} — every cheer is a vote for this week's best card.` : "Every cheer is a vote for this week's best card.";
+    const body = camp?.title ? `${camp.title} — they sent you G$.` : "They sent you G$.";
     await sendPushAndNotification({
       supabase: admin,
       recipientAddress: to,
@@ -121,11 +120,10 @@ export type CheerBoardEntry = {
 
 export type CheerContest = {
   live: boolean;
-  /** Enough players this week for the prize to run. */
+  /** Enough players this week for cheer ranking to show. */
   eligible: boolean;
   players: number;
   minPlayers: number;
-  prizeG: number;
   endsAt: string | null;
   nextStart: string | null;
   /** Top cards by cheer score. */
@@ -139,13 +137,12 @@ export type CheerContest = {
 };
 
 export async function loadCheerContest(admin: Admin, campaignId: string, viewer: string | null): Promise<CheerContest> {
-  const week = contestWeek();
+  const week = cheerRecordWeek();
   const base: CheerContest = {
     live: !!week,
     eligible: false,
     players: 0,
     minPlayers: CONTEST_MIN_PLAYERS,
-    prizeG: BEST_CARD_PRIZE_G,
     endsAt: week?.end ?? null,
     nextStart: nextContestStart(),
     leaderboard: [],
@@ -166,7 +163,7 @@ export async function loadCheerContest(admin: Admin, campaignId: string, viewer:
   ]);
   if (cheers.error && /card_cheers/.test(cheers.error.message)) return { ...base, players: players ?? 0, eligible: (players ?? 0) >= CONTEST_MIN_PLAYERS, setupPending: true };
 
-  // Private cards can't be seen, so they're out of the Best card contest (cheers from before they switched don't count).
+  // Private cards can't be seen, so they don't show on the cheer ranking.
   const cheerRows = cheers.data ?? [];
   const hidden = await privatePhotoWallets(admin, [...new Set(cheerRows.map((r) => String(r.to_wallet ?? "")).filter(Boolean))]);
   const rows = cheerRows
