@@ -9,6 +9,8 @@ export const MOVEMENT = {
   minG: 500,
   /** Eligible boosts that count toward rank, per card, per Lagos day. */
   dailyBoostCap: 5,
+  /** This week's payout ceiling. Nobody more than $5. */
+  capUsd: 5,
 } as const;
 
 export const LAGOS_OFFSET_MS = 3_600_000;
@@ -42,6 +44,11 @@ export function movementPhase(nowMs = Date.now()): MovementPhase {
   if (nowMs < MOVEMENT.startMs) return "before";
   if (nowMs >= MOVEMENT.endMs) return "after";
   return "live";
+}
+
+/** Public board, rank tiles, and prize copy are G$ Movement until the week ends. */
+export function movementIsContest(nowMs = Date.now()): boolean {
+  return movementPhase(nowMs) !== "after";
 }
 
 /** Lagos calendar day, YYYY-MM-DD. */

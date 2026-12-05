@@ -7,6 +7,7 @@ import { ResponsiveSheet } from "@/components/ui/responsive-sheet";
 import { Coin } from "@/components/ds";
 import { useAuth } from "@/hooks/use-auth";
 import { useUserTotalPoints } from "@/hooks/graph/useUserPoints";
+import { movementPhase } from "@/lib/movement/config";
 
 const SNOOZE_MS = 24 * 60 * 60 * 1000;
 const key = (wallet: string) => `delulu:first-week-welcome:${wallet.toLowerCase()}`;
@@ -45,6 +46,8 @@ export function FirstWeekWelcome() {
     }
   };
 
+  // This week the login popup is G$ Movement Week, not the welcome bonus.
+  if (movementPhase() === "live") return null;
   if (!offer) return null;
   return (
     <ResponsiveSheet open={open} onOpenChange={(o) => (o ? setOpen(true) : snooze())} title="Your welcome bonus" hideTitleVisually sheetClassName="rounded-t-3xl pb-10" modalClassName="max-w-md">

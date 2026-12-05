@@ -516,7 +516,7 @@ export default function RewardsPage() {
                 ) : null}
               </GameCard>
 
-              {/* The 2-week leaderboard prize and where you stand. */}
+              {/* This week's pot — G$ Movement while the contest is live. */}
               {/* Wide screens: the Weekly Pot is in the right-hand column. */}
               <LeaderboardPrizeCard className="animate-rise xl:hidden" />
 

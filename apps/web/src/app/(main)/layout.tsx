@@ -104,6 +104,10 @@ const OnboardingGiftModal = dynamic(
     ),
   { ssr: false },
 );
+const MovementWelcome = dynamic(
+  () => import("@/components/movement/welcome").then((m) => m.MovementWelcome),
+  { ssr: false },
+);
 
 const NotificationsPanel = dynamic(
   () =>
@@ -262,6 +266,7 @@ function MainLayoutShell({ children }: { children: React.ReactNode }) {
           {/* First-run intro goes first; the gift and email modals wait for it. */}
           <AppIntro />
           <OnboardingGiftModal />
+          <MovementWelcome />
 
           {/* relative: on desktop the HUD pins to this column, not the window */}
           <div className="relative flex flex-1 min-h-0 min-w-0 flex-col overflow-hidden transition-[flex] duration-300 ease-out">

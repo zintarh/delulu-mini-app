@@ -15,7 +15,6 @@ import { HomeFirstWeek } from "@/components/home/home-first-week";
 import { FirstWeekWelcome } from "@/components/home/first-week-welcome";
 import { HomeWalletStrip } from "@/components/home/home-wallet-strip";
 import { MovementBanner } from "@/components/movement/banner";
-import { MovementBoard } from "@/components/movement/board";
 import { movementPhase } from "@/lib/movement/config";
 import { FlowStateCard } from "@/components/home/flow-state-card";
 import { useLuluHomeNews } from "@/components/home/home-lulu-news";
@@ -108,7 +107,6 @@ export function HomeDashboard({ className }: HomeDashboardProps) {
             </div>
           </>
         ) : null}
-        {movementPhase() !== "before" ? <MovementBoard compact /> : null}
         {/* One feed for guest and signed-in, so a late wallet doesn't fetch it again. */}
         <HomeFeed />
         <HomeBingo newcomer={!address} exclude={address ? playing.map((b) => b.slug) : null} />

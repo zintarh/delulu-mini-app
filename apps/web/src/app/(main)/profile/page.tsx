@@ -17,6 +17,8 @@ import Link from "next/link";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { useUserStreak } from "@/hooks/useUserStreak";
 import { useAllUsersLeaderboard } from "@/hooks/graph/useAllUsersLeaderboard";
+import { useMovement } from "@/hooks/use-movement";
+import { movementIsContest } from "@/lib/movement/config";
 import { formatCompact, getLevel, levelTitle } from "@/lib/levels";
 import { useCreatorForfeits } from "@/hooks/use-creator-forfeits";
 import { Bolt, CheckDot, Flame, GameCard, GameLink, Medal, ProgressBar, Segmented, Trophy } from "@/components/ds";
@@ -131,7 +133,10 @@ function ProfileHeader({
         (f.periods ?? []).filter((p) => p.proofUrl && p.verifierAction !== "rejected" && p.verifierAction !== "timed_out").length,
       0,
     );
-  const { myRankEntry } = useAllUsersLeaderboard(0, address ?? undefined);
+  const contest = movementIsContest();
+  const { myRankEntry } = useAllUsersLeaderboard(0, contest ? undefined : address ?? undefined);
+  const { data: week } = useMovement(contest ? address : null);
+  const rank = contest ? week?.me?.overall.rank : myRankEntry?.rank;
   const lvl = getLevel(points ?? 0);
 
   const handlePfpFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -242,7 +247,7 @@ function ProfileHeader({
         <StatTile icon={<CheckDot size={30} className="shadow-none" />} value={String(keptDays)} label="Kept" />
         <StatTile icon={<Bolt size={30} />} value={pointsLoading ? "—" : formatCompact(points ?? 0)} label="Total points" />
         <Link href="/leaderboard" className="no-underline">
-          <StatTile icon={<Trophy size={30} />} value={myRankEntry ? `#${myRankEntry.rank}` : "—"} label="Global rank" />
+          <StatTile icon={<Trophy size={30} />} value={rank != null ? `#${rank}` : "—"} label={contest ? "G$ Week" : "Global rank"} />
         </Link>
       </div>
 
