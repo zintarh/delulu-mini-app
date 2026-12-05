@@ -36,7 +36,7 @@ export function StakeClimbCard({ compact = false, className }: { compact?: boole
           <TrendingUp className="h-6 w-6 shrink-0" strokeWidth={2.6} />
           <span className="min-w-0 flex-1">
             <span className="block text-[14px] font-extrabold leading-tight">G$ Movement Week</span>
-            <span className="block text-[11px] font-bold text-[#5c4a0a]">Rank is times you top up or cheer a {min}</span>
+            <span className="block text-[11px] font-bold text-[#5c4a0a]">Rank is the G$ you top up or cheer — a {min} adds up</span>
           </span>
           <ChevronRight className="h-4 w-4 shrink-0" />
         </Link>

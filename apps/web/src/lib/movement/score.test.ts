@@ -12,7 +12,7 @@ function cheer(wallet: string, to: string, amount: number, day: number, n = 0): 
   return { kind: "cheer", wallet, counterparty: to, cardId: null, amount, atMs: at(day), tx: `0xc${wallet}${to}${day}${n}`, logIndex: n };
 }
 
-test("five boosts a day on one card count, the sixth on that card does not, more times ranks above more G$", () => {
+test("five boosts a day on one card count, the sixth on that card does not, more G$ ranks above more times", () => {
   const actions: MovementAction[] = [];
   for (let i = 0; i < 6; i++) actions.push(boost("0xA", 500, 5, i, 8 + i));
   actions.push(boost("0xB", 500, 5, 0), boost("0xB", 9_000, 5, 1), boost("0xB", 500, 6, 2));
@@ -20,10 +20,12 @@ test("five boosts a day on one card count, the sixth on that card does not, more
   assert.equal(classified.filter((a) => a.wallet.toLowerCase() === "0xa" && a.counted).length, 5);
   assert.equal(classified.filter((a) => a.reason === "daily_cap").length, 1);
   const board = rankBoard(classified, "boost");
-  assert.equal(board[0].wallet, "0xa");
-  assert.equal(board[0].count, 5);
-  assert.equal(board[1].wallet, "0xb");
-  assert.equal(board[1].count, 3);
+  assert.equal(board[0].wallet, "0xb");
+  assert.equal(board[0].g, 10_000);
+  assert.equal(board[0].count, 3);
+  assert.equal(board[1].wallet, "0xa");
+  assert.equal(board[1].g, 2_500);
+  assert.equal(board[1].count, 5);
 });
 
 test("five boosts per card per day: a second card still counts", () => {
@@ -62,7 +64,7 @@ test("cheers between two people count for both, a self cheer does not, and there
   assert.equal(board[0].wallet, "0xa");
 });
 
-test("overall rank is top-ups plus cheers, then G$ if the count ties", () => {
+test("overall rank is accumulated G$ from top-ups plus cheers, then times if G$ ties", () => {
   const classified = classifyActions([
     boost("0xA", 500, 5, 0),
     boost("0xA", 500, 5, 1),
@@ -72,10 +74,29 @@ test("overall rank is top-ups plus cheers, then G$ if the count ties", () => {
     cheer("0xB", "0xC", 2_000, 6, 2),
   ]);
   const board = rankCombined(classified);
-  assert.equal(board[0].count, 3);
-  assert.equal(board[1].count, 3);
   assert.equal(board[0].wallet, "0xb");
   assert.equal(board[0].g, 6_000);
+  assert.equal(board[0].boostG, 4_000);
+  assert.equal(board[0].cheerG, 2_000);
+  assert.equal(board[0].count, 3);
+  assert.equal(board[1].wallet, "0xa");
+  assert.equal(board[1].g, 1_500);
   assert.equal(board[0].boosts, 2);
   assert.equal(board[0].cheers, 1);
+});
+
+test("one 2,500 G$ cheer ranks above three 500 G$ cheers, and G$ adds up", () => {
+  const classified = classifyActions([
+    cheer("0xA", "0xC", 500, 5, 0),
+    cheer("0xA", "0xD", 500, 5, 1),
+    cheer("0xA", "0xE", 500, 5, 2),
+    cheer("0xB", "0xC", 2_500, 5, 0),
+  ]);
+  const board = rankBoard(classified, "cheer");
+  assert.equal(board[0].wallet, "0xb");
+  assert.equal(board[0].g, 2_500);
+  assert.equal(board[0].cheers, 1);
+  assert.equal(board[1].wallet, "0xa");
+  assert.equal(board[1].g, 1_500);
+  assert.equal(board[1].cheers, 3);
 });
