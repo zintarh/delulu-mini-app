@@ -176,7 +176,7 @@ function PotCard({ address }: { address: string | null }) {
         </p>
         <p className="m-0 mt-1 text-[13px] font-semibold text-muted-foreground">≈ ${ACTIVE_POT.weeklyUsd}</p>
         <p className="m-0 mt-3 text-[14px] font-semibold leading-snug text-muted-foreground">
-          Paid by hand from how you rank — the G$ you top up or cheer, from a {movementMinLabel()}. Nobody is paid more than ${MOVEMENT.capUsd}.
+          Paid by hand. Nobody is paid more than ${MOVEMENT.capUsd}.
         </p>
       </Card>
     );

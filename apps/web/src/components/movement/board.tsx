@@ -61,22 +61,29 @@ function Row({
   row,
   isMe,
   pfp,
+  compact,
 }: {
   row: NamedRow;
   isMe: boolean;
   pfp: string | null | undefined;
+  compact: boolean;
 }) {
+  const name = displayName(row, isMe);
   return (
     <div
       className={cn(
-        "flex items-center gap-3 rounded-2xl px-3 py-2",
+        "flex items-center rounded-2xl py-2",
+        compact ? "gap-2 px-2" : "gap-3 px-3",
         isMe && "border-2 border-yellow-line bg-yellow-soft shadow-edge-yellow-line",
       )}
+      aria-label={`${row.rank}. ${name}. Daily Boosts ${fmtAmount(row.boostG)}, Cheers ${fmtAmount(row.cheerG)}`}
     >
       <RankBadge rank={row.rank} />
-      <UserAvatar address={row.wallet} username={row.username} pfpUrl={pfp} size={38} />
-      <span className="min-w-0 flex-1 truncate font-bold">{displayName(row, isMe)}</span>
-      <span className={COL}>
+      <span title={name} className="shrink-0">
+        <UserAvatar address={row.wallet} username={row.username} pfpUrl={pfp} size={compact ? 32 : 38} />
+      </span>
+      {compact ? null : <span className="min-w-0 flex-1 truncate font-bold">{name}</span>}
+      <span className={cn(COL, compact && "ml-auto")}>
         <Score n={row.boostG} />
       </span>
       <span className={COL}>
@@ -88,11 +95,11 @@ function Row({
 
 function Head({ compact }: { compact: boolean }) {
   return (
-    <div className={cn("flex items-center gap-3 px-3", compact ? "pb-0.5" : "pb-1")}>
+    <div className={cn("flex items-center", compact ? "gap-2 px-2 pb-0.5" : "gap-3 px-3 pb-1")}>
       <span className="w-[30px] shrink-0" />
-      <span className="w-[38px] shrink-0" />
-      <span className="min-w-0 flex-1" />
-      <span className={`${COL} text-[10px] font-extrabold uppercase leading-tight text-muted-foreground`}>
+      <span className={cn("shrink-0", compact ? "w-8" : "w-[38px]")} />
+      {compact ? null : <span className="min-w-0 flex-1" />}
+      <span className={cn(COL, "text-[10px] font-extrabold uppercase leading-tight text-muted-foreground", compact && "ml-auto")}>
         Daily Boosts
       </span>
       <span className={`${COL} text-[10px] font-extrabold uppercase leading-tight text-muted-foreground`}>
@@ -170,17 +177,25 @@ export function MovementBoard({ compact = false }: { compact?: boolean }) {
           ) : (
             <div className="flex flex-col gap-1">
               {shown.map((row) => (
-                <Row key={row.wallet} row={row} isMe={row.wallet === meWallet} pfp={pfps[row.wallet]} />
+                <Row key={row.wallet} row={row} isMe={row.wallet === meWallet} pfp={pfps[row.wallet]} compact={compact} />
               ))}
-              {pinMe && meRow ? <Row row={meRow} isMe pfp={pfps[meWallet!]} /> : null}
+              {pinMe && meRow ? <Row row={meRow} isMe pfp={pfps[meWallet!]} compact={compact} /> : null}
             </div>
           )}
           {!isLoading && meWallet && !meRow ? (
-            <div className="flex items-center gap-3 rounded-2xl border-2 border-yellow-line bg-yellow-soft px-3 py-2 shadow-edge-yellow-line">
+            <div
+              className={cn(
+                "flex items-center rounded-2xl border-2 border-yellow-line bg-yellow-soft py-2 shadow-edge-yellow-line",
+                compact ? "gap-2 px-2" : "gap-3 px-3",
+              )}
+              aria-label="You are not on the board yet"
+            >
               <span className="w-[30px] shrink-0 text-center font-display text-[16px] font-extrabold text-muted-foreground">—</span>
-              <UserAvatar address={meWallet} pfpUrl={pfps[meWallet]} size={38} />
-              <span className="min-w-0 flex-1 truncate font-bold">You</span>
-              <span className={COL}>
+              <span title="You" className="shrink-0">
+                <UserAvatar address={meWallet} pfpUrl={pfps[meWallet]} size={compact ? 32 : 38} />
+              </span>
+              {compact ? null : <span className="min-w-0 flex-1 truncate font-bold">You</span>}
+              <span className={cn(COL, compact && "ml-auto")}>
                 <Score n={0} />
               </span>
               <span className={COL}>
