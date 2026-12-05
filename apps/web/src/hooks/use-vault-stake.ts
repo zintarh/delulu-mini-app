@@ -2,10 +2,11 @@
 
 import { useCallback } from "react";
 import { usePublicClient, useReadContracts } from "wagmi";
-import { formatUnits, keccak256, toHex, zeroAddress } from "viem";
+import { erc20Abi, formatUnits, keccak256, toHex, zeroAddress } from "viem";
 import { REWARD_VAULT_ABI } from "@/lib/abi/reward-vault";
 import { CELO_MAINNET_ID, GOODDOLLAR_ADDRESSES, getRewardVaultAddress } from "@/lib/constant";
 import { useUnifiedWriteContract } from "@/hooks/use-unified-write-contract";
+import { useAuth } from "@/hooks/use-auth";
 
 const VAULT = (() => {
   try {
@@ -60,6 +61,23 @@ export type VaultStakeInput = {
 export function useVaultStake() {
   const publicClient = usePublicClient({ chainId: CELO_MAINNET_ID });
   const { writeContractAsync } = useUnifiedWriteContract();
+  const owner = useAuth().address;
+
+  /** Approve the vault for `amountWei` G$ — skipped when an earlier approval already covers it (one signature fewer). */
+  const ensureAllowance = useCallback(
+    async (amountWei: bigint) => {
+      if (!VAULT || !publicClient) throw new Error("Not available right now.");
+      if (owner) {
+        const allowance = await publicClient
+          .readContract({ address: G, abi: erc20Abi, functionName: "allowance", args: [owner, VAULT] })
+          .catch(() => 0n);
+        if (allowance >= amountWei) return;
+      }
+      const approve = await writeContractAsync({ address: G, abi: erc20Abi, functionName: "approve", args: [VAULT, amountWei] });
+      await publicClient.waitForTransactionReceipt({ hash: approve, timeout: 120_000 });
+    },
+    [owner, publicClient, writeContractAsync],
+  );
 
   const stakeFromVaultAndWait = useCallback(
     async (i: VaultStakeInput): Promise<`0x${string}`> => {
@@ -81,38 +99,26 @@ export function useVaultStake() {
   const purchaseAndWait = useCallback(
     async (amountWei: bigint, kind: `0x${string}`, ref: `0x${string}`): Promise<`0x${string}`> => {
       if (!VAULT) throw new Error("Not available right now.");
-      const approve = await writeContractAsync({
-        address: G,
-        abi: [{ type: "function", name: "approve", stateMutability: "nonpayable", inputs: [{ name: "s", type: "address" }, { name: "a", type: "uint256" }], outputs: [{ type: "bool" }] }],
-        functionName: "approve",
-        args: [VAULT, amountWei],
-      });
-      await publicClient!.waitForTransactionReceipt({ hash: approve, timeout: 120_000 });
+      await ensureAllowance(amountWei);
       const hash = await writeContractAsync({ address: VAULT, abi: REWARD_VAULT_ABI, functionName: "purchase", args: [G, amountWei, kind, ref] });
       const receipt = await publicClient!.waitForTransactionReceipt({ hash, timeout: 120_000 });
       if (receipt.status !== "success") throw new Error("Payment didn't go through. Nothing was taken — try again.");
       return hash;
     },
-    [publicClient, writeContractAsync],
+    [ensureAllowance, publicClient, writeContractAsync],
   );
 
-  /** Cheer another player with G$ (approve + cheer); they get it minus the pot's cut. */
+  /** Cheer another player with G$ (approve only if needed, then cheer — signed by the player's own wallet); they get it minus the pot's cut. */
   const cheerAndWait = useCallback(
     async (to: `0x${string}`, amountWei: bigint, ref: `0x${string}`): Promise<`0x${string}`> => {
-      if (!VAULT) throw new Error("Not available right now.");
-      const approve = await writeContractAsync({
-        address: G,
-        abi: [{ type: "function", name: "approve", stateMutability: "nonpayable", inputs: [{ name: "s", type: "address" }, { name: "a", type: "uint256" }], outputs: [{ type: "bool" }] }],
-        functionName: "approve",
-        args: [VAULT, amountWei],
-      });
-      await publicClient!.waitForTransactionReceipt({ hash: approve, timeout: 120_000 });
+      if (!VAULT) throw new Error("Cheers aren't available right now.");
+      await ensureAllowance(amountWei);
       const hash = await writeContractAsync({ address: VAULT, abi: REWARD_VAULT_ABI, functionName: "cheer", args: [to, G, amountWei, ref] });
       const receipt = await publicClient!.waitForTransactionReceipt({ hash, timeout: 120_000 });
       if (receipt.status !== "success") throw new Error("The cheer didn't go through. Nothing was taken — try again.");
       return hash;
     },
-    [publicClient, writeContractAsync],
+    [ensureAllowance, publicClient, writeContractAsync],
   );
 
   return { stakeFromVaultAndWait, purchaseAndWait, cheerAndWait };
