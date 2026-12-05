@@ -7,7 +7,7 @@ import { adminFetch } from "@/components/admin/reward-engine-ui";
 import { skipLabel } from "@/lib/movement/score";
 import { formatAddress } from "@/lib/utils";
 
-type Row = { wallet: string; username: string | null; rank: number; count: number; g: number; days: number; boosts: number; cheers: number; boostG: number; cheerG: number };
+type Row = { wallet: string; username: string | null; rank: number; count: number; g: number; days: number; streak: number; boosts: number; cheers: number; boostG: number; cheerG: number };
 type Feed = {
   kind: "boost" | "cheer";
   wallet: string;
@@ -50,6 +50,7 @@ function RankTable({ title, rows, extra }: { title: string; rows: Row[]; extra?:
           <tr>
             <th className="px-3 py-2 font-semibold">Rank</th>
             <th className="px-3 py-2 font-semibold">Player</th>
+            <th className="px-3 py-2 font-semibold">Streak</th>
             <th className="px-3 py-2 font-semibold">Moves</th>
             {extra ? <th className="px-3 py-2 font-semibold">Top-ups G$ / cheers G$</th> : null}
             <th className="px-3 py-2 font-semibold">G$</th>
@@ -57,14 +58,16 @@ function RankTable({ title, rows, extra }: { title: string; rows: Row[]; extra?:
         </thead>
         <tbody>
           {rows.length === 0 ? (
-            <tr><td colSpan={extra ? 5 : 4} className="px-3 py-4 text-muted-foreground">No one has scored yet.</td></tr>
+            <tr><td colSpan={extra ? 6 : 5} className="px-3 py-4 text-muted-foreground">No one has scored yet.</td></tr>
           ) : rows.map((row) => (
             <tr key={row.wallet} className="border-t border-border">
               <td className="px-3 py-2 font-bold tabular-nums">{row.rank}</td>
               <td className="px-3 py-2">
                 <span className="font-semibold">{who(row.username, row.wallet)}</span>
+                {row.streak >= 2 ? <span aria-label="On a streak"> 🔥</span> : null}
                 <span className="mt-0.5 block text-[11px] text-muted-foreground">{formatAddress(row.wallet)}</span>
               </td>
+              <td className="px-3 py-2 font-bold tabular-nums">{row.streak > 0 ? `${row.streak}d` : "—"}</td>
               <td className="px-3 py-2 font-bold tabular-nums">{fmt(row.count)}</td>
               {extra ? <td className="px-3 py-2 tabular-nums">{fmt(row.boostG)} / {fmt(row.cheerG)}</td> : null}
               <td className="px-3 py-2 tabular-nums">{fmt(row.g)}</td>

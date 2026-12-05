@@ -20,9 +20,14 @@ export function movementMinLabel() {
   return `minimum of ${MOVEMENT.minG.toLocaleString("en-US")} G$`;
 }
 
-/** After a cheer: other cards still count. Same card is once a day. */
+/** After a cheer: other cards still count. */
 export function movementCheerAgainCopy() {
-  return "You can cheer as many cards as you want — one cheer per card a day.";
+  return "You can cheer as many cards as you want.";
+}
+
+/** Success screen after a cheer: send them to the next card. */
+export function movementCheerNextCopy() {
+  return `${movementCheerAgainCopy()} Pick another card.`;
 }
 
 /**

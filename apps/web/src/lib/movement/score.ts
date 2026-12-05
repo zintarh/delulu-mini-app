@@ -1,5 +1,8 @@
 import { MOVEMENT, lagosDayKey } from "@/lib/movement/config";
 
+/** Fire on the board once they came back a second day. */
+export const STREAK_HOT = 2;
+
 export type MovementKind = "boost" | "cheer";
 
 /** One confirmed on-chain boost or cheer. `counterparty` is who received the cheer. */
@@ -29,7 +32,10 @@ export type BoardRow = {
   count: number;
   /** Accumulated G$ from counted top-ups + cheers. This is the rank. */
   g: number;
+  /** Distinct Lagos days they ranked. */
   days: number;
+  /** Consecutive Lagos days ending today (yesterday still counts until midnight). */
+  streak: number;
   boosts: number;
   cheers: number;
   boostG: number;
@@ -41,6 +47,34 @@ const byTime = (a: MovementAction, b: MovementAction) =>
 
 function wholeG(amount: number): number {
   return Math.floor(amount);
+}
+
+function prevLagosDay(day: string): string {
+  return lagosDayKey(Date.parse(`${day}T00:00:00+01:00`) - 86_400_000);
+}
+
+/**
+ * Days in a row of a ranking top-up or cheer. Miss a day and it goes back to
+ * zero. Today still open without a move yet keeps yesterday's streak.
+ */
+export function consecutiveStreak(dayKeys: Iterable<string>, nowMs = Date.now()): number {
+  const set = dayKeys instanceof Set ? dayKeys : new Set(dayKeys);
+  if (set.size === 0 || nowMs < MOVEMENT.startMs) return 0;
+  const today = lagosDayKey(Math.min(nowMs, MOVEMENT.endMs - 1));
+  const start = lagosDayKey(MOVEMENT.startMs);
+  let cursor = today;
+  if (!set.has(today)) {
+    if (nowMs >= MOVEMENT.endMs) return 0;
+    const yesterday = prevLagosDay(today);
+    if (yesterday < start || !set.has(yesterday)) return 0;
+    cursor = yesterday;
+  }
+  let n = 0;
+  while (cursor >= start && set.has(cursor)) {
+    n += 1;
+    cursor = prevLagosDay(cursor);
+  }
+  return n;
 }
 
 /**
@@ -82,7 +116,7 @@ export function classifyActions(actions: readonly MovementAction[]): ClassifiedA
   return [...boostOut, ...cheers];
 }
 
-function tally(actions: readonly ClassifiedAction[], kind?: MovementKind): BoardRow[] {
+function tally(actions: readonly ClassifiedAction[], kind?: MovementKind, nowMs = Date.now()): BoardRow[] {
   const byWallet = new Map<string, { count: number; g: number; days: Set<string>; boosts: number; cheers: number; boostG: number; cheerG: number }>();
   for (const a of actions) {
     if (!a.counted) continue;
@@ -109,6 +143,7 @@ function tally(actions: readonly ClassifiedAction[], kind?: MovementKind): Board
       count: v.count,
       g: v.g,
       days: v.days.size,
+      streak: consecutiveStreak(v.days, nowMs),
       boosts: v.boosts,
       cheers: v.cheers,
       boostG: v.boostG,
@@ -117,13 +152,13 @@ function tally(actions: readonly ClassifiedAction[], kind?: MovementKind): Board
 }
 
 /** Rank by accumulated G$ of this kind, then by how many counted actions. */
-export function rankBoard(actions: readonly ClassifiedAction[], kind: MovementKind): BoardRow[] {
-  return tally(actions, kind);
+export function rankBoard(actions: readonly ClassifiedAction[], kind: MovementKind, nowMs = Date.now()): BoardRow[] {
+  return tally(actions, kind, nowMs);
 }
 
 /** Overall week rank: G$ from top-ups + cheers, added up. Times break a tie. */
-export function rankCombined(actions: readonly ClassifiedAction[]): BoardRow[] {
-  return tally(actions);
+export function rankCombined(actions: readonly ClassifiedAction[], nowMs = Date.now()): BoardRow[] {
+  return tally(actions, undefined, nowMs);
 }
 
 const REASON_LABEL: Record<SkipReason, string> = {
@@ -138,9 +173,9 @@ export function skipLabel(reason: SkipReason | null): string | null {
 
 export function standingFor(board: readonly BoardRow[], wallet: string | null | undefined) {
   if (!wallet) return null;
-  const empty = { rank: null as number | null, count: 0, g: 0, days: 0, boosts: 0, cheers: 0, boostG: 0, cheerG: 0, above: null as BoardRow | null };
+  const empty = { rank: null as number | null, count: 0, g: 0, days: 0, streak: 0, boosts: 0, cheers: 0, boostG: 0, cheerG: 0, above: null as BoardRow | null };
   const me = board.find((r) => r.wallet === wallet.toLowerCase()) ?? null;
   if (!me) return empty;
   const above = me.rank > 1 ? board[me.rank - 2] ?? null : null;
-  return { rank: me.rank, count: me.count, g: me.g, days: me.days, boosts: me.boosts, cheers: me.cheers, boostG: me.boostG, cheerG: me.cheerG, above };
+  return { rank: me.rank, count: me.count, g: me.g, days: me.days, streak: me.streak, boosts: me.boosts, cheers: me.cheers, boostG: me.boostG, cheerG: me.cheerG, above };
 }

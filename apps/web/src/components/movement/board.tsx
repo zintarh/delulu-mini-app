@@ -7,14 +7,17 @@ import { useMovement } from "@/hooks/use-movement";
 import { usePfps } from "@/hooks/use-profile-pfp";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { LeaderboardPagination } from "@/components/leaderboard-pagination";
+import { Flame } from "@/components/ds/art";
 import { MOVEMENT, movementCountdown, movementDates, movementMinLabel, movementPhase } from "@/lib/movement/config";
 import type { NamedRow } from "@/lib/movement/report";
+import { STREAK_HOT } from "@/lib/movement/score";
 import { ACTIVE_POT } from "@/lib/pool/tickets";
 import { cn } from "@/lib/utils";
 
 const PAGE = 10;
 const HOME = 8;
 const COL = "w-[4.75rem] shrink-0 text-center";
+const STREAK = "w-11 shrink-0 text-center";
 
 function fmtAmount(n: number) {
   if (n <= 0) return "—";
@@ -57,6 +60,16 @@ function Score({ n }: { n: number }) {
   return <span className="label-mono text-[11px] font-semibold tabular-nums text-ink">{fmtAmount(n)}</span>;
 }
 
+function StreakMark({ n }: { n: number }) {
+  const hot = n >= STREAK_HOT;
+  return (
+    <span className="inline-flex items-center justify-center gap-0.5" title={n > 0 ? `${n} day streak` : "No streak yet"}>
+      <Flame size={14} lit={hot} />
+      <span className="label-mono text-[11px] font-semibold tabular-nums text-ink">{n > 0 ? n : "—"}</span>
+    </span>
+  );
+}
+
 function Row({
   row,
   isMe,
@@ -76,14 +89,22 @@ function Row({
         compact ? "gap-2 px-2" : "gap-3 px-3",
         isMe && "border-2 border-yellow-line bg-yellow-soft shadow-edge-yellow-line",
       )}
-      aria-label={`${row.rank}. ${name}. Daily Boosts ${fmtAmount(row.boostG)}, Cheers ${fmtAmount(row.cheerG)}`}
+      aria-label={`${row.rank}. ${name}. ${row.streak} day streak. Daily Boosts ${fmtAmount(row.boostG)}, Cheers ${fmtAmount(row.cheerG)}`}
     >
       <RankBadge rank={row.rank} />
       <span title={name} className="shrink-0">
         <UserAvatar address={row.wallet} username={row.username} pfpUrl={pfp} size={compact ? 32 : 38} />
       </span>
-      {compact ? null : <span className="min-w-0 flex-1 truncate font-bold">{name}</span>}
-      <span className={cn(COL, compact && "ml-auto")}>
+      {compact ? null : (
+        <span className="flex min-w-0 flex-1 items-center gap-1">
+          <span className="truncate font-bold">{name}</span>
+          {row.streak >= STREAK_HOT ? <Flame size={16} lit label="On a streak" /> : null}
+        </span>
+      )}
+      <span className={cn(STREAK, compact && "ml-auto")}>
+        <StreakMark n={row.streak} />
+      </span>
+      <span className={COL}>
         <Score n={row.boostG} />
       </span>
       <span className={COL}>
@@ -99,7 +120,10 @@ function Head({ compact }: { compact: boolean }) {
       <span className="w-[30px] shrink-0" />
       <span className={cn("shrink-0", compact ? "w-8" : "w-[38px]")} />
       {compact ? null : <span className="min-w-0 flex-1" />}
-      <span className={cn(COL, "text-[10px] font-extrabold uppercase leading-tight text-muted-foreground", compact && "ml-auto")}>
+      <span className={cn(STREAK, "text-[10px] font-extrabold uppercase leading-tight text-muted-foreground", compact && "ml-auto")}>
+        Streak
+      </span>
+      <span className={`${COL} text-[10px] font-extrabold uppercase leading-tight text-muted-foreground`}>
         Daily Boosts
       </span>
       <span className={`${COL} text-[10px] font-extrabold uppercase leading-tight text-muted-foreground`}>
@@ -110,8 +134,8 @@ function Head({ compact }: { compact: boolean }) {
 }
 
 /**
- * Same shape as the usual leaderboard: rank, name, then Daily Boosts and Cheers
- * as accumulated G$. One rank for the week (G$, times break a tie).
+ * Rank, name, streak, then Daily Boosts and Cheers as accumulated G$.
+ * Rank is G$ (times break a tie). Streak is days in a row of a ranking move.
  */
 export function MovementBoard({ compact = false }: { compact?: boolean }) {
   const { address } = useAuth();
@@ -152,7 +176,7 @@ export function MovementBoard({ compact = false }: { compact?: boolean }) {
             </Link>
           </div>
           <p className="m-0 text-[12px] font-semibold text-muted-foreground">
-            A {min} top-up or cheer ranks you. First {MOVEMENT.dailyBoostCap} top-ups today on each card · one cheer per card a day. The board adds up the G$ — a bigger amount ranks higher. This week&apos;s {ACTIVE_POT.weeklyG.toLocaleString("en-US")} G$ pot (≈ ${ACTIVE_POT.weeklyUsd}) is paid by hand. Nobody is paid more than ${MOVEMENT.capUsd}.
+            A {min} top-up or cheer ranks you. First {MOVEMENT.dailyBoostCap} top-ups today on each card. You can cheer as many cards as you want. The board adds up the G$ — a bigger amount ranks higher. Come back every day — miss a day and your streak resets. This week&apos;s {ACTIVE_POT.weeklyG.toLocaleString("en-US")} G$ pot (≈ ${ACTIVE_POT.weeklyUsd}) is paid by hand. Nobody is paid more than ${MOVEMENT.capUsd}.
           </p>
         </div>
       )}
@@ -195,7 +219,10 @@ export function MovementBoard({ compact = false }: { compact?: boolean }) {
                 <UserAvatar address={meWallet} pfpUrl={pfps[meWallet]} size={compact ? 32 : 38} />
               </span>
               {compact ? null : <span className="min-w-0 flex-1 truncate font-bold">You</span>}
-              <span className={cn(COL, compact && "ml-auto")}>
+              <span className={cn(STREAK, compact && "ml-auto")}>
+                <StreakMark n={0} />
+              </span>
+              <span className={COL}>
                 <Score n={0} />
               </span>
               <span className={COL}>
