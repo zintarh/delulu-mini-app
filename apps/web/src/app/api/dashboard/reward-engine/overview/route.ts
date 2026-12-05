@@ -3,6 +3,7 @@ import { getSupabaseAdmin } from "@/lib/push/supabase";
 import { requirePlatformAdmin } from "@/lib/dashboard/require-platform-admin";
 import { getRewarderStatus, type RewarderStatus } from "@/lib/celo/reward-vault-payout";
 import { loadRewardsConfig } from "@/lib/rewards/config";
+import { overCeiling } from "@/lib/rewards/ledger";
 import type { RewardCategory } from "@/lib/rewards/rules";
 
 export const dynamic = "force-dynamic";
@@ -82,10 +83,21 @@ export async function GET() {
 
     const perDay = stats.confirmed_7d / 7;
     const poolAvailable = "error" in vault ? null : Number(vault.poolAvailable);
+    // Rows over a hard payout ceiling (e.g. the cancelled 750k/250k pot split)
+    // stay in the ledger so they can't be granted again, but they will never be
+    // sent, so they aren't money the vault owes.
+    const { data: openPot } = await admin
+      .from("reward_payouts")
+      .select("amount, dedupe_key")
+      .like("dedupe_key", "active-pot:%")
+      .in("status", ["pending", "processing", "submitted", "failed"]);
+    const blockedG = (openPot ?? [])
+      .filter((r) => overCeiling(String(r.dedupe_key), Number(r.amount)))
+      .reduce((n, r) => n + Number(r.amount), 0);
     const body: RewardEngineOverviewDto = {
       stats,
       vault,
-      openLiabilities: stats.pending_total + stats.failed_total,
+      openLiabilities: Math.max(0, stats.pending_total + stats.failed_total - blockedG),
       runwayDays: poolAvailable != null && perDay > 0 ? Math.floor(poolAvailable / perDay) : null,
       dailyBudget: config.limits.dailyBudget,
       enabled: {
