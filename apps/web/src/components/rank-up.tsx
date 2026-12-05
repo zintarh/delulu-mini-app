@@ -48,7 +48,7 @@ export function RankUpSection({ className }: { className?: string }) {
       <section id="rank" className={cn("scroll-mt-20", className)} aria-label="How to rank this week">
         <h2 className="m-0 mb-1 text-[20px] font-extrabold tracking-[-0.015em]">How to rank this week</h2>
         <p className="m-0 mb-3 text-[13px] font-semibold leading-snug text-muted-foreground">
-          G$ Movement Week ranks by the G$ you top up and cheer, not season points. A {min} counts, and it adds up. A tie goes to more times.
+          G$ Movement Week ranks by the G$ you top up and cheer, not season points. A {min} counts, and it adds up. Come back every day — miss a day and your streak resets. A tie goes to more times.
         </p>
         <div className="grid gap-2 sm:grid-cols-2">
           <div className="rounded-[20px] border-2 border-ink bg-white p-3.5 shadow-[0_3px_0_#000]">
@@ -62,7 +62,7 @@ export function RankUpSection({ className }: { className?: string }) {
             <p className="label-mono m-0 text-[10px] text-muted-foreground">Cheers</p>
             <p className="m-0 mt-0.5 text-[14px] font-extrabold leading-snug">Cheer someone else&apos;s card</p>
             <p className="m-0 mt-1 text-[13px] font-bold leading-snug">
-              A {min} ranks you. One cheer per card a day — as many cards as you want.
+              A {min} ranks you. You can cheer as many cards as you want.
             </p>
           </div>
         </div>

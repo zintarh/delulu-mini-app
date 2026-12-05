@@ -15,7 +15,7 @@ import { useRedirectToSignIn } from "@/hooks/use-redirect-to-sign-in";
 import { GOODDOLLAR_ADDRESSES } from "@/lib/constant";
 import { LEADERBOARD_SIZE, cheerAmountsFor } from "@/lib/bingo/cheers";
 import { useStakeRules } from "@/hooks/use-stake-rules";
-import { MOVEMENT, movementCheerAgainCopy, movementDates, movementMinLabel, movementPhase } from "@/lib/movement/config";
+import { MOVEMENT, movementCheerAgainCopy, movementCheerNextCopy, movementDates, movementMinLabel, movementPhase } from "@/lib/movement/config";
 import type { CheerContest } from "@/lib/bingo/cheers-server";
 import { fmtNgn } from "@/lib/earn/format";
 import { fireConfetti, showAppToast } from "@/lib/celebrate";
@@ -166,7 +166,7 @@ export function CheerPanel({
         <p className="m-0 font-display text-[22px] font-extrabold uppercase text-green-edge">Cheered!</p>
         <p className="m-0 text-[13px] font-bold text-green-edge">You cheered {ownerName}.</p>
         <p className="m-0 max-w-[16rem] text-[12px] font-semibold text-green-edge">
-          {movementCheerAgainCopy()} Pick another card.
+          {movementCheerNextCopy()}
         </p>
         <Link
           href="/explore"

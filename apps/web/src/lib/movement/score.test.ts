@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { classifyActions, rankBoard, rankCombined, type MovementAction } from "@/lib/movement/score";
+import { classifyActions, consecutiveStreak, rankCombined, rankBoard, type MovementAction } from "@/lib/movement/score";
 
 const at = (day: number, hour = 12) => Date.parse(`2026-12-${String(day).padStart(2, "0")}T${String(hour).padStart(2, "0")}:00:00+01:00`);
 
@@ -83,6 +83,32 @@ test("overall rank is accumulated G$ from top-ups plus cheers, then times if G$ 
   assert.equal(board[1].g, 1_500);
   assert.equal(board[0].boosts, 2);
   assert.equal(board[0].cheers, 1);
+});
+
+test("streak is days in a row — a one-day dump is 1, a skip puts the flame out", () => {
+  const noon = (day: number) => at(day, 12);
+  assert.equal(consecutiveStreak(["2026-12-05"], noon(5)), 1);
+  assert.equal(consecutiveStreak(["2026-12-05", "2026-12-06"], noon(6)), 2);
+  assert.equal(consecutiveStreak(["2026-12-05", "2026-12-06", "2026-12-07"], noon(7)), 3);
+  // Missed today, but today is still open: yesterday still counts.
+  assert.equal(consecutiveStreak(["2026-12-05", "2026-12-06"], noon(7)), 2);
+  // Missed a day in the middle, only today counts.
+  assert.equal(consecutiveStreak(["2026-12-05", "2026-12-07"], noon(7)), 1);
+  // Week over and they skipped the last day: flame is out.
+  assert.equal(consecutiveStreak(["2026-12-05", "2026-12-06", "2026-12-07", "2026-12-08", "2026-12-09", "2026-12-10"], Date.parse("2026-12-12T00:00:00+01:00")), 0);
+});
+
+test("board streak counts a ranking boost or cheer that day", () => {
+  const classified = classifyActions([
+    boost("0xA", 500, 5, 0),
+    cheer("0xA", "0xC", 500, 6, 1),
+    boost("0xB", 9_000, 5, 0),
+  ]);
+  const board = rankCombined(classified, at(6));
+  const a = board.find((r) => r.wallet === "0xa");
+  const b = board.find((r) => r.wallet === "0xb");
+  assert.equal(a?.streak, 2);
+  assert.equal(b?.streak, 1);
 });
 
 test("one 2,500 G$ cheer ranks above three 500 G$ cheers, and G$ adds up", () => {
