@@ -25,8 +25,9 @@ export type ClassifiedAction = MovementAction & {
 export type BoardRow = {
   wallet: string;
   rank: number;
-  /** Eligible top-ups + cheers. This is the rank. */
+  /** Eligible top-ups + cheers. Tie-break when G$ is the same. */
   count: number;
+  /** Accumulated G$ from counted top-ups + cheers. This is the rank. */
   g: number;
   days: number;
   boosts: number;
@@ -101,7 +102,7 @@ function tally(actions: readonly ClassifiedAction[], kind?: MovementKind): Board
     byWallet.set(wallet, row);
   }
   return [...byWallet.entries()]
-    .sort((a, b) => b[1].count - a[1].count || b[1].g - a[1].g || a[0].localeCompare(b[0]))
+    .sort((a, b) => b[1].g - a[1].g || b[1].count - a[1].count || a[0].localeCompare(b[0]))
     .map(([wallet, v], i) => ({
       wallet,
       rank: i + 1,
@@ -115,12 +116,12 @@ function tally(actions: readonly ClassifiedAction[], kind?: MovementKind): Board
     }));
 }
 
-/** Rank by how many counted actions of this kind, then by G$ in those actions. */
+/** Rank by accumulated G$ of this kind, then by how many counted actions. */
 export function rankBoard(actions: readonly ClassifiedAction[], kind: MovementKind): BoardRow[] {
   return tally(actions, kind);
 }
 
-/** Overall week rank: top-ups + cheers together. G$ breaks a tie. */
+/** Overall week rank: G$ from top-ups + cheers, added up. Times break a tie. */
 export function rankCombined(actions: readonly ClassifiedAction[]): BoardRow[] {
   return tally(actions);
 }

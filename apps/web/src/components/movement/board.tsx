@@ -14,6 +14,14 @@ import { cn } from "@/lib/utils";
 
 const PAGE = 10;
 const HOME = 8;
+const COL = "w-[4.75rem] shrink-0 text-center";
+
+function fmtAmount(n: number) {
+  if (n <= 0) return "—";
+  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1).replace(/\.0$/, "")}M`;
+  if (n >= 10_000) return `${(n / 1_000).toFixed(1).replace(/\.0$/, "")}k`;
+  return n.toLocaleString("en-US");
+}
 
 const MEDALS: Record<number, [string, string]> = {
   1: ["#F6C324", "#C99A0A"],
@@ -46,7 +54,7 @@ function RankBadge({ rank }: { rank: number }) {
 }
 
 function Score({ n }: { n: number }) {
-  return <span className="label-mono text-xs font-semibold tabular-nums text-ink">{n > 0 ? n.toLocaleString("en-US") : "—"}</span>;
+  return <span className="label-mono text-[11px] font-semibold tabular-nums text-ink">{fmtAmount(n)}</span>;
 }
 
 function Row({
@@ -68,11 +76,11 @@ function Row({
       <RankBadge rank={row.rank} />
       <UserAvatar address={row.wallet} username={row.username} pfpUrl={pfp} size={38} />
       <span className="min-w-0 flex-1 truncate font-bold">{displayName(row, isMe)}</span>
-      <span className="w-[4.25rem] shrink-0 text-center">
-        <Score n={row.boosts} />
+      <span className={COL}>
+        <Score n={row.boostG} />
       </span>
-      <span className="w-[4.25rem] shrink-0 text-center">
-        <Score n={row.cheers} />
+      <span className={COL}>
+        <Score n={row.cheerG} />
       </span>
     </div>
   );
@@ -84,10 +92,10 @@ function Head({ compact }: { compact: boolean }) {
       <span className="w-[30px] shrink-0" />
       <span className="w-[38px] shrink-0" />
       <span className="min-w-0 flex-1" />
-      <span className="w-[4.25rem] shrink-0 text-center text-[10px] font-extrabold uppercase leading-tight text-muted-foreground">
+      <span className={`${COL} text-[10px] font-extrabold uppercase leading-tight text-muted-foreground`}>
         Daily Boosts
       </span>
-      <span className="w-[4.25rem] shrink-0 text-center text-[10px] font-extrabold uppercase leading-tight text-muted-foreground">
+      <span className={`${COL} text-[10px] font-extrabold uppercase leading-tight text-muted-foreground`}>
         Cheers
       </span>
     </div>
@@ -95,8 +103,8 @@ function Head({ compact }: { compact: boolean }) {
 }
 
 /**
- * Same shape as the usual leaderboard: rank, name, then Daily Boosts and Cheers.
- * One rank for the week (how many times, G$ breaks a tie).
+ * Same shape as the usual leaderboard: rank, name, then Daily Boosts and Cheers
+ * as accumulated G$. One rank for the week (G$, times break a tie).
  */
 export function MovementBoard({ compact = false }: { compact?: boolean }) {
   const { address } = useAuth();
@@ -137,7 +145,7 @@ export function MovementBoard({ compact = false }: { compact?: boolean }) {
             </Link>
           </div>
           <p className="m-0 text-[12px] font-semibold text-muted-foreground">
-            A {min} top-up or cheer ranks you. First {MOVEMENT.dailyBoostCap} top-ups today on each card · one cheer per card a day. Rank is times; a tie goes to more G$. This week&apos;s {ACTIVE_POT.weeklyG.toLocaleString("en-US")} G$ pot (≈ ${ACTIVE_POT.weeklyUsd}) is paid by hand. Nobody is paid more than ${MOVEMENT.capUsd}.
+            A {min} top-up or cheer ranks you. First {MOVEMENT.dailyBoostCap} top-ups today on each card · one cheer per card a day. The board adds up the G$ — a bigger amount ranks higher. This week&apos;s {ACTIVE_POT.weeklyG.toLocaleString("en-US")} G$ pot (≈ ${ACTIVE_POT.weeklyUsd}) is paid by hand. Nobody is paid more than ${MOVEMENT.capUsd}.
           </p>
         </div>
       )}
@@ -172,10 +180,10 @@ export function MovementBoard({ compact = false }: { compact?: boolean }) {
               <span className="w-[30px] shrink-0 text-center font-display text-[16px] font-extrabold text-muted-foreground">—</span>
               <UserAvatar address={meWallet} pfpUrl={pfps[meWallet]} size={38} />
               <span className="min-w-0 flex-1 truncate font-bold">You</span>
-              <span className="w-[4.25rem] shrink-0 text-center">
+              <span className={COL}>
                 <Score n={0} />
               </span>
-              <span className="w-[4.25rem] shrink-0 text-center">
+              <span className={COL}>
                 <Score n={0} />
               </span>
             </div>

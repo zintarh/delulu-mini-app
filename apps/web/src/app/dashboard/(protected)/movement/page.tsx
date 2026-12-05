@@ -7,7 +7,7 @@ import { adminFetch } from "@/components/admin/reward-engine-ui";
 import { skipLabel } from "@/lib/movement/score";
 import { formatAddress } from "@/lib/utils";
 
-type Row = { wallet: string; username: string | null; rank: number; count: number; g: number; days: number; boosts: number; cheers: number };
+type Row = { wallet: string; username: string | null; rank: number; count: number; g: number; days: number; boosts: number; cheers: number; boostG: number; cheerG: number };
 type Feed = {
   kind: "boost" | "cheer";
   wallet: string;
@@ -51,7 +51,7 @@ function RankTable({ title, rows, extra }: { title: string; rows: Row[]; extra?:
             <th className="px-3 py-2 font-semibold">Rank</th>
             <th className="px-3 py-2 font-semibold">Player</th>
             <th className="px-3 py-2 font-semibold">Moves</th>
-            {extra ? <th className="px-3 py-2 font-semibold">Top-ups / cheers</th> : null}
+            {extra ? <th className="px-3 py-2 font-semibold">Top-ups G$ / cheers G$</th> : null}
             <th className="px-3 py-2 font-semibold">G$</th>
           </tr>
         </thead>
@@ -66,7 +66,7 @@ function RankTable({ title, rows, extra }: { title: string; rows: Row[]; extra?:
                 <span className="mt-0.5 block text-[11px] text-muted-foreground">{formatAddress(row.wallet)}</span>
               </td>
               <td className="px-3 py-2 font-bold tabular-nums">{fmt(row.count)}</td>
-              {extra ? <td className="px-3 py-2 tabular-nums">{fmt(row.boosts)} / {fmt(row.cheers)}</td> : null}
+              {extra ? <td className="px-3 py-2 tabular-nums">{fmt(row.boostG)} / {fmt(row.cheerG)}</td> : null}
               <td className="px-3 py-2 tabular-nums">{fmt(row.g)}</td>
             </tr>
           ))}
@@ -96,7 +96,7 @@ export default function MovementAdminPage() {
       <div className="flex items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-extrabold">G$ Movement Week</h1>
-          <p className="text-sm text-muted-foreground">Overall rank is top-ups plus cheers. The same count is broken by who moved more G$. Prizes are paid by hand, and nobody is paid more than $5.</p>
+          <p className="text-sm text-muted-foreground">Overall rank is accumulated G$ from top-ups plus cheers. The same G$ is broken by who moved more times. Prizes are paid by hand, and nobody is paid more than $5.</p>
         </div>
         <button type="button" onClick={() => void load()} disabled={loading} className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-sm font-semibold hover:bg-muted disabled:opacity-50">
           {loading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
@@ -109,8 +109,8 @@ export default function MovementAdminPage() {
           <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
             <Tile label="Week" value={data.phase === "live" ? "Live" : data.phase === "before" ? "Not started" : "Ended"} />
             <Tile label="Moves that count" value={fmt(data.totals.moves)} />
-            <Tile label="Top-ups" value={fmt(data.totals.boosts)} sub={`${fmt(data.totals.boostG)} G$`} />
-            <Tile label="Cheers" value={fmt(data.totals.cheers)} sub={`${fmt(data.totals.cheerG)} G$`} />
+            <Tile label="Top-ups" value={`${fmt(data.totals.boostG)} G$`} sub={`${fmt(data.totals.boosts)} times`} />
+            <Tile label="Cheers" value={`${fmt(data.totals.cheerG)} G$`} sub={`${fmt(data.totals.cheers)} times`} />
           </div>
           <RankTable title="Overall" rows={data.overall} extra />
           <div className="grid gap-4 xl:grid-cols-2">

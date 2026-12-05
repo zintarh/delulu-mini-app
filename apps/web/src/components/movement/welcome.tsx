@@ -70,7 +70,7 @@ export function MovementWelcome() {
         <p className="label-mono m-0 text-[11px] text-muted-foreground">{dates.range}</p>
         <p className="m-0 max-w-[78%] font-display text-[28px] font-extrabold uppercase leading-none">G$ Movement Week</p>
         <p className="m-0 max-w-[90%] text-[13px] font-semibold leading-snug text-muted-foreground">
-          Rank by how many times you top up or cheer a {min}. Then you can share in this week&apos;s {potG} G$ pot (≈ ${ACTIVE_POT.weeklyUsd}).
+          Rank by the G$ you top up and cheer — a {min} counts, and it adds up. Then you can share in this week&apos;s {potG} G$ pot (≈ ${ACTIVE_POT.weeklyUsd}).
         </p>
 
         <ol className="m-0 flex list-none flex-col gap-2 p-0">
@@ -106,7 +106,7 @@ export function MovementWelcome() {
             <p className="label-mono m-0 text-[10px] text-yellow">03 · The {potG} G$ pot</p>
             <p className="m-0 mt-0.5 text-[14px] font-extrabold leading-snug">This week&apos;s {potG} G$ · ≈ ${ACTIVE_POT.weeklyUsd}</p>
             <p className="m-0 mt-0.5 text-[12px] font-semibold leading-snug text-white/80">
-              Paid by hand from how you rank — times first, then G$. Nobody is paid more than ${capUsd}.
+              Paid by hand from how you rank — more G$ ranks higher. Nobody is paid more than ${capUsd}.
             </p>
           </li>
         </ol>
