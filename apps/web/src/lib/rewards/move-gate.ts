@@ -5,7 +5,8 @@
  * move that Lagos day (no newcomer exemption: everyone gets ~100 G$ a day
  * from their GoodDollar claim, enough for a move):
  *   - a top-up (Daily Boost) on THAT card unlocks that card, or
- *   - each cheer of MIN_MOVE_G+ unlocks one locked card (the oldest).
+ *   - each cheer unlocks one locked card (the oldest).
+ * A move counts from 100 G$ for new players, 500 G$ for everyone else (MOVE_MIN_G).
  * A move made earlier the same day counts when the proof lands.
  * Still locked at midnight Lagos → never sent; the G$ stays in the pot.
  *
@@ -16,11 +17,16 @@
  */
 import type { getSupabaseAdmin } from "@/lib/push/supabase";
 import { processPayout, type PayoutStatus } from "@/lib/rewards/ledger";
+import { moveMinFor } from "@/lib/bingo/cheers";
+import { loadStakeActivity } from "@/lib/season/activity";
+import { stakeTierFor } from "@/lib/season/rules";
 
 type Admin = NonNullable<ReturnType<typeof getSupabaseAdmin>>;
 
-/** Smallest move that unlocks a card (the smallest cheer). */
-export const MIN_MOVE_G = 100;
+/** Smallest move that unlocks a card: 100 G$ for new players, 500 G$ for everyone else. */
+async function minMoveFor(admin: Admin, wallet: string): Promise<number> {
+  return moveMinFor(stakeTierFor(await loadStakeActivity(admin, wallet)));
+}
 const SETTING_KEY = "cashback_move_gate";
 const DAY_MS = 86_400_000;
 
@@ -59,7 +65,7 @@ async function attemptForGoal(admin: Admin, goalKind: string, goalRef: string): 
   return (data?.id as string | undefined) ?? null;
 }
 
-async function boostedToday(admin: Admin, wallet: string, attemptId: string, day: string): Promise<string | null> {
+async function boostedToday(admin: Admin, wallet: string, attemptId: string, day: string, min: number): Promise<string | null> {
   const { data } = await admin
     .from("bingo_boosts")
     .select("tx_hash, amount")
@@ -68,17 +74,17 @@ async function boostedToday(admin: Admin, wallet: string, attemptId: string, day
     .gte("created_at", lagosDayStartIso(day))
     .lt("created_at", lagosDayEndIso(day));
   const total = (data ?? []).reduce((n, b) => n + Number(b.amount), 0);
-  return total >= MIN_MOVE_G ? String(data![0].tx_hash) : null;
+  return total >= min ? String(data![0].tx_hash) : null;
 }
 
-/** A cheer of MIN_MOVE_G+ this wallet made on `day` that hasn't unlocked a card yet. */
-async function unusedCheer(admin: Admin, wallet: string, day: string): Promise<string | null> {
+/** A cheer of `min`+ G$ this wallet made on `day` that hasn't unlocked a card yet. */
+async function unusedCheer(admin: Admin, wallet: string, day: string, min: number): Promise<string | null> {
   const { data: cheers } = await admin
     .from("card_cheers")
     .select("tx_hash, amount, created_at")
     .eq("from_wallet", wallet)
     .eq("lagos_day", day)
-    .gte("amount", MIN_MOVE_G)
+    .gte("amount", min)
     .order("created_at", { ascending: true });
   if (!cheers?.length) return null;
   const { data: used } = await admin
@@ -127,8 +133,9 @@ export async function gateDailyReward(
     return false;
   }
   const attemptId = await attemptForGoal(admin, proof.goalKind, proof.goalRef);
-  const boost = attemptId ? await boostedToday(admin, wallet, attemptId, day) : null;
-  const cheer = boost ? null : await unusedCheer(admin, wallet, day);
+  const min = await minMoveFor(admin, wallet);
+  const boost = attemptId ? await boostedToday(admin, wallet, attemptId, day, min) : null;
+  const cheer = boost ? null : await unusedCheer(admin, wallet, day, min);
   if (boost || cheer) {
     const unlock: MoveUnlock = { kind: boost ? "boost" : "cheer", ref: (boost ?? cheer)!, at: new Date().toISOString() };
     await mergeMetadata(admin, payout.id, (m) => ({ ...m, moveUnlock: unlock }));
@@ -150,8 +157,8 @@ export async function unlockForMove(
   wallet: string,
   move: { kind: "boost"; attemptId: string; ref: string; amount: number } | { kind: "cheer"; ref: string; amount: number },
 ): Promise<number> {
-  if (!(move.amount >= MIN_MOVE_G)) return 0;
   const w = wallet.toLowerCase();
+  if (!(move.amount >= (await minMoveFor(admin, w)))) return 0;
   const day = lagosDay();
   let q = admin
     .from("reward_payouts")

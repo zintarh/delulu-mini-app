@@ -6,7 +6,18 @@
 import { currentReferralRound, nextReferralRound } from "@/lib/referral/campaign";
 
 export const CHEER_AMOUNTS = [100, 500, 1_000] as const;
+/** Scoring unit (√ of G$ ÷ this). Not the minimum a player can send: see moveMinFor. */
 export const MIN_CHEER_G = 100;
+
+/**
+ * Smallest cheer or top-up (5 Dec 2026): new players (first days, stake tier
+ * "newcomer") can move 100 G$; everyone else 500 G$. Only newcomers ever see 100.
+ */
+export const MOVE_MIN_G = { newcomer: 100, regular: 500 } as const;
+export type MoveTier = keyof typeof MOVE_MIN_G;
+export const moveMinFor = (tier: MoveTier) => MOVE_MIN_G[tier];
+/** Cheer buttons by tier. */
+export const cheerAmountsFor = (tier: MoveTier): readonly number[] => (tier === "newcomer" ? [100, 500, 1_000] : [500, 1_000, 2_500]);
 /** The best card each week, per Bingo. */
 export const BEST_CARD_PRIZE_G = 10_000;
 /** A Bingo needs this many players that week for its contest to run. */

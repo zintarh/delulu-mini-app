@@ -12,7 +12,8 @@ import { useEarnFacts } from "@/hooks/use-earn-facts";
 import { useTokenBalance } from "@/hooks/use-token-balance";
 import { useRedirectToSignIn } from "@/hooks/use-redirect-to-sign-in";
 import { GOODDOLLAR_ADDRESSES } from "@/lib/constant";
-import { CHEER_AMOUNTS, LEADERBOARD_SIZE } from "@/lib/bingo/cheers";
+import { LEADERBOARD_SIZE, cheerAmountsFor } from "@/lib/bingo/cheers";
+import { useStakeRules } from "@/hooks/use-stake-rules";
 import type { CheerContest } from "@/lib/bingo/cheers-server";
 import { fmtNgn } from "@/lib/earn/format";
 import { fireConfetti, showAppToast } from "@/lib/celebrate";
@@ -101,7 +102,11 @@ export function CheerPanel({
   const { formatted } = useTokenBalance(GOODDOLLAR_ADDRESSES.mainnet);
   const balance = Number(formatted) || 0;
   const { cheerAndWait } = useVaultStake();
-  const [amount, setAmount] = useState<number>(CHEER_AMOUNTS[0]);
+  // 100 G$ cheers are for new players only; everyone else (and anyone still loading) starts at 500.
+  const { rules, loading: rulesLoading } = useStakeRules(address);
+  const amounts = cheerAmountsFor(!rulesLoading && rules.tier === "newcomer" ? "newcomer" : "regular");
+  const [picked, setAmount] = useState<number | null>(null);
+  const amount = picked != null && amounts.includes(picked) ? picked : amounts[0];
   const [step, setStep] = useState<"pick" | "sending" | "counting" | "done">("pick");
   const [error, setError] = useState<string | null>(null);
 
@@ -186,7 +191,7 @@ export function CheerPanel({
         </div>
       </div>
       <div className="mt-3 grid grid-cols-3 gap-2">
-        {CHEER_AMOUNTS.map((a) => (
+        {amounts.map((a) => (
           <button
             key={a}
             type="button"

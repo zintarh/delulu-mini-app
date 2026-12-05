@@ -16,3 +16,11 @@ test("many people beat one big wallet", () => {
   assert.equal(twice[0].score, 2);
   assert.equal(twice[0].cheers, 2);
 });
+
+test("only new players can cheer or top up from 100 G$; everyone else from 500", async () => {
+  const { moveMinFor, cheerAmountsFor } = await import("@/lib/bingo/cheers");
+  assert.equal(moveMinFor("newcomer"), 100);
+  assert.equal(moveMinFor("regular"), 500);
+  assert.deepEqual([...cheerAmountsFor("newcomer")], [100, 500, 1_000]);
+  assert.ok(cheerAmountsFor("regular").every((a) => a >= 500));
+});

@@ -9,12 +9,14 @@ import { matchTransfer } from "@/lib/support/transfer-match";
 import { isGoodDollarVerified } from "@/lib/referral/verify-identity";
 import { sendPushAndNotification } from "@/lib/push/notify-recipients";
 import { unlockForMove } from "@/lib/rewards/move-gate";
+import { loadStakeActivity } from "@/lib/season/activity";
+import { stakeTierFor } from "@/lib/season/rules";
 import { arePhotosPrivate, privatePhotoWallets } from "@/lib/bingo/privacy";
 import {
   BEST_CARD_PRIZE_G,
   CONTEST_MIN_PLAYERS,
   LEADERBOARD_SIZE,
-  MIN_CHEER_G,
+  moveMinFor,
   contestWeek,
   lagosDay,
   nextContestStart,
@@ -38,7 +40,8 @@ export async function recordCheer(admin: Admin, voter: string, attemptId: string
   const from = voter.toLowerCase();
   const week = contestWeek();
   if (!week) throw new CheerError("Cheering opens with the next round.");
-  if (!(amount >= MIN_CHEER_G)) throw new CheerError(`Cheers start at ${MIN_CHEER_G} G$.`);
+  const minCheer = moveMinFor(stakeTierFor(await loadStakeActivity(admin, from)));
+  if (!(amount >= minCheer)) throw new CheerError(`Cheers start at ${minCheer.toLocaleString("en-US")} G$.`);
 
   const { data: attempt } = await admin.from("bingo_attempts").select("id, wallet, campaign_id").eq("id", attemptId).maybeSingle();
   if (!attempt) throw new CheerError("Card not found.");

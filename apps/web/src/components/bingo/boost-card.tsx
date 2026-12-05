@@ -11,7 +11,9 @@ import { useAuth } from "@/hooks/use-auth";
 import { useTokenApproval } from "@/hooks/use-token-approval";
 import { useTokenBalance } from "@/hooks/use-token-balance";
 import { useUnifiedWriteContract } from "@/hooks/use-unified-write-contract";
-import { BOOST_ABI, MIN_TOP_UP_G } from "@/lib/bingo/boost";
+import { BOOST_ABI } from "@/lib/bingo/boost";
+import { moveMinFor } from "@/lib/bingo/cheers";
+import { useStakeRules } from "@/hooks/use-stake-rules";
 import type { BingoView } from "@/lib/bingo/view";
 import { GOODDOLLAR_ADDRESSES, getForfeitMarketAddress } from "@/lib/constant";
 import { showAppToast, fireConfetti } from "@/lib/celebrate";
@@ -57,6 +59,9 @@ export function BoostCard({
   const boost = me?.boost;
   const ended = !me || me.phase === "ended" || me.missedDay;
   const { address } = useAuth();
+  // Top-ups from 100 G$ are for new players only; everyone else (and anyone still loading) from 500.
+  const { rules, loading: rulesLoading } = useStakeRules(address);
+  const MIN_TOP_UP_G = moveMinFor(!rulesLoading && rules.tier === "newcomer" ? "newcomer" : "regular");
   const qc = useQueryClient();
   const chainId = useChainId();
   const { formatted, refetch } = useTokenBalance(GOODDOLLAR_ADDRESSES.mainnet);
