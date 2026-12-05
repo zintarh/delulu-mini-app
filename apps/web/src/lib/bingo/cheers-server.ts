@@ -8,6 +8,7 @@ import { GOODDOLLAR_ADDRESSES } from "@/lib/constant";
 import { matchTransfer } from "@/lib/support/transfer-match";
 import { isGoodDollarVerified } from "@/lib/referral/verify-identity";
 import { sendPushAndNotification } from "@/lib/push/notify-recipients";
+import { unlockForMove } from "@/lib/rewards/move-gate";
 import { arePhotosPrivate, privatePhotoWallets } from "@/lib/bingo/privacy";
 import {
   BEST_CARD_PRIZE_G,
@@ -76,6 +77,9 @@ export async function recordCheer(admin: Admin, voter: string, attemptId: string
   });
   if (error && !/duplicate|unique/i.test(error.message)) throw error;
   if (error) return; // already counted (a retry) — already notified too
+
+  // A cheer is a move: it unlocks one of the cheerer's held cashbacks today.
+  await unlockForMove(admin, from, { kind: "cheer", ref: txHash.toLowerCase(), amount }).catch((e) => console.error("[cheers] unlock failed", e));
 
   // Tell the player — best effort, never fails the cheer.
   try {

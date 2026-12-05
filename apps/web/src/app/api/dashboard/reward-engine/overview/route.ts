@@ -91,9 +91,15 @@ export async function GET() {
       .select("amount, dedupe_key")
       .like("dedupe_key", "active-pot:%")
       .in("status", ["pending", "processing", "submitted", "failed"]);
-    const blockedG = (openPot ?? [])
-      .filter((r) => overCeiling(String(r.dedupe_key), Number(r.amount)))
-      .reduce((n, r) => n + Number(r.amount), 0);
+    const { data: expiredLocks } = await admin
+      .from("reward_payouts")
+      .select("amount")
+      .eq("metadata->moveLock->>expired", "true")
+      .in("status", ["pending", "failed"]);
+    // Also cashback that was never unlocked by a move: it stays in the pot.
+    const blockedG =
+      (openPot ?? []).filter((r) => overCeiling(String(r.dedupe_key), Number(r.amount))).reduce((n, r) => n + Number(r.amount), 0) +
+      (expiredLocks ?? []).reduce((n, r) => n + Number(r.amount), 0);
     const body: RewardEngineOverviewDto = {
       stats,
       vault,

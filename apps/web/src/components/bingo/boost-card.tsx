@@ -1,5 +1,7 @@
 "use client";
 
+import { useQueryClient } from "@tanstack/react-query";
+
 import { useState } from "react";
 import { parseUnits } from "viem";
 import { useChainId } from "wagmi";
@@ -55,6 +57,7 @@ export function BoostCard({
   const boost = me?.boost;
   const ended = !me || me.phase === "ended" || me.missedDay;
   const { address } = useAuth();
+  const qc = useQueryClient();
   const chainId = useChainId();
   const { formatted, refetch } = useTokenBalance(GOODDOLLAR_ADDRESSES.mainnet);
   const market = (() => {
@@ -131,6 +134,9 @@ export function BoostCard({
       showAppToast(`Added ${k(amount)} G$ to your stake.`);
       void refetch();
       await onBoosted();
+      // A top-up unlocks this card's held cashback (lib/rewards/move-gate.ts).
+      void qc.invalidateQueries({ queryKey: ["held-cashback"] });
+      void qc.invalidateQueries({ queryKey: ["rewards-summary"] });
     } catch (e) {
       const text = topUpError(e instanceof Error ? e.message : String(e));
       setFormError(text);

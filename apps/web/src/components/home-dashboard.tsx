@@ -1,5 +1,6 @@
 "use client";
 
+import { HeldCashbackBanner } from "@/components/home/held-cashback-banner";
 import { HomeFeed } from "@/components/home/home-feed";
 import { useEffect, useState } from "react";
 import { HomeGuestSkeleton, HomeSignedInSkeleton } from "@/components/delulu-skeleton";
@@ -73,6 +74,7 @@ export function HomeDashboard({ className }: HomeDashboardProps) {
         {address ? (
           <>
             <LuluHero address={address} extra={news} />
+            <HeldCashbackBanner address={address as `0x${string}`} />
             {playing.map((b) =>
               b.me ? (
                 <HomeBingoMini

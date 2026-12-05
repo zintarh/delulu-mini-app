@@ -2,7 +2,7 @@
 
 import { useRef } from "react";
 import Link from "next/link";
-import { Loader2 } from "lucide-react";
+import { Loader2, Lock } from "lucide-react";
 import { Coin, Flame, ShieldBadge, Trophy } from "@/components/ds";
 import { useFaceCheckOptional } from "@/contexts/right-panel-context";
 import { useProofRewardStore } from "@/lib/proof-reward/client";
@@ -18,7 +18,7 @@ const fmt = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 0 
 const formatSlotDay = (day: string) =>
   new Date(`${day}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
 const earned = (o: RewardOutcome | null | undefined): o is Extract<RewardOutcome, { amount: number }> =>
-  !!o && "amount" in o && o.amount > 0;
+  !!o && "amount" in o && o.amount > 0 && o.result !== "locked";
 
 function Shell({
   tone,
@@ -101,6 +101,26 @@ export function ProofRewardRow() {
     return <Shell tone="plain" art={<Coin size={28} />} title="G$ reward comes when your friend approves" />;
   }
   if (r.status !== "processed") return null;
+
+  // Held until a move today (lib/rewards/move-gate.ts): say what unlocks it, with the way to do it.
+  if (r.daily.result === "locked") {
+    return (
+      <Shell
+        tone="yellow"
+        art={<Lock className="h-5 w-5 text-ink" aria-hidden="true" />}
+        title={`+${fmt(r.daily.amount)} G$ waiting`}
+        sub="Top up this card or cheer someone today to unlock"
+        action={
+          <Link
+            href="#players"
+            className="press-edge shrink-0 rounded-xl border-2 border-ink bg-ink px-3 py-1.5 text-xs font-bold text-white no-underline"
+          >
+            Cheer
+          </Link>
+        }
+      />
+    );
+  }
 
   const bonuses = [
     earned(r.weekly) ? { key: "weekly", art: <Flame size={16} />, text: `+${fmt(r.weekly.amount)} G$ weekly streak` } : null,

@@ -3,6 +3,7 @@ import { getSupabaseAdmin } from "@/lib/push/supabase";
 import { requireAuthenticatedWallet, walletAuthErrorResponse } from "@/lib/auth/wallet-session";
 import { loadAttempt } from "@/lib/bingo/attempts";
 import { boostsInTx } from "@/lib/bingo/boost-server";
+import { unlockForMove } from "@/lib/rewards/move-gate";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -12,8 +13,8 @@ const TX = /^0x[0-9a-f]{64}$/;
 /**
  * POST { txHash } — record a Daily Boost once its ForfeitMarket.boostCommitment
  * tx is on-chain: our contract, this card's commitment, this player. The
- * contract already refused anything after the day's photo, so whatever it
- * accepted counts. Retry-safe (tx_hash + log_index is unique).
+ * contract takes a top-up any time the card is running (after the day's
+ * photo it counts toward the next day). Retry-safe (tx_hash + log_index is unique).
  */
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   let wallet: string;
@@ -55,5 +56,11 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     console.error("[bingo/boost] record failed", error);
     return NextResponse.json({ error: "Boost is on your card — we'll catch up on it shortly.", retryable: true }, { status: 503 });
   }
-  return NextResponse.json({ ok: true, boosted: mine.reduce((n, b) => n + b.amount, 0) });
+  const boosted = mine.reduce((n, b) => n + b.amount, 0);
+  // A top-up is a move: it unlocks this card's held cashback for today.
+  const unlocked = await unlockForMove(admin, wallet, { kind: "boost", attemptId: attempt.id, ref: txHash, amount: boosted }).catch((e) => {
+    console.error("[bingo/boost] unlock failed", e);
+    return 0;
+  });
+  return NextResponse.json({ ok: true, boosted, unlocked });
 }

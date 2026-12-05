@@ -8,6 +8,7 @@ import { FORFEIT_MARKET_ABI } from "@/lib/abi/forfeit-market";
 import { DELULU_CHAIN_ID, getForfeitMarketAddress } from "@/lib/constant";
 import { fetchJoinedCampaignDashboard } from "@/lib/community/joined-dashboard";
 import { loadRewardsConfig } from "@/lib/rewards/config";
+import { overCeiling } from "@/lib/rewards/ledger";
 import { isCategoryEnabled, rewardDayFor, type CompletionTier, type GoalKind, type RewardCategory } from "@/lib/rewards/rules";
 import {
   computeCampaignProgress,
@@ -90,8 +91,10 @@ export async function GET(request: NextRequest) {
     const [payoutsRes, legacyRes, slotsRes, joined] = await Promise.all([
       admin
         .from("reward_payouts")
-        .select("id, category, amount, status, tx_hash, goal_kind, goal_ref, period_key, reward_day, created_at, confirmed_at")
+        .select("id, category, amount, status, tx_hash, goal_kind, goal_ref, period_key, reward_day, created_at, confirmed_at, dedupe_key")
         .eq("wallet", wallet)
+        // Cashback not unlocked by a move that day stayed in the pot: not the player's reward.
+        .is("metadata->moveLock->>expired", null)
         .order("created_at", { ascending: false })
         .limit(2000),
       admin
@@ -115,7 +118,8 @@ export async function GET(request: NextRequest) {
     if (slotsRes.error) throw new Error(slotsRes.error.message);
 
     const inputs: HistoryInput[] = [
-      ...(payoutsRes.data ?? []).map((r) => ({
+      // Rows over a hard ceiling (the cancelled pot split) can never be paid: never show them.
+      ...(payoutsRes.data ?? []).filter((r) => !overCeiling(String(r.dedupe_key ?? ""), Number(r.amount))).map((r) => ({
         id: r.id as string,
         category: r.category as RewardCategory,
         amount: Number(r.amount),

@@ -145,6 +145,9 @@ export function CheerPanel({
         showAppToast(`🔥 You cheered ${ownerName}!`);
       }
       void qc.invalidateQueries({ queryKey: ["cheers", slug] });
+      // A cheer unlocks held cashback (lib/rewards/move-gate.ts).
+      void qc.invalidateQueries({ queryKey: ["held-cashback"] });
+      void qc.invalidateQueries({ queryKey: ["rewards-summary"] });
     });
 
   if (mine) {

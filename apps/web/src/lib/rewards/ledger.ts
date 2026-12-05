@@ -180,9 +180,13 @@ export async function processPayout(
   // Budget check before taking the lease, so held-back rows don't rack up attempts.
   const { data: before } = await admin
     .from("reward_payouts")
-    .select("amount, status, last_error, dedupe_key")
+    .select("amount, status, last_error, dedupe_key, metadata")
     .eq("id", payoutId)
     .maybeSingle();
+  // Proof cashback held until the player makes a move (lib/rewards/move-gate.ts): never sent while held.
+  if (before && (before.metadata as { moveLock?: unknown } | null)?.moveLock) {
+    return before.status === "failed" ? "failed" : "pending";
+  }
   if (before && overCeiling(String(before.dedupe_key), Number(before.amount))) {
     if (before.status !== "confirmed" && before.last_error !== CEILING_NOTE) {
       await admin.from("reward_payouts").update({ status: "failed", locked_at: null, last_error: CEILING_NOTE }).eq("id", payoutId).neq("status", "confirmed");
@@ -212,6 +216,10 @@ export async function processPayout(
   if (overCeiling(row.dedupe_key, Number(row.amount))) {
     await markFailed(admin, row.id, "processing", CEILING_NOTE);
     return "failed";
+  }
+  if ((row as { metadata?: { moveLock?: unknown } }).metadata?.moveLock) {
+    await admin.from("reward_payouts").update({ status: "pending", locked_at: null }).eq("id", row.id).eq("status", "processing");
+    return "pending";
   }
 
   let txHash: `0x${string}`;
@@ -342,6 +350,8 @@ export async function reconcilePayouts(
   const { data: retryable, error: retryError } = await admin
     .from("reward_payouts")
     .select("id, amount, status, updated_at, dedupe_key")
+    // Held proof cashback waits for the player's move, not for a retry.
+    .is("metadata->moveLock", null)
     .or(
       `status.eq.failed,and(status.eq.pending,updated_at.lt.${pendingCutoff}),and(status.eq.processing,updated_at.lt.${leaseCutoff})`,
     )

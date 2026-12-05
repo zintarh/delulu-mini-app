@@ -6,6 +6,7 @@ import { errorResponse, jsonResponse } from "@/lib/api";
 import { isCronAuthorized } from "@/lib/cron-auth";
 import { getSupabaseAdmin } from "@/lib/push/supabase";
 import { reconcilePayouts } from "@/lib/rewards/ledger";
+import { expireMoveLocks } from "@/lib/rewards/move-gate";
 import { sweepMissedRewards } from "@/lib/rewards/engine";
 import { retryLegacyFailedProofRewards } from "@/lib/proof-reward/grant";
 import { reconcileSupports } from "@/lib/support/service";
@@ -42,6 +43,8 @@ export async function GET(req: NextRequest) {
   };
 
   const pot = await step("pot", () => collectCommunityPoolRevenue());
+  // Cashback still held from an earlier day (no move that day) stays in the pot.
+  const moveLocks = await step("moveLocks", () => expireMoveLocks(admin));
   const sweep = await step("sweep", () => sweepMissedRewards(admin, { deadlineMs: 20_000 }));
   const reconcile = await step("reconcile", () => reconcilePayouts(admin, { deadlineMs: 60_000 }));
   const legacy = await step("legacy", () => retryLegacyFailedProofRewards(admin, 5));
@@ -52,5 +55,5 @@ export async function GET(req: NextRequest) {
   // Last, so it sees what's still stuck after this run's retries.
   const alerts = await step("alerts", () => checkWalletAlerts(admin));
 
-  return jsonResponse({ ok: true, pot, sweep, reconcile, legacy, gas, support, alerts });
+  return jsonResponse({ ok: true, pot, moveLocks, sweep, reconcile, legacy, gas, support, alerts });
 }
