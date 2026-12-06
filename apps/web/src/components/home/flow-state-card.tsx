@@ -5,7 +5,7 @@ import { useRef } from "react";
 import { Check, ChevronRight, Loader2 } from "lucide-react";
 import { useFaceCheckOptional } from "@/contexts/right-panel-context";
 import { useFlowVote } from "@/hooks/use-flow-vote";
-import { FLOW_STATE } from "@/lib/flow-state";
+import { FLOW_STATE, shouldAskFlowVote } from "@/lib/flow-state";
 import { useFlowVoteLive } from "@/hooks/use-flow-vote-live";
 import { cn } from "@/lib/utils";
 
@@ -34,8 +34,12 @@ function FlowStateRow({ place }: { place: "home" | "activity" }) {
   // Seen not-yet-voted this visit → keep the row after voting, for the thank-you.
   const askedHere = useRef(false);
   if (vote.status === "vote" || vote.status === "verify" || vote.status === "full") askedHere.current = true;
-  const castReady = vote.status !== "vote" || vote.canCast === true;
-  if (place === "home" && (vote.status === "loading" || vote.status === "closed" || !castReady || (voted && !askedHere.current))) return null;
+  const ask = shouldAskFlowVote({
+    status: vote.status,
+    pending: !!vote.pending,
+  });
+  const showHome = vote.status === "full" || ask || (voted && askedHere.current);
+  if (place === "home" && (vote.status === "loading" || vote.status === "closed" || !showHome)) return null;
   const sub = vote.busy
     ? vote.busy
     : vote.error

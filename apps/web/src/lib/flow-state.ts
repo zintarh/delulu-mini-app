@@ -97,6 +97,24 @@ export function ballotIsCastable(snapshot: FlowSnapshot): boolean {
   }
 }
 
+export type FlowVoteUiStatus = "loading" | "verify" | "vote" | "voted" | "full" | "closed";
+
+/**
+ * Whether to show the Vote for Delulu popup / home row.
+ * New players (not on the council yet) and returning players who still have
+ * votes to give both get the ask. One tap claims if needed, then votes.
+ * Already voted, loading, full, or closed does not.
+ */
+export function shouldAskFlowVote(input: {
+  status: FlowVoteUiStatus;
+  canCast?: boolean | null;
+  votingPower?: bigint;
+  pending?: boolean;
+}): boolean {
+  if (input.pending) return false;
+  return input.status === "verify" || input.status === "vote";
+}
+
 export function buildFlowVote(snapshot: FlowSnapshot, amount: bigint): FlowVote[] {
   if (!snapshot.verified) throw new Error("Verify your face first — it's what gives you votes.");
   if (!snapshot.recipientActive) throw new Error(`${PROJECT_NAME} isn't taking votes in this round right now.`);
