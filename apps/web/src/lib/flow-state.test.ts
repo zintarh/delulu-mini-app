@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { PAST_RECIPIENTS, PROJECT_RECIPIENT, ballotIsCastable, buildFlowVote, flowAllocation, flowClaimMessage, hasUnallocatedVotes, votedForDelulu, type FlowSnapshot } from "@/lib/flow-state";
+import { PAST_RECIPIENTS, PROJECT_RECIPIENT, ballotIsCastable, buildFlowVote, flowAllocation, flowClaimMessage, hasUnallocatedVotes, shouldAskFlowVote, votedForDelulu, type FlowSnapshot } from "@/lib/flow-state";
 
 const other = "0xb2914810724fe2fb871960eb200dea427854b1c7" as const;
 const snap = (over: Partial<FlowSnapshot> = {}): FlowSnapshot => ({ votingPower: 10n, votes: [], maxSpread: 0, verified: true, recipientActive: true, registered: true, ...over });
@@ -74,6 +74,17 @@ test("a raised budget leaves the old ballot short, so they can vote again", () =
   assert.equal(ballotIsCastable({ ...raised, registered: false }), false);
   assert.equal(ballotIsCastable({ ...raised, recipientActive: false }), false);
   assert.equal(ballotIsCastable(snap({ votingPower: 0n })), false);
+});
+
+test("the vote ask opens for new players and returning players who still have votes", () => {
+  assert.equal(shouldAskFlowVote({ status: "verify" }), true);
+  assert.equal(shouldAskFlowVote({ status: "vote", canCast: false, votingPower: 0n }), true);
+  assert.equal(shouldAskFlowVote({ status: "vote", canCast: false, votingPower: 10n }), true);
+  assert.equal(shouldAskFlowVote({ status: "vote", canCast: null, votingPower: 10n }), true);
+  assert.equal(shouldAskFlowVote({ status: "voted" }), false);
+  assert.equal(shouldAskFlowVote({ status: "full" }), false);
+  assert.equal(shouldAskFlowVote({ status: "loading" }), false);
+  assert.equal(shouldAskFlowVote({ status: "vote", pending: true }), false);
 });
 
 test("recipient addresses are stored lowercase (every check lowercases the chain's value)", () => {

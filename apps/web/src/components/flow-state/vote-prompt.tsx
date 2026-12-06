@@ -9,7 +9,7 @@ import { useFlowVote } from "@/hooks/use-flow-vote";
 import { useFlowVotersLine } from "@/hooks/use-flow-voters";
 import { useFaceCheckOptional } from "@/contexts/right-panel-context";
 import { fireConfetti } from "@/lib/celebrate";
-import { FLOW_STATE } from "@/lib/flow-state";
+import { FLOW_STATE, shouldAskFlowVote } from "@/lib/flow-state";
 import { useFlowVoteLive } from "@/hooks/use-flow-vote-live";
 import { registerVoteGate } from "@/lib/vote-gate";
 
@@ -32,15 +32,17 @@ function VotePromptInner() {
   const votersLine = useFlowVotersLine();
   const faceCheck = useFaceCheckOptional();
   const [open, setOpen] = useState(false);
-  // "vote" waits until this wallet's ballot is accepted on chain. A budget
-  // that only exists in our maths, or a council that isn't taking the new
-  // votes yet, does not open the popup.
-  const needsVote = vote.status === "verify" || (vote.status === "vote" && vote.canCast === true);
+  // New players claim then vote. Returning players who still have votes get
+  // the same ask. Already voted does not.
+  const needsVote = shouldAskFlowVote({
+    status: vote.status,
+    pending: !!vote.pending,
+  });
   // Gate mode: opened by an action, which waits on this promise.
   const [gate, setGate] = useState(false);
   const release = useRef<{ resolve: () => void; reject: () => void } | null>(null);
-  const live = useRef({ status: vote.status, pending: !!vote.pending, canCast: vote.canCast });
-  live.current = { status: vote.status, pending: !!vote.pending, canCast: vote.canCast };
+  const live = useRef({ status: vote.status, pending: !!vote.pending });
+  live.current = { status: vote.status, pending: !!vote.pending };
   const settle = (ok: boolean) => {
     const waiting = release.current;
     release.current = null;
@@ -58,16 +60,12 @@ function VotePromptInner() {
         let tries = 0;
         const openIfReady = () => {
           const status = live.current.status;
-          if ((status === "loading" || (status === "vote" && live.current.canCast == null)) && tries < 12) {
+          if (status === "loading" && tries < 12) {
             tries += 1;
             window.setTimeout(openIfReady, 250);
             return;
           }
-          if (status === "vote" && live.current.canCast !== true) {
-            resolve();
-            return;
-          }
-          if (status !== "vote" && status !== "verify") {
+          if (!shouldAskFlowVote({ status, pending: live.current.pending })) {
             resolve();
             return;
           }
@@ -95,8 +93,9 @@ function VotePromptInner() {
   useEffect(() => {
     const onShow = () => {
       if (document.visibilityState !== "visible") return;
-      const status = live.current.status;
-      if (status === "verify" || (status === "vote" && live.current.canCast === true)) setOpen(true);
+      if (shouldAskFlowVote({ status: live.current.status, pending: live.current.pending })) {
+        setOpen(true);
+      }
     };
     document.addEventListener("visibilitychange", onShow);
     window.addEventListener("pageshow", onShow);
@@ -143,9 +142,9 @@ function VotePromptInner() {
       }}
       title="Vote for Delulu"
       hideTitleVisually
-      overlayClassName="z-[80]"
-      sheetClassName="z-[90] rounded-t-3xl pb-10"
-      modalClassName="z-[90] max-w-md"
+      overlayClassName="z-[220]"
+      sheetClassName="z-[230] rounded-t-3xl pb-10"
+      modalClassName="z-[230] max-w-md"
     >
       <div className="px-4 pb-2 pt-1">
         <div className="relative overflow-hidden rounded-[24px] border-2 border-ink bg-ink p-5 text-center text-white shadow-[0_5px_0_#000]">
