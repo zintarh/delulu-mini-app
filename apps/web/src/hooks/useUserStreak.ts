@@ -3,7 +3,7 @@
 import { useMemo } from "react";
 import { gql } from "@apollo/client";
 import { useQuery } from "@apollo/client/react";
-import { useCreatorForfeits } from "@/hooks/use-creator-forfeits";
+import { useQuery as useRQ } from "@tanstack/react-query";
 
 const USER_VERIFIED_MILESTONES_QUERY = gql`
   query UserVerifiedMilestones($address: String!, $nowSec: BigInt!) {
@@ -89,7 +89,17 @@ export function useUserStreak(address: string | undefined): UserStreakResult {
     },
   );
 
-  const { data: forfeits } = useCreatorForfeits(address);
+  // Every accepted proof, any goal (Bingo cards included), as Lagos days.
+  const { data: proofDays, isLoading: daysLoading } = useRQ({
+    queryKey: ["streak-days", address?.toLowerCase() ?? null],
+    enabled: !!address,
+    staleTime: 45_000,
+    queryFn: async (): Promise<string[]> => {
+      const res = await fetch(`/api/streak/days?address=${address}`);
+      if (!res.ok) throw new Error("streak days unavailable");
+      return ((await res.json()) as { days: string[] }).days;
+    },
+  });
 
   return useMemo(() => {
     const milestones = data?.milestones ?? [];
@@ -101,14 +111,10 @@ export function useUserStreak(address: string | undefined): UserStreakResult {
       const ts = Number(m.verifiedAt) * 1000;
       if (Number.isFinite(ts) && ts > 0) activeDays.add(lagosDay(ts));
     }
-    // Contract days kept (proof in, not rejected) count toward the streak too.
-    for (const f of forfeits ?? []) {
-      for (const p of f.periods ?? []) {
-        if (!p.proofUrl || !p.resolvedAt) continue;
-        if (p.verifierAction === "rejected" || p.verifierAction === "timed_out") continue;
-        const ts = new Date(p.resolvedAt).getTime();
-        if (Number.isFinite(ts) && ts > 0) activeDays.add(lagosDay(ts));
-      }
+    // Accepted proofs on any goal or Bingo card.
+    for (const d of proofDays ?? []) {
+      const ts = Date.parse(`${d}T00:00:00Z`);
+      if (Number.isFinite(ts)) activeDays.add(ts);
     }
 
     const todayUtc = lagosDay(Date.now());
@@ -133,7 +139,7 @@ export function useUserStreak(address: string | undefined): UserStreakResult {
       daysSinceKept,
       activeDaysThisMonth,
       totalVerified: milestones.length,
-      isLoading: loading && !data,
+      isLoading: (loading && !data) || (daysLoading && !!address),
     };
-  }, [data?.milestones, loading, data, forfeits]);
+  }, [data?.milestones, loading, data, proofDays, daysLoading, address]);
 }

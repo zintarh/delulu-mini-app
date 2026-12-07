@@ -15,6 +15,7 @@ import { comeBackTomorrowNote, type NextStep, type NextStepAction } from "@/lib/
 import { useJoinCommunityCampaignOnChain, useSubmitCommunityMilestoneProofOnChain } from "@/hooks/use-community-campaign-onchain";
 import { useResolveForfeitCommitmentSuccess, useSubmitForfeitProof, useTakeOverForfeitVerifier } from "@/hooks/use-create-forfeit-commitment";
 import { useAuth } from "@/hooks/use-auth";
+import { useQueryClient } from "@tanstack/react-query";
 import { startProofReward } from "@/lib/proof-reward/client";
 import { proofTip } from "@/lib/proof-tip";
 import type { BingoSquareView } from "@/lib/bingo/view";
@@ -67,6 +68,7 @@ export function BingoProofSheet({
   const { resolveCommitmentSuccessAndWait } = useResolveForfeitCommitmentSuccess();
   const { takeOverAndWait } = useTakeOverForfeitVerifier();
   const { address: wallet } = useAuth();
+  const qc = useQueryClient();
 
   // A square stuck at "confirming" reopens with its approved photo, ready to sign.
   const resumeUrl = square?.state === "confirming" ? square.photoUrl : null;
@@ -195,6 +197,8 @@ export function BingoProofSheet({
         }
       }
       setStep("done");
+      // The fire in the top bar and the Streaks page count this photo now.
+      void qc.invalidateQueries({ queryKey: ["streak-days"] });
       await onFilled(square.index);
     } catch (e) {
       const raw = e instanceof Error ? e.message : String(e);
