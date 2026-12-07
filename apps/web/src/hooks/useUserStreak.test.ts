@@ -14,7 +14,7 @@ test("Monday is day 0 and the week runs to Sunday", () => {
   assert.equal(weeklyStreak(set(), at("2026-12-13")).todayIndex, 6); // Sun
 });
 
-test("counts kept days in a row from Monday", () => {
+test("counts kept days in a row", () => {
   const r = weeklyStreak(set("2026-12-07", "2026-12-08", "2026-12-09"), at("2026-12-09"));
   assert.equal(r.currentStreak, 3);
   assert.deepEqual(r.weekDays, [true, true, true, false, false, false, false]);
@@ -30,15 +30,15 @@ test("a missed day starts the count again", () => {
   assert.equal(weeklyStreak(kept, at("2026-12-12")).currentStreak, 0);
 });
 
-test("every Monday starts at 0, last week never carries over", () => {
+test("the number carries across weeks; only the week row starts fresh on Monday", () => {
   const lastWeek = set("2026-11-30", "2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04", "2026-12-05", "2026-12-06");
   const mon = weeklyStreak(lastWeek, at("2026-12-07", "09:00"));
-  assert.equal(mon.currentStreak, 0);
-  assert.equal(mon.longRun, 7);
+  assert.equal(mon.currentStreak, 7);
+  assert.deepEqual(mon.weekDays, [false, false, false, false, false, false, false]);
   lastWeek.add(day("2026-12-07"));
   const r = weeklyStreak(lastWeek, at("2026-12-07", "20:00"));
-  assert.equal(r.currentStreak, 1);
-  assert.equal(r.longRun, 8);
+  assert.equal(r.currentStreak, 8);
+  assert.deepEqual(r.weekDays, [true, false, false, false, false, false, false]);
 });
 
 test("Lagos midnight, not UTC: 23:30 UTC Sunday is already Monday in Lagos", () => {

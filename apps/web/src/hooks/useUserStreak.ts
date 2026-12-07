@@ -25,17 +25,13 @@ const USER_VERIFIED_MILESTONES_QUERY = gql`
 `;
 
 export interface UserStreakResult {
-  /**
-   * This week's streak (5 Dec 2026): kept days in a row, counted from Monday
-   * (Lagos). A missed day starts the count again; every Monday everyone starts
-   * at 0. Max 7.
-   */
+  /** Kept days in a row, across weeks. Resets only when a day is missed. */
   currentStreak: number;
-  /** This week, Monday → Sunday (Lagos). Days still ahead are false. */
+  /** This week's flames, Monday → Sunday (Lagos): a fresh row every Monday. Days ahead are false. */
   weekDays: boolean[];
   /** 0 = Monday … 6 = Sunday: today's slot in weekDays. */
   todayIndex: number;
-  /** Longest unbroken run ending today/yesterday, across weeks. Only for long-run badges. */
+  /** Same as currentStreak (kept for the profile badges). */
   longRun: number;
   /** Unique days with a verified milestone in the current calendar month (Lagos) */
   activeDaysThisMonth: number;
@@ -61,6 +57,7 @@ export function weeklyStreak(days: Set<number>, now: number = Date.now()) {
   const monday = today - todayIndex * DAY_MS;
   const weekDays = Array.from({ length: 7 }, (_, i) => i <= todayIndex && days.has(monday + i * DAY_MS));
   const run = (floor: number) => {
+    // Today not posted yet → the streak still stands from yesterday.
     let start = days.has(today) ? today : today - DAY_MS;
     let n = 0;
     while (start >= floor && days.has(start)) {
@@ -69,7 +66,8 @@ export function weeklyStreak(days: Set<number>, now: number = Date.now()) {
     }
     return n;
   };
-  return { todayIndex, weekDays, currentStreak: run(monday), longRun: run(-Infinity) };
+    const streak = run(-Infinity);
+  return { todayIndex, weekDays, currentStreak: streak, longRun: streak };
 }
 
 

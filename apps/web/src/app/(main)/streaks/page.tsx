@@ -35,7 +35,8 @@ function getStreakMessage(streak: number, keptThisWeek: number): string {
   if (streak === 0) return keptThisWeek > 0 ? "Missed a day. Post today to start again." : "Post today to light your first flame.";
   if (streak === 1) return "Day one done. Come back tomorrow.";
   if (streak < 7) return "Keep the fire going.";
-  return "Perfect week. Nice work.";
+  if (streak < 14) return "A full week. Nice work.";
+  return "Legendary. Keep your word.";
 }
 
 export default function StreaksPage() {
@@ -93,7 +94,7 @@ function StreakContent({ address }: { address: string | null }) {
       <section className="space-y-2.5">
         <MonoLabel>This week</MonoLabel>
         <WeekFlamesView weekDays={weekDays} todayIndex={todayIndex} />
-        <p className="text-center text-xs text-muted-foreground">New streak every Monday</p>
+        <p className="text-center text-xs text-muted-foreground">New week every Monday. Miss a day and your streak starts again.</p>
       </section>
 
       <section className="space-y-2.5">
