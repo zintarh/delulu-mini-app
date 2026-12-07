@@ -24,6 +24,8 @@ export const TOKEN_DECIMALS_BY_ADDRESS: Record<string, number> = {
   [GOODDOLLAR_ADDRESSES.mainnet.toLowerCase()]: 18,
   [USDT_ADDRESSES.mainnet.toLowerCase()]: 6,
   [CUSD_ADDRESSES.mainnet.toLowerCase()]: 18,
+  "0xceba9300f2b948710d2653dd7b07f33a8b32118c": 6,
+  "0x471ece3750da237f93b8e339c536989b8978a438": 18,
 };
 
 export function getTokenDecimals(

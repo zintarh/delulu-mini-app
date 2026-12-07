@@ -23,7 +23,7 @@ import {
   Users,
   X,
 } from "lucide-react";
-import { BUY_GD_URL } from "@/lib/buy-gd";
+import { BuyGdButton } from "@/components/wallet/buy-gd-sheet";
 import { Chip, HoldToSign, OptionTile, Segmented, gameButtonClass } from "@/components/ds";
 import { APP_HOME } from "@/components/main-nav-config";
 import { StakeTicketsHint, TicketChip } from "@/components/pot/stake-tickets";
@@ -1868,14 +1868,9 @@ export function ForfeitCreatePage() {
                   </button>
                 ) : null}
                 {!selectedTokenBalance.isLoading && selectedTokenSymbol === "G$" ? (
-                  <a
-                    href={BUY_GD_URL}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="ml-auto inline-flex items-center gap-1 rounded-full bg-ink px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-white no-underline"
-                  >
+                  <BuyGdButton className="ml-auto inline-flex items-center gap-1 rounded-full bg-ink px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-white">
                     <ShoppingBag className="h-3 w-3" /> Buy G$
-                  </a>
+                  </BuyGdButton>
                 ) : null}
               </div>
             ) : null}
