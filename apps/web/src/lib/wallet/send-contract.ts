@@ -58,33 +58,107 @@ function withTimeout<T>(p: Promise<T>, ms: number, message: string): Promise<T> 
   });
 }
 
-/** A sentence a person can read. Long viem dumps become one line. */
-export function friendlyTxError(err: unknown): Error {
-  if (isInsufficientGasError(err)) {
-    return new Error("Not enough CELO for gas. Add a little gas and try again.");
+/** Revert names / Uniswap reason strings → a sentence the user can act on. Never "Error." */
+const REVERT_SAY: Record<string, string> = {
+  STF: "Not enough of that token in your wallet. Pick a token you hold, or enter a smaller amount.",
+  ST2C: "Not enough of that token in your wallet. Pick a token you hold, or enter a smaller amount.",
+  TF: "The token couldn't be sent. Pick a token you hold, and try a smaller amount.",
+  STE: "Couldn't send CELO for this swap. Keep a little CELO for gas and try again.",
+  AS: "Enter an amount greater than zero.",
+  SPL: "That swap couldn't complete. Try a different token or a smaller amount.",
+  IIA: "Not enough of that token for this swap. Enter a smaller amount.",
+  LOK: "The pool is busy. Wait a moment and try again.",
+  "Too little received": "The G$ price moved. Try a smaller amount.",
+  "Too much requested": "The G$ price moved. Try a smaller amount.",
+  "Transaction too old": "That took too long. Try again.",
+  "Unexpected error": "Couldn't complete the swap. Try a smaller amount, or a different token.",
+  PeriodAlreadyResolved: "This day is already set. You can top up when the next day opens.",
+  PeriodNotOpen: "That day isn't open yet.",
+  DeadlinePassed: "The deadline has passed.",
+  NotActive: "This card isn't active anymore.",
+  ERC20InsufficientBalance: "Not enough of that token in your wallet. Enter a smaller amount.",
+  ERC20InsufficientAllowance: "This wallet still needs to approve that token. Tap Buy again and confirm the approval.",
+  InsufficientAllowance: "This wallet still needs to approve that token. Tap Buy again and confirm the approval.",
+  SafeERC20FailedOperation: "The token transfer failed. Pick a token you hold, and try a smaller amount.",
+};
+
+/**
+ * Solidity `Error(string)` comes through viem as errorName "Error" plus the
+ * string in args[0] (Uniswap uses "STF", "Too little received"). Showing the
+ * name alone became the "Error." toast on Buy G$.
+ */
+export function humanRevertMessage(name?: string | null, reason?: string | null): string | null {
+  const r = (reason ?? "").trim();
+  const n = (name ?? "").trim();
+  if (r && REVERT_SAY[r]) return REVERT_SAY[r];
+  if (n && n !== "Error" && REVERT_SAY[n]) return REVERT_SAY[n];
+  const blob = `${n} ${r}`.toLowerCase();
+  if (/\bstf\b|\bst2c\b/.test(blob) || /transfer amount exceeds|insufficient (balance|input)/.test(blob) || /exceeds balance/.test(blob)) {
+    return REVERT_SAY.STF;
   }
-  const raw = err instanceof Error ? err.message : String(err ?? "");
-  if (/user rejected|user denied|rejected the request|cancelled|canceled/i.test(raw)) {
-    return new Error("You cancelled the signature.");
-  }
-  if (isRateLimited(err)) {
-    return new Error("The network is busy right now. Wait a few seconds and try again.");
-  }
+  if (/\btf\b/.test(blob)) return REVERT_SAY.TF;
+  if (/too little received|too much requested/.test(blob)) return REVERT_SAY["Too little received"];
+  if (/transaction too old/.test(blob)) return REVERT_SAY["Transaction too old"];
+  if (/insufficient allowance/.test(blob)) return REVERT_SAY.ERC20InsufficientAllowance;
+  if (/\bspl\b|\biia\b/.test(blob)) return REVERT_SAY.SPL;
+  // Never surface the Solidity type name "Error" or a raw revert code.
+  if (r && !/^error\.?$/i.test(r) && r.length > 12 && /\s/.test(r) && !isTechnicalDump(r)) return r;
+  return null;
+}
+
+function isTechnicalDump(text: string): boolean {
+  return /request arguments|version:|contract function|execution reverted|docs:|url:|0x[0-9a-f]{8}|details:|raw call/i.test(text);
+}
+
+function revertNameAndReason(err: unknown): { name?: string; reason?: string } {
   if (err instanceof BaseError) {
     const revert = err.walk((e) => e instanceof ContractFunctionRevertedError);
     if (revert instanceof ContractFunctionRevertedError) {
-      const name = revert.data?.errorName;
-      if (name === "PeriodAlreadyResolved") return new Error("This day is already set. You can top up when the next day opens.");
-      if (name === "PeriodNotOpen") return new Error("That day isn't open yet.");
-      if (name === "DeadlinePassed") return new Error("The deadline has passed.");
-      if (name === "NotActive") return new Error("This card isn't active anymore.");
-      if (name) return new Error(name.replace(/([A-Z])/g, " $1").trim() + ".");
+      const arg0 = revert.data?.args?.[0];
+      return {
+        name: revert.data?.errorName,
+        reason: typeof arg0 === "string" ? arg0 : undefined,
+      };
     }
-    const short = err.shortMessage?.trim();
-    if (short && short.length < 160 && !/request arguments|contractfunction/i.test(short)) return new Error(short);
   }
-  if (raw && raw.length < 160 && !/request arguments|version:/i.test(raw)) return new Error(raw);
+  const cause = err as { cause?: { data?: { errorName?: string; args?: unknown[] }; reason?: string } };
+  const arg0 = cause.cause?.data?.args?.[0];
+  return {
+    name: cause.cause?.data?.errorName,
+    reason: typeof arg0 === "string" ? arg0 : cause.cause?.reason,
+  };
+}
+
+/** A sentence a person can read. Long viem dumps become one line. Never "Error." */
+export function friendlyTxError(err: unknown): Error {
+  if (isInsufficientGasError(err)) {
+    return new Error("Not enough CELO for gas. Keep a little CELO in this wallet, then try again.");
+  }
+  const raw = err instanceof Error ? err.message : String(err ?? "");
+  if (/user rejected|user denied|rejected the request|cancelled|canceled/i.test(raw)) {
+    return new Error("You cancelled. Nothing was taken.");
+  }
+  if (isRateLimited(err)) {
+    return new Error("Celo is busy right now. Wait a few seconds and try again.");
+  }
+  const decoded = revertNameAndReason(err);
+  const fromRevert = humanRevertMessage(decoded.name, decoded.reason);
+  if (fromRevert) return new Error(fromRevert);
+  if (err instanceof BaseError) {
+    const short = err.shortMessage?.trim();
+    if (short && looksHuman(short)) return new Error(short);
+  }
+  if (raw && looksHuman(raw)) return new Error(raw);
   return new Error("The transaction didn't go through. Please try again.");
+}
+
+function looksHuman(text: string): boolean {
+  const t = text.trim();
+  if (t.length < 12 || t.length > 180) return false;
+  if (/^error\.?$/i.test(t)) return false;
+  if (isTechnicalDump(t)) return false;
+  if (!/\s/.test(t)) return false;
+  return true;
 }
 
 function isRevert(err: unknown): boolean {

@@ -19,8 +19,8 @@ export const UNISWAP_V3 = {
 /** Leave this much CELO for gas when they tap Max. */
 export const BUY_GD_GAS_RESERVE = 0.01;
 
-/** 1% under the quote, so a small price move still fills. */
-export const BUY_GD_SLIPPAGE_BPS = 100;
+/** 5% under the quote — G$ pools are thin; 1% reverted as "Too little received". */
+export const BUY_GD_SLIPPAGE_BPS = 500;
 
 const GD = GOODDOLLAR_ADDRESSES.mainnet as Address;
 const CUSD = CUSD_ADDRESSES.mainnet as Address;
@@ -167,3 +167,64 @@ export function swapBuyGdArgs(input: {
 
 /** Kept for old links; Buy G$ in the app no longer opens this. */
 export const BUY_GD_URL = `https://app.uniswap.org/swap?chain=celo&outputCurrency=${GOODDOLLAR_ADDRESSES.mainnet}`;
+
+const BUY_GD_FALLBACK = "Couldn't buy G$. Pick a token you actually hold, and try a smaller amount.";
+
+/**
+ * Last line of defense for the Buy G$ sheet. Raw Uniswap/viem text never
+ * reaches the toast — every path is a sentence with what to do next.
+ */
+export function explainBuyGdError(raw: string): string {
+  const text = (raw ?? "").trim();
+  const m = text.toLowerCase();
+  if (!text || /^error\.?$/i.test(text)) return BUY_GD_FALLBACK;
+
+  if (
+    /user (rejected|denied)|rejected the request|denied transaction/.test(m) ||
+    /cancelled the (signature|buy|request)|canceled/.test(m) ||
+    m === "cancelled." ||
+    m === "canceled." ||
+    m === "you cancelled. nothing was taken."
+  ) {
+    return "You cancelled the buy. Nothing was taken.";
+  }
+  if (/not enough celo for gas|insufficient funds|intrinsic gas|gas required exceeds|fee payer balance|out of gas/.test(m)) {
+    return "Not enough CELO for gas. Keep a little CELO in this wallet, then try again.";
+  }
+  if (/wallet isn't connected|no wallet connected|sign in to buy|reconnect your wallet/.test(m)) {
+    return "You're not signed in. Sign in, then buy G$.";
+  }
+  if (/allowance|approve the token|needs to approve|approve that token/.test(m) && !/cancel/.test(m)) {
+    return "This wallet needs to approve that token once. Tap Buy again and confirm the approval.";
+  }
+  if (
+    /not enough of that token|exceeds balance|transfer amount exceeds|insufficient (balance|input)/.test(m) ||
+    /\bstf\b|\bst2c\b|\btf\b|\biia\b/.test(m)
+  ) {
+    return "Not enough of that token in this wallet. Pick a token you hold, or enter a smaller amount.";
+  }
+  if (/too little received|too much requested|price moved|slippage/.test(m)) {
+    return "The G$ price moved while you were buying. Try a smaller amount.";
+  }
+  if (/\bspl\b|couldn't complete the swap|swap couldn't complete/.test(m)) {
+    return "That swap couldn't complete. Try a different token or a smaller amount.";
+  }
+  if (/rate limit|timeout|fetch failed|http request failed|json-rpc|network|celo is busy|couldn't reach celo|the network is busy/.test(m)) {
+    return "Celo is busy right now. Wait a few seconds and try again.";
+  }
+  if (/didn't send the transaction|didn't go through|swap didn't go through|approval didn't go through/.test(m)) {
+    return /[.!?]$/.test(text) ? text : `${text}.`;
+  }
+  if (looksBuyGdHuman(text)) return text;
+  return BUY_GD_FALLBACK;
+}
+
+function looksBuyGdHuman(text: string): boolean {
+  if (text.length < 12 || text.length > 180) return false;
+  if (!/[a-z]/.test(text) || !/\s/.test(text)) return false;
+  if (/request arguments|version:|contract function|execution reverted|docs:|url:|0x[0-9a-f]{8}/i.test(text)) {
+    return false;
+  }
+  if (/^[A-Z][A-Za-z0-9]+(?:[A-Z][A-Za-z0-9]+)+\.?$/.test(text)) return false;
+  return true;
+}
