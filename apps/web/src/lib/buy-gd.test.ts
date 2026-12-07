@@ -11,20 +11,18 @@ import {
   quoteBuyGd,
   quoteCeloToUsdt,
   spendableBalance,
+  spendableWei,
 } from "@/lib/buy-gd";
 
-test("USDm goes straight to G$; CELO, USDT and USDC hop through cUSD", () => {
-  const cusd = buyGdToken("cusd");
-  assert.equal(isDirectBuyGd(cusd), true);
-  assert.equal(buyGdPath(cusd).length, 88);
-  for (const id of ["celo", "usdt", "usdc"] as const) {
+test("Buy G$ is CELO or USDT; both hop through cUSD to G$", () => {
+  assert.equal(BUY_GD_TOKENS.map((t) => t.id).join(","), "celo,usdt");
+  for (const id of ["celo", "usdt"] as const) {
     const token = buyGdToken(id);
     assert.equal(isDirectBuyGd(token), false);
     const path = buyGdPath(token);
     assert.equal(path.length, 134);
     assert.equal(slice(path, 0, 20).toLowerCase(), token.address.toLowerCase());
   }
-  assert.equal(BUY_GD_TOKENS.length, 4);
 });
 
 test("min out keeps 5% of the quote as slippage", () => {
@@ -35,7 +33,9 @@ test("min out keeps 5% of the quote as slippage", () => {
 test("Max on CELO keeps a sliver for gas; other tokens use the full balance", () => {
   assert.equal(spendableBalance(buyGdToken("celo"), 1), 0.99);
   assert.equal(spendableBalance(buyGdToken("celo"), 0.005), 0);
-  assert.equal(spendableBalance(buyGdToken("cusd"), 12.5), 12.5);
+  assert.equal(spendableBalance(buyGdToken("usdt"), 12.5), 12.5);
+  assert.equal(spendableWei(buyGdToken("celo"), parseUnits("1", 18)), parseUnits("0.99", 18));
+  assert.equal(spendableWei(buyGdToken("usdt"), 976_254n), 976_254n);
 });
 
 test("Buy G$ errors are a sentence, never Error. or a revert code", () => {
@@ -60,12 +60,7 @@ test("Buy G$ errors are a sentence, never Error. or a revert code", () => {
   );
 });
 
-test("Uniswap on Celo quotes USDm, CELO and USDT into G$", async () => {
-  const cusd = await quoteBuyGd(buyGdToken("cusd"), parseUnits("1", 18));
-  assert.equal(cusd.direct, true);
-  assert.ok(cusd.amountOut > 0n);
-  const celoQ = await quoteBuyGd(buyGdToken("celo"), parseUnits("1", 18));
-  assert.ok(celoQ.amountOut > parseUnits("300", 18));
+test("Uniswap on Celo quotes USDT into G$", async () => {
   const usdt = await quoteBuyGd(buyGdToken("usdt"), parseUnits("1", 6));
   assert.equal(usdt.direct, false);
   assert.ok(usdt.amountOut > 0n);

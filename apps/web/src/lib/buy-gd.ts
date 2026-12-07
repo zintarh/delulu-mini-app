@@ -1,4 +1,4 @@
-import { createPublicClient, encodePacked, parseAbi, type Address, type Hex } from "viem";
+import { createPublicClient, encodePacked, parseAbi, parseUnits, type Address, type Hex } from "viem";
 import { celo } from "viem/chains";
 import { CUSD_ADDRESSES, GOODDOLLAR_ADDRESSES, USDT_ADDRESSES } from "@/lib/constant";
 import { celoTransport } from "@/lib/celo/transport";
@@ -9,7 +9,6 @@ import { celoTransport } from "@/lib/celo/transport";
  */
 
 export const CELO_TOKEN = "0x471EcE3750Da237f93B8E339c536989b8978a438" as Address;
-export const USDC_TOKEN = "0xcebA9300f2b948710d2653dD7B07f33A8B32118C" as Address;
 
 export const UNISWAP_V3 = {
   swapRouter: "0x5615CDAb10dc425a742d643d949a7F474C01abc4" as Address,
@@ -18,6 +17,7 @@ export const UNISWAP_V3 = {
 
 /** Leave this much CELO for gas when they tap Max. */
 export const BUY_GD_GAS_RESERVE = 0.01;
+export const BUY_GD_GAS_RESERVE_WEI = parseUnits("0.01", 18);
 
 /** 5% under the quote — G$ pools are thin; 1% reverted as "Too little received". */
 export const BUY_GD_SLIPPAGE_BPS = 500;
@@ -28,12 +28,12 @@ const USDT = USDT_ADDRESSES.mainnet as Address;
 
 /** Direct G$ pools that actually have liquidity (1% fee). */
 const GD_FEE = 10_000;
-/** Tight stable pool for USDT/USDC → cUSD. */
+/** Tight stable pool for USDT → cUSD. */
 const STABLE_FEE = 100;
 /** Every V3 fee we will quote; pick the path that pays the most G$. */
 const V3_FEES = [100, 500, 3_000, 10_000] as const;
 
-export type BuyGdTokenId = "celo" | "cusd" | "usdt" | "usdc";
+export type BuyGdTokenId = "celo" | "usdt";
 
 export type BuyGdToken = {
   id: BuyGdTokenId;
@@ -46,9 +46,7 @@ export type BuyGdToken = {
 
 export const BUY_GD_TOKENS: readonly BuyGdToken[] = [
   { id: "celo", symbol: "CELO", address: CELO_TOKEN, decimals: 18, reserveForGas: true },
-  { id: "cusd", symbol: "USDm", address: CUSD, decimals: 18 },
   { id: "usdt", symbol: "USDT", address: USDT, decimals: 6 },
-  { id: "usdc", symbol: "USDC", address: USDC_TOKEN, decimals: 6 },
 ];
 
 export const SWAP_ROUTER_ABI = parseAbi([
@@ -88,19 +86,15 @@ function packV3Path(tokens: readonly Address[], fees: readonly number[]): Hex {
 
 /** Fallback path when we are not quoting (tests / packing). Quote uses the best live route. */
 export function buyGdPath(token: BuyGdToken): Hex {
-  if (token.id === "cusd") return packV3Path([CUSD, GD], [GD_FEE]);
   if (token.id === "celo") return packV3Path([CELO_TOKEN, CUSD, GD], [100, GD_FEE]);
   return packV3Path([token.address, CUSD, GD], [STABLE_FEE, GD_FEE]);
 }
 
-export function isDirectBuyGd(token: BuyGdToken): boolean {
-  return token.id === "cusd";
+export function isDirectBuyGd(_token: BuyGdToken): boolean {
+  return false;
 }
 
 function candidateRoutes(token: BuyGdToken): { path: Hex; direct: boolean; fee: number }[] {
-  if (token.id === "cusd") {
-    return V3_FEES.map((fee) => ({ path: packV3Path([CUSD, GD], [fee]), direct: true, fee }));
-  }
   if (token.id === "celo") {
     const direct = V3_FEES.map((fee) => ({ path: packV3Path([CELO_TOKEN, GD], [fee]), direct: true, fee }));
     const hops = V3_FEES.flatMap((f1) =>
@@ -121,6 +115,12 @@ export function minAmountOut(quoted: bigint, slippageBps = BUY_GD_SLIPPAGE_BPS):
 export function spendableBalance(token: BuyGdToken, balance: number): number {
   if (!token.reserveForGas) return Math.max(0, balance);
   return Math.max(0, balance - BUY_GD_GAS_RESERVE);
+}
+
+export function spendableWei(token: BuyGdToken, balance: bigint): bigint {
+  if (balance <= 0n) return 0n;
+  if (!token.reserveForGas) return balance;
+  return balance > BUY_GD_GAS_RESERVE_WEI ? balance - BUY_GD_GAS_RESERVE_WEI : 0n;
 }
 
 export type BuyGdQuote = {
