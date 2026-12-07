@@ -148,7 +148,7 @@ export default function DevPreviewPage() {
         <DailyGoalCardView kept={0} total={2} daysSinceKept={4} />
         <DailyGoalCardView kept={0} total={2} daysSinceKept={9} />
         <span className="label-mono text-muted-foreground">Week</span>
-        <WeekFlamesView last7Days={[true, true, false, true, true, true, false]} />
+        <WeekFlamesView weekDays={[true, true, false, true, true, true, false]} todayIndex={5} />
       </div>
     </div>
   );

@@ -31,12 +31,11 @@ const POINT_ACTIONS: { icon: LucideIcon; label: string; value: number; descripti
   { icon: FlameIcon, label: "Keeping a streak", value: POINTS.streak, description: "Back-to-back kept days", tint: "orange" },
 ];
 
-function getStreakMessage(streak: number): string {
-  if (streak === 0) return "Prove one day to light your first flame.";
+function getStreakMessage(streak: number, keptThisWeek: number): string {
+  if (streak === 0) return keptThisWeek > 0 ? "Missed a day. Post today to start again." : "Post today to light your first flame.";
   if (streak === 1) return "Day one done. Come back tomorrow.";
   if (streak < 7) return "Keep the fire going.";
-  if (streak < 14) return "A full week. Nice work.";
-  return "Legendary. Keep your word.";
+  return "Perfect week. Nice work.";
 }
 
 export default function StreaksPage() {
@@ -63,7 +62,7 @@ export default function StreaksPage() {
 
 function StreakContent({ address }: { address: string | null }) {
   const addr = address ?? undefined;
-  const { currentStreak, last7Days, isLoading } = useUserStreak(addr);
+  const { currentStreak, weekDays, todayIndex, isLoading } = useUserStreak(addr);
   // All-time points drive levels — Season 1 totals are kept, never reset.
   const { myRankEntry } = useAllUsersLeaderboard(0, addr, 1);
   const totalPoints = myRankEntry?.points ?? null;
@@ -87,13 +86,14 @@ function StreakContent({ address }: { address: string | null }) {
               {totalPoints.toLocaleString()} pts
             </HudPill>
           ) : null}
-          <p className="mt-3 text-sm font-semibold text-muted-foreground">{getStreakMessage(currentStreak)}</p>
+          <p className="mt-3 text-sm font-semibold text-muted-foreground">{getStreakMessage(currentStreak, weekDays.filter(Boolean).length)}</p>
         </GameCard>
       )}
 
       <section className="space-y-2.5">
         <MonoLabel>This week</MonoLabel>
-        <WeekFlamesView last7Days={last7Days} />
+        <WeekFlamesView weekDays={weekDays} todayIndex={todayIndex} />
+        <p className="text-center text-xs text-muted-foreground">New streak every Monday</p>
       </section>
 
       <section className="space-y-2.5">

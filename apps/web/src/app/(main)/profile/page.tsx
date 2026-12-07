@@ -122,7 +122,7 @@ function ProfileHeader({
   // undefined while loading (skeleton), null when no photo is set (initials).
   const avatarUrl = pfpFromSupabase ?? user?.pfpUrl ?? pfpFromSupabase;
   const { points, isLoading: pointsLoading } = useUserTotalPoints(address ?? undefined);
-  const { currentStreak, totalVerified } = useUserStreak(address ?? undefined);
+  const { currentStreak, longRun, totalVerified } = useUserStreak(address ?? undefined);
   const { data: forfeits } = useCreatorForfeits(address ?? undefined);
   // Days kept across every contract (proof in and not rejected), plus legacy milestone proofs.
   const keptDays =
@@ -170,11 +170,11 @@ function ProfileHeader({
 
   const badges = [
     { label: "1ST", name: "First", bg: "#FDF1C7", edge: "#E5B41C", earned: keptDays >= 1 || (points ?? 0) > 0 },
-    { label: "7D", name: "Bronze", bg: "#FFD9BF", edge: "#E0915A", earned: currentStreak >= 7 },
+    { label: "7D", name: "Bronze", bg: "#FFD9BF", edge: "#E0915A", earned: longRun >= 7 },
     { label: "10", name: "10 proofs", bg: "#C9EBD7", edge: "#7CC49C", earned: keptDays >= 10 },
     { label: "1K", name: "1K pts", bg: "#FDE6EF", edge: "#F6C3D6", earned: (points ?? 0) >= 1000 },
-    { label: "14D", name: "Gold 14d", bg: "#F6C324", edge: "#C99A0A", earned: currentStreak >= 14 },
-    { label: "30D", name: "30 days", bg: "#F2B48A", edge: "#C98352", earned: currentStreak >= 30 },
+    { label: "14D", name: "Gold 14d", bg: "#F6C324", edge: "#C99A0A", earned: longRun >= 14 },
+    { label: "30D", name: "30 days", bg: "#F2B48A", edge: "#C98352", earned: longRun >= 30 },
     { label: "100", name: "100", bg: "#C9EBD7", edge: "#7CC49C", earned: keptDays >= 100 },
     { label: "10K", name: "10K pts", bg: "#EEE7FE", edge: "#B9A3F2", earned: (points ?? 0) >= 10000 },
   ];

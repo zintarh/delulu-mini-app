@@ -26,7 +26,7 @@ type Kind = "streak" | "week";
 export default function FlexCardPage() {
   const { address } = useAuth();
   const user = useUserStore((s) => s.user);
-  const { currentStreak, last7Days } = useUserStreak(address);
+  const { currentStreak, weekDays: last7Days } = useUserStreak(address);
   const { points } = useUserTotalPoints(address);
   const { level } = getLevel(points ?? 0);
   const [theme, setTheme] = useState<ThemeId>("ink");

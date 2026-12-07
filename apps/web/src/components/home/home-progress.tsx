@@ -138,19 +138,17 @@ export function DailyGoalCard({ address }: { address: string }) {
   return <DailyGoalCardView kept={kept} total={total} daysSinceKept={daysSinceKept} />;
 }
 
-const DAY_LETTERS = ["S", "M", "T", "W", "T", "F", "S"];
+const WEEK_LETTERS = ["M", "T", "W", "T", "F", "S", "S"];
 
 /** Last 7 days as flames (today highlighted). Index 6 is today. */
-export function WeekFlamesView({ last7Days, className }: { last7Days: boolean[]; className?: string }) {
-  const today = new Date();
+/** This week, Monday → Sunday (Lagos). A fresh week every Monday. */
+export function WeekFlamesView({ weekDays, todayIndex, className }: { weekDays: boolean[]; todayIndex: number; className?: string }) {
   return (
     <GameCard className={cn("flex animate-rise justify-between px-2 py-3 min-[360px]:px-3.5", className)}>
-      {last7Days.map((lit, i) => {
-        const d = new Date(today);
-        d.setDate(today.getDate() - (6 - i));
-        const isToday = i === 6;
+      {weekDays.map((lit, i) => {
+        const isToday = i === todayIndex;
         return (
-          <div key={i} className="flex flex-col items-center gap-1">
+          <div key={i} className={cn("flex flex-col items-center gap-1", i > todayIndex && "opacity-40")}>
             <span
               className={cn(
                 "flex h-[34px] w-[34px] items-center justify-center min-[360px]:h-[38px] min-[360px]:w-[38px]",
@@ -160,7 +158,7 @@ export function WeekFlamesView({ last7Days, className }: { last7Days: boolean[];
               <Flame size={24} lit={lit} />
             </span>
             <span className={cn("label-mono text-[10px]", isToday ? "font-semibold text-ink" : "text-muted-foreground")}>
-              {DAY_LETTERS[d.getDay()]}
+              {WEEK_LETTERS[i]}
             </span>
           </div>
         );
