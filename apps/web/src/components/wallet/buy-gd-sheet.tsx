@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ButtonHTMLAttributes } from "react";
+import { useEffect, useRef, useState, type ButtonHTMLAttributes } from "react";
 import { useBalance } from "wagmi";
 import { formatUnits, parseUnits } from "viem";
 import { Loader2, ShoppingBag } from "lucide-react";
@@ -45,10 +45,20 @@ function useCeloTokenBalance(token?: `0x${string}`) {
   return { formatted: data?.formatted ?? "0", refetch };
 }
 
+function useNativeCeloBalance() {
+  const { address } = useAuth();
+  const { data, refetch } = useBalance({
+    address,
+    chainId: CELO_MAINNET_ID,
+    query: { enabled: !!address },
+  });
+  return { formatted: data?.formatted ?? "0", refetch };
+}
+
 function usePayBalances() {
-  // Always read Celo, even if wagmi's chainId is still settling — otherwise
-  // the sheet shows 0, they type an amount, and the swap reverts STF.
-  const celo = useCeloTokenBalance(buyGdToken("celo").address);
+  // Native CELO (not the ERC-20 balanceOf) — that's what the rest of the app
+  // shows, and what this wallet actually spends.
+  const celo = useNativeCeloBalance();
   const cusd = useCeloTokenBalance(buyGdToken("cusd").address);
   const usdt = useCeloTokenBalance(buyGdToken("usdt").address);
   const usdc = useCeloTokenBalance(buyGdToken("usdc").address);
@@ -84,7 +94,8 @@ export function BuyGdSheet({
   const { writeContractAsync } = useUnifiedWriteContract();
   const [tab, setTab] = useState<BuyGdTab>("buy");
   const [sendOpen, setSendOpen] = useState(false);
-  const [tokenId, setTokenId] = useState<BuyGdTokenId>("cusd");
+  const [tokenId, setTokenId] = useState<BuyGdTokenId>("celo");
+  const picked = useRef(false);
   const token = buyGdToken(tokenId);
   const approval = useTokenApproval(token.address, UNISWAP_V3.swapRouter);
   const [raw, setRaw] = useState("");
@@ -106,20 +117,31 @@ export function BuyGdSheet({
   const usdtBal = balances.of("usdt");
   const usdcBal = balances.of("usdc");
 
+  const pickToken = (id: BuyGdTokenId) => {
+    picked.current = true;
+    setTokenId(id);
+    setFormError(null);
+  };
+
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      picked.current = false;
+      return;
+    }
     setFormError(null);
     setQuoteError(null);
     setStep("idle");
     setTab("buy");
   }, [open]);
 
+  // Only auto-pick before they tap. Tapping CELO must stick — this used to
+  // snap back to USDm when CELO's balance hadn't loaded yet.
   useEffect(() => {
-    if (!open) return;
+    if (!open || picked.current) return;
     const byId = { celo: celoBal, cusd: cusdBal, usdt: usdtBal, usdc: usdcBal };
     const held = BUY_GD_TOKENS.filter((t) => spendableBalance(t, byId[t.id]) > 0).map((t) => t.id);
     if (held.length === 0) return;
-    setTokenId((current) => (held.includes(current) ? current : held[0]));
+    setTokenId(held.includes("celo") ? "celo" : held[0]);
   }, [open, celoBal, cusdBal, usdtBal, usdcBal]);
 
   const sendOut = () => {
@@ -177,12 +199,12 @@ export function BuyGdSheet({
       setFormError("Enter how much you want to spend.");
       return;
     }
-    if (amount > spendable) {
-      setFormError(
+    if (amount > spendable || spendable <= 0) {
+      setFormError(missingPayTokenMessage(token, balances.of) ?? (
         token.reserveForGas
           ? `Keep ${BUY_GAS} CELO for gas. You can spend up to ${trim(spendable)} CELO.`
-          : `You only have ${trim(balance)} ${token.symbol} in this wallet. Enter a smaller amount, or pick a token you hold.`,
-      );
+          : `You only have ${trim(balance)} ${token.symbol} in this wallet. Enter a smaller amount, or pick a token you hold.`
+      ));
       return;
     }
     if (!quote || quote.amountOut <= 0n) {
@@ -220,7 +242,10 @@ export function BuyGdSheet({
       showAppToast(`Bought about ${k(out)} G$. It's in your wallet.`);
       balances.refetchAll();
     } catch (e) {
-      const text = explainBuyGdError(e instanceof Error ? e.message : String(e));
+      const mapped = explainBuyGdError(e instanceof Error ? e.message : String(e));
+      const text = /not enough of that token/i.test(mapped)
+        ? missingPayTokenMessage(token, balances.of) ?? mapped
+        : mapped;
       setFormError(text);
       showAppToast(text);
       setStep("idle");
@@ -281,26 +306,30 @@ export function BuyGdSheet({
             Swap a token in this wallet for G$. Signed here — you don&apos;t connect Uniswap.
           </p>
           <div className="grid grid-cols-4 gap-2">
-            {BUY_GD_TOKENS.map((t) => (
+            {BUY_GD_TOKENS.map((t) => {
+              const have = spendableBalance(t, balances.of(t.id));
+              return (
               <button
                 key={t.id}
                 type="button"
                 disabled={busy}
-                onClick={() => {
-                  setTokenId(t.id);
-                  setFormError(null);
-                }}
+                onClick={() => pickToken(t.id)}
                 className={cn(
-                  "h-10 rounded-full text-[12px] font-extrabold disabled:opacity-40",
+                  "flex h-14 flex-col items-center justify-center rounded-2xl text-[11px] font-extrabold disabled:opacity-40",
                   t.id === tokenId ? "bg-ink text-white" : "bg-well text-ink",
+                  have <= 0 && t.id !== tokenId ? "opacity-50" : "",
                 )}
               >
                 {t.symbol}
+                <span className={cn("text-[10px] font-bold", t.id === tokenId ? "text-white/80" : "text-muted-foreground")}>
+                  {trim(balances.of(t.id))}
+                </span>
               </button>
-            ))}
+              );
+            })}
           </div>
           <p className="m-0 text-[12px] font-semibold text-muted-foreground">
-            You have {trim(balance)} {token.symbol}
+            You have {trim(balance)} {token.symbol} in this wallet
             {token.reserveForGas ? ` · keep ${BUY_GAS} CELO for gas` : ""}
           </p>
           <label className="block">
@@ -339,9 +368,14 @@ export function BuyGdSheet({
             <p className="m-0 text-center text-[12px] font-bold text-orange">{formError ?? quoteError}</p>
           ) : amount > spendable && amount > 0 ? (
             <p className="m-0 text-center text-[12px] font-bold text-orange">
-              {token.reserveForGas
-                ? `Keep ${BUY_GAS} CELO for gas. You can spend up to ${trim(spendable)} CELO.`
-                : `You only have ${trim(balance)} ${token.symbol} in this wallet.`}
+              {missingPayTokenMessage(token, balances.of) ??
+                (token.reserveForGas
+                  ? `Keep ${BUY_GAS} CELO for gas. You can spend up to ${trim(spendable)} CELO.`
+                  : `You only have ${trim(balance)} ${token.symbol} in this wallet.`)}
+            </p>
+          ) : spendable <= 0 ? (
+            <p className="m-0 text-center text-[12px] font-bold text-orange">
+              {missingPayTokenMessage(token, balances.of) ?? `You don't have ${token.symbol} in this wallet.`}
             </p>
           ) : (
             <p className="m-0 text-center text-[11px] font-semibold text-muted-foreground">Via Uniswap on Celo · 5% slippage</p>
@@ -365,6 +399,14 @@ export function BuyGdSheet({
 }
 
 const BUY_GAS = "0.01";
+
+function missingPayTokenMessage(token: ReturnType<typeof buyGdToken>, of: (id: BuyGdTokenId) => number): string | null {
+  if (spendableBalance(token, of(token.id)) > 0) return null;
+  const held = BUY_GD_TOKENS.filter((t) => t.id !== token.id && spendableBalance(t, of(t.id)) > 0);
+  if (held.length === 0) return `You don't have ${token.symbol} in this wallet. Add some, then buy G$.`;
+  const best = held.reduce((a, b) => (of(b.id) > of(a.id) ? b : a));
+  return `You don't have ${token.symbol} in this wallet. Pick ${best.symbol} — you have ${trim(of(best.id))} of it.`;
+}
 
 function trim(n: number) {
   if (!Number.isFinite(n) || n <= 0) return "0";
