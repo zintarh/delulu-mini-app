@@ -70,8 +70,10 @@ export function useTokenApproval(tokenAddress: string | undefined, spenderAddres
   // or wait on a second approval tx — `needsApproval` will already be false
   // next time regardless of the new amount.
   const approve = async (amount: number) => {
-    if (!token) throw new Error("Token address not available");
-    if (!isFinite(amount) || isNaN(amount) || amount <= 0) throw new Error("Invalid amount");
+    if (!token) throw new Error("Can't approve this token right now. Close and try again.");
+    if (!isFinite(amount) || isNaN(amount) || amount <= 0) {
+      throw new Error("Enter how much you want to spend, then try again.");
+    }
 
     setIsPending(true);
     try {

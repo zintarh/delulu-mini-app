@@ -1,13 +1,14 @@
 "use client";
 
 import { useEffect, useState, type ButtonHTMLAttributes } from "react";
+import { useBalance } from "wagmi";
 import { formatUnits, parseUnits } from "viem";
 import { Loader2, ShoppingBag } from "lucide-react";
 import { ResponsiveSheet } from "@/components/ui/responsive-sheet";
 import { useAuth } from "@/hooks/use-auth";
 import { useTokenApproval } from "@/hooks/use-token-approval";
-import { useTokenBalance } from "@/hooks/use-token-balance";
 import { useUnifiedWriteContract } from "@/hooks/use-unified-write-contract";
+import { CELO_MAINNET_ID } from "@/lib/constant";
 import {
   BUY_GD_TOKENS,
   UNISWAP_V3,
@@ -15,6 +16,7 @@ import {
   type BuyGdQuote,
   type BuyGdTokenId,
   buyGdToken,
+  explainBuyGdError,
   minAmountOut,
   quoteBuyGd,
   spendableBalance,
@@ -32,20 +34,24 @@ type BuyGdTab = "buy" | "out";
 const k = (n: number) =>
   n >= 1_000_000 ? `${(n / 1_000_000).toFixed(n % 1_000_000 ? 2 : 0)}M` : n >= 10_000 ? `${(n / 1000).toFixed(n % 1000 ? 1 : 0)}k` : Math.floor(n).toLocaleString("en-US");
 
-function buyError(raw: string): string {
-  const m = raw.toLowerCase();
-  if (/user (rejected|denied)|rejected the request|cancel/.test(m)) return "Cancelled.";
-  if (/insufficient|exceeds balance|transfer amount exceeds/.test(m)) return "Not enough of that token in your wallet.";
-  if (/stf|st2c|too little received|slippage|price/.test(m)) return "The price moved. Try again.";
-  if (/allowance|approve/.test(m)) return "Approve the token first, then buy.";
-  return raw || "Couldn't buy G$. Try again.";
+function useCeloTokenBalance(token?: `0x${string}`) {
+  const { address } = useAuth();
+  const { data, refetch } = useBalance({
+    address,
+    token,
+    chainId: CELO_MAINNET_ID,
+    query: { enabled: !!address },
+  });
+  return { formatted: data?.formatted ?? "0", refetch };
 }
 
 function usePayBalances() {
-  const celo = useTokenBalance(buyGdToken("celo").address);
-  const cusd = useTokenBalance(buyGdToken("cusd").address);
-  const usdt = useTokenBalance(buyGdToken("usdt").address);
-  const usdc = useTokenBalance(buyGdToken("usdc").address);
+  // Always read Celo, even if wagmi's chainId is still settling — otherwise
+  // the sheet shows 0, they type an amount, and the swap reverts STF.
+  const celo = useCeloTokenBalance(buyGdToken("celo").address);
+  const cusd = useCeloTokenBalance(buyGdToken("cusd").address);
+  const usdt = useCeloTokenBalance(buyGdToken("usdt").address);
+  const usdc = useCeloTokenBalance(buyGdToken("usdc").address);
   const byId: Record<BuyGdTokenId, { formatted: string; refetch: () => void }> = {
     celo,
     cusd,
@@ -95,6 +101,11 @@ export function BuyGdSheet({
   const busy = step === "approving" || step === "swapping";
   const out = quote ? Number(formatUnits(quote.amountOut, 18)) : 0;
 
+  const celoBal = balances.of("celo");
+  const cusdBal = balances.of("cusd");
+  const usdtBal = balances.of("usdt");
+  const usdcBal = balances.of("usdc");
+
   useEffect(() => {
     if (!open) return;
     setFormError(null);
@@ -102,6 +113,14 @@ export function BuyGdSheet({
     setStep("idle");
     setTab("buy");
   }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    const byId = { celo: celoBal, cusd: cusdBal, usdt: usdtBal, usdc: usdcBal };
+    const held = BUY_GD_TOKENS.filter((t) => spendableBalance(t, byId[t.id]) > 0).map((t) => t.id);
+    if (held.length === 0) return;
+    setTokenId((current) => (held.includes(current) ? current : held[0]));
+  }, [open, celoBal, cusdBal, usdtBal, usdcBal]);
 
   const sendOut = () => {
     if (onSend) {
@@ -131,11 +150,16 @@ export function BuyGdSheet({
           setQuote(q);
           setQuoting(false);
         })
-        .catch(() => {
+        .catch((err) => {
           if (cancelled) return;
           setQuote(null);
           setQuoting(false);
-          setQuoteError("Couldn't get a price for that amount. Try a bit less.");
+          const raw = err instanceof Error ? err.message : "";
+          setQuoteError(
+            /rate limit|timeout|fetch|network/i.test(raw)
+              ? "Couldn't reach Celo for a price. Wait a few seconds and try again."
+              : "Couldn't get a G$ price for that amount. Try a smaller amount, or a different token.",
+          );
         });
     }, 350);
     return () => {
@@ -146,7 +170,7 @@ export function BuyGdSheet({
 
   const run = async () => {
     if (!address) {
-      setFormError("Sign in to buy G$.");
+      setFormError("You're not signed in. Sign in, then buy G$.");
       return;
     }
     if (!(amount > 0)) {
@@ -157,12 +181,12 @@ export function BuyGdSheet({
       setFormError(
         token.reserveForGas
           ? `Keep ${BUY_GAS} CELO for gas. You can spend up to ${trim(spendable)} CELO.`
-          : `You have ${trim(balance)} ${token.symbol}.`,
+          : `You only have ${trim(balance)} ${token.symbol} in this wallet. Enter a smaller amount, or pick a token you hold.`,
       );
       return;
     }
     if (!quote || quote.amountOut <= 0n) {
-      setFormError(quoteError ?? "Wait for the price, then buy.");
+      setFormError(quoteError ?? "Wait for the G$ price to load, then tap Buy.");
       return;
     }
     setFormError(null);
@@ -196,7 +220,7 @@ export function BuyGdSheet({
       showAppToast(`Bought about ${k(out)} G$. It's in your wallet.`);
       balances.refetchAll();
     } catch (e) {
-      const text = buyError(e instanceof Error ? e.message : String(e));
+      const text = explainBuyGdError(e instanceof Error ? e.message : String(e));
       setFormError(text);
       showAppToast(text);
       setStep("idle");
@@ -301,7 +325,7 @@ export function BuyGdSheet({
             type="button"
             disabled={busy || spendable <= 0}
             onClick={() => {
-              setRaw(trim(spendable));
+              setRaw(trimFloor(spendable, token.decimals));
               setFormError(null);
             }}
             className="self-start rounded-full bg-ink px-2.5 py-1 text-[11px] font-extrabold text-white disabled:opacity-40"
@@ -315,14 +339,16 @@ export function BuyGdSheet({
             <p className="m-0 text-center text-[12px] font-bold text-orange">{formError ?? quoteError}</p>
           ) : amount > spendable && amount > 0 ? (
             <p className="m-0 text-center text-[12px] font-bold text-orange">
-              {token.reserveForGas ? `Keep ${BUY_GAS} CELO for gas.` : `You have ${trim(balance)} ${token.symbol}.`}
+              {token.reserveForGas
+                ? `Keep ${BUY_GAS} CELO for gas. You can spend up to ${trim(spendable)} CELO.`
+                : `You only have ${trim(balance)} ${token.symbol} in this wallet.`}
             </p>
           ) : (
-            <p className="m-0 text-center text-[11px] font-semibold text-muted-foreground">Via Uniswap on Celo · 1% slippage</p>
+            <p className="m-0 text-center text-[11px] font-semibold text-muted-foreground">Via Uniswap on Celo · 5% slippage</p>
           )}
           <button
             type="button"
-            disabled={busy || !(amount > 0) || quoting || !quote}
+            disabled={busy || !(amount > 0) || amount > spendable || quoting || !quote}
             onClick={() => void run()}
             className="press-edge flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-green text-[14px] font-extrabold uppercase text-white shadow-[0_3px_0_#1d8a52] disabled:opacity-70"
           >
@@ -345,6 +371,16 @@ function trim(n: number) {
   if (n >= 1000) return k(n);
   const s = n.toFixed(n >= 1 ? 4 : 6).replace(/\.?0+$/, "");
   return s;
+}
+
+/** Floor so Max never spends more than the wallet has (toFixed rounds up). */
+function trimFloor(n: number, decimals: number) {
+  if (!Number.isFinite(n) || n <= 0) return "0";
+  const places = Math.min(Math.max(decimals, 0), 8);
+  const f = 10 ** places;
+  const floored = Math.floor(n * f) / f;
+  if (floored <= 0) return "0";
+  return trim(floored);
 }
 
 export function BuyGdButton({
