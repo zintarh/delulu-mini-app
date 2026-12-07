@@ -9,6 +9,7 @@ import {
   isDirectBuyGd,
   minAmountOut,
   quoteBuyGd,
+  quoteCeloToUsdt,
   spendableBalance,
 } from "@/lib/buy-gd";
 
@@ -68,4 +69,12 @@ test("Uniswap on Celo quotes USDm, CELO and USDT into G$", async () => {
   const usdt = await quoteBuyGd(buyGdToken("usdt"), parseUnits("1", 6));
   assert.equal(usdt.direct, false);
   assert.ok(usdt.amountOut > 0n);
+});
+
+test("1 CELO quotes into USDT so they can buy G$ on the better path", async () => {
+  const q = await quoteCeloToUsdt(parseUnits("1", 18));
+  assert.equal(q.direct, true);
+  assert.ok(q.amountOut > 0n);
+  assert.equal(q.path.length, 88);
+  assert.equal(slice(q.path, 0, 20).toLowerCase(), buyGdToken("celo").address.toLowerCase());
 });

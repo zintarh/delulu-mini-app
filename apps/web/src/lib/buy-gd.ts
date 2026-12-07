@@ -140,9 +140,11 @@ async function quotePath(path: Hex, amountIn: bigint): Promise<bigint> {
   return result[0];
 }
 
-export async function quoteBuyGd(token: BuyGdToken, amountIn: bigint): Promise<BuyGdQuote> {
-  if (amountIn <= 0n) throw new Error("Enter an amount.");
-  const routes = candidateRoutes(token);
+async function quoteBestRoute(
+  routes: { path: Hex; direct: boolean; fee: number }[],
+  amountIn: bigint,
+  emptyMessage: string,
+): Promise<BuyGdQuote> {
   const quoted = await Promise.all(
     routes.map(async (route) => {
       try {
@@ -154,10 +156,32 @@ export async function quoteBuyGd(token: BuyGdToken, amountIn: bigint): Promise<B
     }),
   );
   const best = quoted.reduce((a, b) => (b.amountOut > a.amountOut ? b : a));
-  if (best.amountOut <= 0n) {
-    throw new Error("Couldn't get a G$ price for that amount. Try a smaller amount, or a different token.");
-  }
+  if (best.amountOut <= 0n) throw new Error(emptyMessage);
   return { amountOut: best.amountOut, path: best.path, fee: best.fee, direct: best.direct };
+}
+
+export async function quoteBuyGd(token: BuyGdToken, amountIn: bigint): Promise<BuyGdQuote> {
+  if (amountIn <= 0n) throw new Error("Enter an amount.");
+  return quoteBestRoute(
+    candidateRoutes(token),
+    amountIn,
+    "Couldn't get a G$ price for that amount. Try a smaller amount, or a different token.",
+  );
+}
+
+/** CELO → USDT first. The direct CELO/G$ pool is thin and pays a worse rate. */
+export async function quoteCeloToUsdt(amountIn: bigint): Promise<BuyGdQuote> {
+  if (amountIn <= 0n) throw new Error("Enter an amount.");
+  const routes = V3_FEES.map((fee) => ({
+    path: packV3Path([CELO_TOKEN, USDT], [fee]),
+    direct: true,
+    fee,
+  }));
+  return quoteBestRoute(
+    routes,
+    amountIn,
+    "Couldn't get a USDT price for that amount. Try a smaller amount.",
+  );
 }
 
 export function swapBuyGdArgs(input: {
