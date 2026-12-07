@@ -5,7 +5,7 @@ import Link from "next/link";
 import { MovementAfterClaim, useMovementAfterClaim } from "@/components/movement/after-claim";
 import { movementMinLabel, movementPhase } from "@/lib/movement/config";
 import { formatUnits } from "viem";
-import { Gift, Loader2, ShieldCheck, ShoppingBag } from "lucide-react";
+import { Gift, Loader2, ShieldCheck } from "lucide-react";
 import { Coin } from "@/components/ds";
 import { useReportHomeReady } from "@/components/home/home-ready";
 import { useGoodDollarClaim } from "@/hooks/useGoodDollarClaim";
@@ -13,12 +13,9 @@ import { useGoodDollarPrice } from "@/hooks/use-gooddollar-price";
 import { useTokenBalance } from "@/hooks/use-token-balance";
 import { useFaceCheck } from "@/contexts/right-panel-context";
 import { GOODDOLLAR_ADDRESSES } from "@/lib/constant";
-import { BUY_GD_URL } from "@/lib/buy-gd";
+import { BuyGdButton } from "@/components/wallet/buy-gd-sheet";
 import { afterVote } from "@/lib/vote-gate";
 import { cn } from "@/lib/utils";
-
-/** Where to buy more G$ (lib/buy-gd.ts). Kept under the old name for existing imports. */
-export const GET_GD_URL = BUY_GD_URL;
 
 const fmtG = (n: number) =>
   n >= 1_000_000 ? `${(n / 1_000_000).toFixed(2).replace(/\.?0+$/, "")}M` : n >= 10_000 ? `${(n / 1000).toFixed(1).replace(/\.0$/, "")}k` : Math.floor(n).toLocaleString("en-US");
@@ -85,9 +82,7 @@ export function HomeWalletStrip({ className }: { className?: string }) {
       </div>
       <div className="mt-3 flex gap-2">
         {claimButton}
-        <a href={GET_GD_URL} target="_blank" rel="noopener noreferrer" className={btn("flex-none border border-line bg-white px-4 text-ink shadow-none")}>
-          <ShoppingBag className="h-4 w-4" /> Buy G$
-        </a>
+        <BuyGdButton className={btn("flex-none border border-line bg-white px-4 text-ink shadow-none")} />
       </div>
       {weekLive ? (
         <Link href="/movement" className="mt-2 block text-[12px] font-bold text-ink no-underline">
