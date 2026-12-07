@@ -8,6 +8,7 @@ import { buildSquares, type BingoCardView, type BingoView } from "@/lib/bingo/vi
 import { arePhotosPrivate, privatePhotoWallets } from "@/lib/bingo/privacy";
 import { boostSummary, dailyBoostCap } from "@/lib/bingo/boost";
 import { boostersToday, loadBoosts } from "@/lib/bingo/boost-server";
+import { MOVEMENT, lagosDayBounds, movementPhase } from "@/lib/movement/config";
 export type { BingoCardView, BingoSquareView, BingoTierView, BingoView } from "@/lib/bingo/view";
 import {
   DAY_MS,
@@ -282,6 +283,11 @@ export async function buildBingoView(
         // today, after it for tomorrow. None once the last day is done (the goal has ended).
         const nextDay = r.today != null && r.todayUsed ? r.today + 1 : r.today;
         const openSlot = !mineOver && !missedDay && nextDay != null && nextDay < campaign.duration_days ? nextDay : null;
+        const { startMs, endMs } = lagosDayBounds();
+        const rankedToday =
+          movementPhase() === "live"
+            ? boosts.filter((b) => b.atMs >= startMs && b.atMs < endMs && Math.floor(b.amount) >= MOVEMENT.minG).length
+            : 0;
         me.boost = {
           pot: sum.pot,
           pct: sum.pct,
@@ -294,6 +300,7 @@ export async function buildBingoView(
           openSlot,
           capFromStake: dailyBoostCap(stake, 0),
           boostersToday: boosters,
+          rankedToday,
         };
       }
     }

@@ -5,7 +5,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { formatUnits } from "viem";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronRight, Gift, Loader2, ShieldCheck } from "lucide-react";
+import { ChevronRight, Gift, Loader2, ShieldCheck, ShoppingBag } from "lucide-react";
+import { BuyGdButton } from "@/components/wallet/buy-gd-sheet";
 import { FlowStateCard } from "@/components/home/flow-state-card";
 import { Coin, Flame, Trophy } from "@/components/ds";
 import { UserAvatar } from "@/components/ui/user-avatar";
@@ -69,21 +70,31 @@ function StatRow({ address }: { address: string }) {
   const { formatted } = useTokenBalance(GOODDOLLAR_ADDRESSES.mainnet);
   const balance = Number(formatted) || 0;
   return (
-    <div className="grid grid-cols-2 gap-2">
-      <Link href="/streaks" className="flex items-center gap-2 rounded-2xl border border-line bg-white px-3 py-2.5 text-ink no-underline hover:bg-well">
-        <Flame size={22} lit={currentStreak > 0} />
-        <span className="min-w-0">
-          <span className="block text-[17px] font-bold leading-none tabular-nums">{currentStreak}</span>
-          <span className="block text-[12px] font-medium text-muted-foreground">day streak</span>
-        </span>
-      </Link>
-      <Link href="/rewards" className="flex items-center gap-2 rounded-2xl border border-line bg-white px-3 py-2.5 text-ink no-underline hover:bg-well">
-        <Coin size={22} />
-        <span className="min-w-0">
-          <span className="block truncate text-[17px] font-bold leading-none tabular-nums">{fmtShort(balance)}</span>
-          <span className="block text-[12px] font-medium text-muted-foreground">G$ in wallet</span>
-        </span>
-      </Link>
+    <div className="flex flex-col gap-2">
+      <div className="grid grid-cols-2 gap-2">
+        <Link href="/streaks" className="flex items-center gap-2 rounded-2xl border border-line bg-white px-3 py-2.5 text-ink no-underline hover:bg-well">
+          <Flame size={22} lit={currentStreak > 0} />
+          <span className="min-w-0">
+            <span className="block text-[17px] font-bold leading-none tabular-nums">{currentStreak}</span>
+            <span className="block text-[12px] font-medium text-muted-foreground">day streak</span>
+          </span>
+        </Link>
+        <Link href="/rewards" className="flex items-center gap-2 rounded-2xl border border-line bg-white px-3 py-2.5 text-ink no-underline hover:bg-well">
+          <Coin size={22} />
+          <span className="min-w-0">
+            <span className="block truncate text-[17px] font-bold leading-none tabular-nums">{fmtShort(balance)}</span>
+            <span className="block text-[12px] font-medium text-muted-foreground">G$ in wallet</span>
+          </span>
+        </Link>
+      </div>
+      <BuyGdButton
+        className={cn(
+          "press-edge flex h-10 w-full items-center justify-center gap-1.5 rounded-2xl text-[13px] font-bold",
+          balance < 500 ? "bg-ink text-white shadow-edge-ink" : "border border-line bg-white text-ink hover:bg-well",
+        )}
+      >
+        <ShoppingBag className="h-4 w-4" /> Buy G$
+      </BuyGdButton>
     </div>
   );
 }

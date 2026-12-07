@@ -42,10 +42,14 @@ export async function boostsInTx(txHash: `0x${string}`): Promise<VerifiedBoost[]
 }
 
 /** A card's recorded boosts. Empty (never an error) before the migration runs. */
-export async function loadBoosts(admin: Admin, attemptId: string): Promise<BoostDay[]> {
-  const { data, error } = await admin.from("bingo_boosts").select("slot_index, amount").eq("attempt_id", attemptId);
+export async function loadBoosts(admin: Admin, attemptId: string): Promise<(BoostDay & { atMs: number })[]> {
+  const { data, error } = await admin.from("bingo_boosts").select("slot_index, amount, created_at").eq("attempt_id", attemptId);
   if (error) return [];
-  return (data ?? []).map((b) => ({ slot: Number(b.slot_index), amount: Number(b.amount) }));
+  return (data ?? []).map((b) => ({
+    slot: Number(b.slot_index),
+    amount: Number(b.amount),
+    atMs: Date.parse(String(b.created_at)),
+  }));
 }
 
 /** Players who boosted today (Lagos day) — social proof on the boost card. */

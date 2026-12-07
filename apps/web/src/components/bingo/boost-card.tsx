@@ -6,12 +6,13 @@ import { parseUnits } from "viem";
 import { useChainId } from "wagmi";
 import { Loader2 } from "lucide-react";
 import { ResponsiveSheet } from "@/components/ui/responsive-sheet";
+import { NeedGdBuy } from "@/components/wallet/buy-gd-sheet";
 import { useAuth } from "@/hooks/use-auth";
 import { useTokenApproval } from "@/hooks/use-token-approval";
 import { useTokenBalance } from "@/hooks/use-token-balance";
 import { useUnifiedWriteContract } from "@/hooks/use-unified-write-contract";
 import { BOOST_ABI, MIN_TOP_UP_G } from "@/lib/bingo/boost";
-import { MOVEMENT, movementBoostAgainCopy, movementBoostCappedCopy, movementMinLabel, movementPhase } from "@/lib/movement/config";
+import { MOVEMENT, movementBoostAgainCopy, movementBoostCappedCopy, movementBoostFormCopy, movementBoostRankedCopy, movementMinLabel, movementPhase } from "@/lib/movement/config";
 import type { BingoView } from "@/lib/bingo/view";
 import { GOODDOLLAR_ADDRESSES, getForfeitMarketAddress } from "@/lib/constant";
 import { showAppToast, fireConfetti } from "@/lib/celebrate";
@@ -77,12 +78,15 @@ export function BoostCard({
   const [lastAdded, setLastAdded] = useState(0);
   const [lastRanked, setLastRanked] = useState(false);
   const [lastCapped, setLastCapped] = useState(false);
+  const [remainingToday, setRemainingToday] = useState<number | null>(null);
 
   if (!boost || ended || boost.openSlot == null) return null;
 
   const balance = Math.floor(Number(formatted) || 0);
   const amount = /^\d+$/.test(raw) ? Number(raw) : 0;
   const busy = step !== "idle";
+  const remaining =
+    remainingToday ?? Math.max(0, MOVEMENT.dailyBoostCap - (boost.rankedToday ?? 0));
   // Top up anytime (after today's photo it counts for tomorrow). None once the last day is done.
 
   const run = async () => {
@@ -118,16 +122,20 @@ export function BoostCard({
       setStep("saving");
       let saved = false;
       let ranked = false;
+      let leftAfter = remaining;
       for (let i = 0; i < 6; i++) {
         const res = await fetch(`/api/bingo/attempts/${me.attemptId}/boost`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ txHash: hash }),
         });
-        const j = (await res.json().catch(() => ({}))) as { error?: string; retryable?: boolean; ranked?: boolean };
+        const j = (await res.json().catch(() => ({}))) as { error?: string; retryable?: boolean; ranked?: boolean; remainingToday?: number };
         if (res.ok) {
           saved = true;
           ranked = weekLive && (typeof j.ranked === "boolean" ? j.ranked : amount >= MOVEMENT.minG);
+          if (typeof j.remainingToday === "number") leftAfter = Math.max(0, j.remainingToday);
+          else if (ranked) leftAfter = Math.max(0, remaining - 1);
+          setRemainingToday(leftAfter);
           break;
         }
         if (!j.retryable) throw new Error(j.error ?? "Couldn't save your top-up.");
@@ -144,7 +152,7 @@ export function BoostCard({
       setStep("done");
       showAppToast(
         ranked
-          ? `Added ${k(amount)} G$ · that counts on Daily Boosts. You can top up every card you've joined.`
+          ? `Added ${k(amount)} G$ · that counts on Daily Boosts. ${movementBoostRankedCopy(leftAfter)}`
           : capped
             ? `Added ${k(amount)} G$ to your stake. ${movementBoostCappedCopy()}`
             : `Added ${k(amount)} G$ to your stake. You can top up every card you've joined.`,
@@ -165,6 +173,7 @@ export function BoostCard({
       <button
         type="button"
         onClick={() => {
+          setRemainingToday(null);
           setFormError(null);
           if (!raw && weekLive) setRaw(String(MOVEMENT.minG));
           setOpen(true);
@@ -196,7 +205,13 @@ export function BoostCard({
               {lastRanked ? `Added ${k(lastAdded)} G$ · that counts on Daily Boosts.` : `Added ${k(lastAdded)} G$ to your stake.`}
             </p>
             <p className="m-0 text-[13px] font-semibold text-muted-foreground">
-              {lastCapped ? movementBoostCappedCopy() : weekLive ? movementBoostAgainCopy() : "You can top up every card you've joined."}
+              {lastCapped
+                ? movementBoostCappedCopy()
+                : lastRanked && weekLive
+                  ? movementBoostRankedCopy(remaining)
+                  : weekLive
+                    ? movementBoostAgainCopy()
+                    : "You can top up every card you've joined."}
             </p>
             <button
               type="button"
@@ -224,7 +239,7 @@ export function BoostCard({
         <div className="flex flex-col gap-3 px-5 pt-1">
           <p className="m-0 text-[13px] font-semibold text-muted-foreground">
             {weekLive
-              ? `A ${movementMinLabel()} ranks on Daily Boosts. First ${MOVEMENT.dailyBoostCap} today on this card count. You can top up every card you've joined. You have ${k(balance)} G$.`
+              ? movementBoostFormCopy(remaining, k(balance))
               : `Add at least ${MIN_TOP_UP_G.toLocaleString("en-US")} G$ from your wallet. You can top up every card you've joined. You have ${k(balance)} G$.`}
           </p>
           {weekLive ? (
@@ -286,15 +301,21 @@ export function BoostCard({
           ) : weekLive && amount > 0 && amount < MOVEMENT.minG ? (
             <p className="m-0 text-center text-[12px] font-bold text-orange">That tops up your card. A {movementMinLabel()} ranks this week.</p>
           ) : null}
-          <button
-            type="button"
-            onClick={() => void run()}
-            disabled={busy || amount < MIN_TOP_UP_G}
-            className="press-edge flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-green text-[14px] font-extrabold uppercase text-white shadow-[0_3px_0_#1d8a52] disabled:opacity-70"
-          >
-            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-            {step === "boosting" ? "Topping up…" : step === "saving" ? "Saving…" : amount > 0 ? `Top up ${k(amount)} G$` : "Top up"}
-          </button>
+          {amount > 0 && amount > balance ? (
+            <NeedGdBuy need={amount} have={balance} forWhat="for this top-up" />
+          ) : balance < MIN_TOP_UP_G ? (
+            <NeedGdBuy need={MIN_TOP_UP_G} have={balance} forWhat="to top up" />
+          ) : (
+            <button
+              type="button"
+              onClick={() => void run()}
+              disabled={busy || amount < MIN_TOP_UP_G}
+              className="press-edge flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-green text-[14px] font-extrabold uppercase text-white shadow-[0_3px_0_#1d8a52] disabled:opacity-70"
+            >
+              {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+              {step === "boosting" ? "Topping up…" : step === "saving" ? "Saving…" : amount > 0 ? `Top up ${k(amount)} G$` : "Top up"}
+            </button>
+          )}
         </div>
         )}
       </ResponsiveSheet>
