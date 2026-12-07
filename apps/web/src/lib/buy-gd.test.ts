@@ -12,15 +12,11 @@ import {
   spendableBalance,
 } from "@/lib/buy-gd";
 
-test("direct CELO and USDm paths go straight to G$; USDT and USDC hop through cUSD", () => {
-  for (const id of ["celo", "cusd"] as const) {
-    const token = buyGdToken(id);
-    assert.equal(isDirectBuyGd(token), true);
-    const path = buyGdPath(token);
-    assert.equal(path.length, 88);
-    assert.equal(slice(path, 0, 20).toLowerCase(), token.address.toLowerCase());
-  }
-  for (const id of ["usdt", "usdc"] as const) {
+test("USDm goes straight to G$; CELO, USDT and USDC hop through cUSD", () => {
+  const cusd = buyGdToken("cusd");
+  assert.equal(isDirectBuyGd(cusd), true);
+  assert.equal(buyGdPath(cusd).length, 88);
+  for (const id of ["celo", "usdt", "usdc"] as const) {
     const token = buyGdToken(id);
     assert.equal(isDirectBuyGd(token), false);
     const path = buyGdPath(token);
@@ -63,10 +59,12 @@ test("Buy G$ errors are a sentence, never Error. or a revert code", () => {
   );
 });
 
-test("Uniswap on Celo quotes USDm and USDT into G$", async () => {
+test("Uniswap on Celo quotes USDm, CELO and USDT into G$", async () => {
   const cusd = await quoteBuyGd(buyGdToken("cusd"), parseUnits("1", 18));
   assert.equal(cusd.direct, true);
   assert.ok(cusd.amountOut > 0n);
+  const celoQ = await quoteBuyGd(buyGdToken("celo"), parseUnits("1", 18));
+  assert.ok(celoQ.amountOut > parseUnits("300", 18));
   const usdt = await quoteBuyGd(buyGdToken("usdt"), parseUnits("1", 6));
   assert.equal(usdt.direct, false);
   assert.ok(usdt.amountOut > 0n);

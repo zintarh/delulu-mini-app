@@ -30,6 +30,8 @@ const USDT = USDT_ADDRESSES.mainnet as Address;
 const GD_FEE = 10_000;
 /** Tight stable pool for USDT/USDC → cUSD. */
 const STABLE_FEE = 100;
+/** Every V3 fee we will quote; pick the path that pays the most G$. */
+const V3_FEES = [100, 500, 3_000, 10_000] as const;
 
 export type BuyGdTokenId = "celo" | "cusd" | "usdt" | "usdc";
 
@@ -70,16 +72,45 @@ export function buyGdTokenByAddress(address: string): BuyGdToken | undefined {
   return BUY_GD_TOKENS.find((t) => t.address.toLowerCase() === a);
 }
 
-/** Uniswap V3 packed path. Direct pairs are token → G$; stables hop through cUSD. */
-export function buyGdPath(token: BuyGdToken): Hex {
-  if (token.id === "celo" || token.id === "cusd") {
-    return encodePacked(["address", "uint24", "address"], [token.address, GD_FEE, GD]);
+function packV3Path(tokens: readonly Address[], fees: readonly number[]): Hex {
+  const types: ("address" | "uint24")[] = [];
+  const values: (Address | number)[] = [];
+  for (let i = 0; i < tokens.length; i++) {
+    types.push("address");
+    values.push(tokens[i]);
+    if (i < fees.length) {
+      types.push("uint24");
+      values.push(fees[i]);
+    }
   }
-  return encodePacked(["address", "uint24", "address", "uint24", "address"], [token.address, STABLE_FEE, CUSD, GD_FEE, GD]);
+  return encodePacked(types, values);
+}
+
+/** Fallback path when we are not quoting (tests / packing). Quote uses the best live route. */
+export function buyGdPath(token: BuyGdToken): Hex {
+  if (token.id === "cusd") return packV3Path([CUSD, GD], [GD_FEE]);
+  if (token.id === "celo") return packV3Path([CELO_TOKEN, CUSD, GD], [100, GD_FEE]);
+  return packV3Path([token.address, CUSD, GD], [STABLE_FEE, GD_FEE]);
 }
 
 export function isDirectBuyGd(token: BuyGdToken): boolean {
-  return token.id === "celo" || token.id === "cusd";
+  return token.id === "cusd";
+}
+
+function candidateRoutes(token: BuyGdToken): { path: Hex; direct: boolean; fee: number }[] {
+  if (token.id === "cusd") {
+    return V3_FEES.map((fee) => ({ path: packV3Path([CUSD, GD], [fee]), direct: true, fee }));
+  }
+  if (token.id === "celo") {
+    const direct = V3_FEES.map((fee) => ({ path: packV3Path([CELO_TOKEN, GD], [fee]), direct: true, fee }));
+    const hops = V3_FEES.flatMap((f1) =>
+      V3_FEES.map((f2) => ({ path: packV3Path([CELO_TOKEN, CUSD, GD], [f1, f2]), direct: false, fee: f2 })),
+    );
+    return [...direct, ...hops];
+  }
+  return V3_FEES.flatMap((f1) =>
+    V3_FEES.map((f2) => ({ path: packV3Path([token.address, CUSD, GD], [f1, f2]), direct: false, fee: f2 })),
+  );
 }
 
 export function minAmountOut(quoted: bigint, slippageBps = BUY_GD_SLIPPAGE_BPS): bigint {
@@ -99,33 +130,34 @@ export type BuyGdQuote = {
   direct: boolean;
 };
 
-export async function quoteBuyGd(token: BuyGdToken, amountIn: bigint): Promise<BuyGdQuote> {
-  if (amountIn <= 0n) throw new Error("Enter an amount.");
-  if (isDirectBuyGd(token)) {
-    const { result } = await reader.simulateContract({
-      address: UNISWAP_V3.quoter,
-      abi: QUOTER_ABI,
-      functionName: "quoteExactInputSingle",
-      args: [
-        {
-          tokenIn: token.address,
-          tokenOut: GD,
-          amountIn,
-          fee: GD_FEE,
-          sqrtPriceLimitX96: 0n,
-        },
-      ],
-    });
-    return { amountOut: result[0], path: buyGdPath(token), fee: GD_FEE, direct: true };
-  }
-  const path = buyGdPath(token);
+async function quotePath(path: Hex, amountIn: bigint): Promise<bigint> {
   const { result } = await reader.simulateContract({
     address: UNISWAP_V3.quoter,
     abi: QUOTER_ABI,
     functionName: "quoteExactInput",
     args: [path, amountIn],
   });
-  return { amountOut: result[0], path, fee: GD_FEE, direct: false };
+  return result[0];
+}
+
+export async function quoteBuyGd(token: BuyGdToken, amountIn: bigint): Promise<BuyGdQuote> {
+  if (amountIn <= 0n) throw new Error("Enter an amount.");
+  const routes = candidateRoutes(token);
+  const quoted = await Promise.all(
+    routes.map(async (route) => {
+      try {
+        const amountOut = await quotePath(route.path, amountIn);
+        return { ...route, amountOut };
+      } catch {
+        return { ...route, amountOut: 0n };
+      }
+    }),
+  );
+  const best = quoted.reduce((a, b) => (b.amountOut > a.amountOut ? b : a));
+  if (best.amountOut <= 0n) {
+    throw new Error("Couldn't get a G$ price for that amount. Try a smaller amount, or a different token.");
+  }
+  return { amountOut: best.amountOut, path: best.path, fee: best.fee, direct: best.direct };
 }
 
 export function swapBuyGdArgs(input: {
@@ -136,22 +168,6 @@ export function swapBuyGdArgs(input: {
   path: Hex;
   direct: boolean;
 }) {
-  if (input.direct) {
-    return {
-      functionName: "exactInputSingle" as const,
-      args: [
-        {
-          tokenIn: input.token.address,
-          tokenOut: GD,
-          fee: GD_FEE,
-          recipient: input.recipient,
-          amountIn: input.amountIn,
-          amountOutMinimum: input.minOut,
-          sqrtPriceLimitX96: 0n,
-        },
-      ] as const,
-    };
-  }
   return {
     functionName: "exactInput" as const,
     args: [
