@@ -38,9 +38,26 @@ export function movementBoostAgainCopy() {
   return `You can top up every card you've joined. First ${MOVEMENT.dailyBoostCap} today on each card of a ${movementMinLabel()} rank.`;
 }
 
+/** After a ranking top-up: how many of today's 5 on this card are still open. */
+export function movementBoostRankedCopy(remainingToday: number) {
+  if (remainingToday <= 0) {
+    return `That's today's ${MOVEMENT.dailyBoostCap} ranking top-ups on this card. You can still top up — it stays on your stake, it just won't add more on the leaderboard today.`;
+  }
+  const left = remainingToday === 1 ? "1 ranking top-up left" : `${remainingToday} ranking top-ups left`;
+  return `${left} on this card today. You can still top up.`;
+}
+
 /** After a top-up that did not rank because this card already used today's 5. */
 export function movementBoostCappedCopy() {
-  return `Today's ${MOVEMENT.dailyBoostCap} ranking top-ups on this card are used. You can still top up this card, or any other card you've joined.`;
+  return `This top-up is on your card, but it won't add more on the leaderboard today — this card already used its ${MOVEMENT.dailyBoostCap} ranking top-ups. You can still top up this card, or any other card you've joined.`;
+}
+
+/** Amount sheet: how many ranking top-ups this card still has today. */
+export function movementBoostFormCopy(remainingToday: number, balanceLabel: string) {
+  if (remainingToday <= 0) {
+    return `This card already used today's ${MOVEMENT.dailyBoostCap} ranking top-ups. You can still top up — it stays on your stake, it just won't add more on the leaderboard today. You have ${balanceLabel} G$.`;
+  }
+  return `A ${movementMinLabel()} ranks on Daily Boosts. ${remainingToday} of ${MOVEMENT.dailyBoostCap} ranking top-ups left on this card today. You can top up every card you've joined. You have ${balanceLabel} G$.`;
 }
 
 export type MovementPhase = "before" | "live" | "after";

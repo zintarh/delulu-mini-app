@@ -2,16 +2,14 @@
 
 import { useState } from "react";
 import { ArrowUpRight, KeyRound } from "lucide-react";
-import { ResponsiveSheet } from "@/components/ui/responsive-sheet";
 import { GameButton } from "@/components/ds";
 import { ExportKeySheet } from "@/components/wallet/export-key-sheet";
 import { GOODDOLLAR_ADDRESSES } from "@/lib/constant";
 import { cn } from "@/lib/utils";
 
 /**
- * Rewards → Swap: there's no swap inside Delulu, so this shows the two ways
- * out. Send the G$ to a wallet you already use and swap there, or open your
- * Delulu wallet in MetaMask (same address, same G$) and swap on a DEX.
+ * Transfer G$ out of Delulu: send to a wallet you already use, or open this
+ * wallet in MetaMask and swap on a DEX. Buying G$ is in-app (BuyGdSheet).
  */
 const APP_STORE = "https://apps.apple.com/app/metamask/id1438144202";
 const PLAY_STORE = "https://play.google.com/store/apps/details?id=io.metamask";
@@ -36,19 +34,18 @@ function Step({ n, title, children }: { n: number; title: string; children: Reac
   );
 }
 
-export function SwapGuideSheet({ open, onOpenChange, onSend }: { open: boolean; onOpenChange: (open: boolean) => void; onSend: () => void }) {
+export function TransferOutPanel({ onSend }: { onSend: () => void }) {
   const [way, setWay] = useState<"send" | "metamask">("metamask");
   const [keyOpen, setKeyOpen] = useState(false);
 
   return (
     <>
-      <ResponsiveSheet open={open} onOpenChange={onOpenChange} title="Swap your G$" sheetClassName="rounded-t-3xl pb-10" modalClassName="max-w-md">
-        <div className="flex flex-col gap-4 px-5 pt-1 text-ink">
+        <div className="flex flex-col gap-4 text-ink">
           <p className="m-0 text-[13px] font-semibold text-muted-foreground">
-            Swaps happen outside Delulu, on a DEX like Uniswap. Pick a way:
+            Send G$ to a wallet you already use, or open this wallet in MetaMask and swap there.
           </p>
 
-          <div className="grid grid-cols-2 gap-2" role="tablist" aria-label="How to swap">
+          <div className="grid grid-cols-2 gap-2" role="tablist" aria-label="How to transfer out">
             {(
               [
                 ["metamask", "🦊 Use MetaMask"],
@@ -122,7 +119,6 @@ export function SwapGuideSheet({ open, onOpenChange, onSend }: { open: boolean; 
             Never share your key. Delulu will never ask for it.
           </p>
         </div>
-      </ResponsiveSheet>
       <ExportKeySheet open={keyOpen} onOpenChange={setKeyOpen} />
     </>
   );

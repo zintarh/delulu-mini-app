@@ -7,6 +7,7 @@ import { keccak256, parseUnits, toHex } from "viem";
 import { useVaultStake } from "@/hooks/use-vault-stake";
 import { Loader2 } from "lucide-react";
 import { Coin, Lulu } from "@/components/ds";
+import { NeedGdBuy } from "@/components/wallet/buy-gd-sheet";
 import { ResponsiveSheet } from "@/components/ui/responsive-sheet";
 import { useAuth } from "@/hooks/use-auth";
 import { useEarnFacts } from "@/hooks/use-earn-facts";
@@ -216,15 +217,19 @@ export function CheerPanel({
         ))}
       </div>
       {error ? <p className="m-0 mt-2 text-[12px] font-bold text-orange">{error}</p> : null}
-      <button
-        type="button"
-        onClick={cheer}
-        disabled={busy || (address ? balance < amount : false)}
-        className="press-edge mt-3 flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-yellow text-[15px] font-extrabold uppercase text-ink shadow-edge-yellow disabled:opacity-50"
-      >
-        {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : "🔥"}
-        {step === "sending" ? "Confirm in your wallet…" : step === "counting" ? "Counting your vote…" : address && balance < amount ? "Not enough G$" : `Cheer ${k(amount)} G$`}
-      </button>
+      {address && !busy && balance < amount ? (
+        <NeedGdBuy need={amount} have={balance} forWhat="for this cheer" className="mt-3" />
+      ) : (
+        <button
+          type="button"
+          onClick={cheer}
+          disabled={busy}
+          className="press-edge mt-3 flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-yellow text-[15px] font-extrabold uppercase text-ink shadow-edge-yellow disabled:opacity-50"
+        >
+          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : "🔥"}
+          {step === "sending" ? "Confirm in your wallet…" : step === "counting" ? "Counting your vote…" : `Cheer ${k(amount)} G$`}
+        </button>
+      )}
       <p className="m-0 mt-1.5 text-center text-[10px] font-semibold text-muted-foreground">
         {weekLive
           ? `A ${movementMinLabel()} ranks you on Cheers · ${movementCheerAgainCopy()}`

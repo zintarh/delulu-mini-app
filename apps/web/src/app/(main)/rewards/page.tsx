@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useBalance } from "wagmi";
-import { ArrowDownLeft, ArrowUpRight, Check, Copy, Landmark, Loader2, Lock, ArrowLeftRight } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, Check, Copy, Landmark, Loader2, Lock, ShoppingBag } from "lucide-react";
 
 import { formatUnits } from "viem";
 import { useAuth } from "@/hooks/use-auth";
@@ -18,7 +18,7 @@ import { useClaimAllAdminRewards } from "@/hooks/use-claim-all-admin-rewards";
 import { ForfeitDestinationType } from "@/hooks/use-create-forfeit-commitment";
 import { WalletClaimsTab } from "@/components/wallet/wallet-claims-tab";
 import { TransferSheet } from "@/components/transfer-sheet";
-import { SwapGuideSheet } from "@/components/wallet/swap-guide-sheet";
+import { BuyGdSheet } from "@/components/wallet/buy-gd-sheet";
 import { CashOutSheet } from "@/components/cashout/cash-out-sheet";
 import { useCashOutInfo } from "@/hooks/use-cash-out-info";
 import { formatNaira, nairaFor } from "@/lib/cashout/goodcash";
@@ -99,7 +99,7 @@ export default function RewardsPage() {
   const router = useRouter();
   const { address, isConnected, isReady } = useAuth();
   const [sendOpen, setSendOpen] = useState(false);
-  const [swapOpen, setSwapOpen] = useState(false);
+  const [buyGdOpen, setBuyGdOpen] = useState(false);
   const [cashOutOpen, setCashOutOpen] = useState(false);
   const cashOut = useCashOutInfo();
   const [copied, setCopied] = useState(false);
@@ -422,6 +422,10 @@ export default function RewardsPage() {
                   Verify
                 </GameButton>
               </div>
+              <GameButton variant="ink" full onClick={() => setBuyGdOpen(true)}>
+                <ShoppingBag className="h-4 w-4" strokeWidth={2} />
+                Buy G$
+              </GameButton>
 
               <div className="flex flex-col gap-2.5 pt-2">
                 <span className="label-mono text-muted-foreground">Unlocks with verification</span>
@@ -490,9 +494,9 @@ export default function RewardsPage() {
                     <ArrowDownLeft className="h-4 w-4" strokeWidth={2} />
                     Get
                   </GameButton>
-                  <GameButton variant="line" size="sm" onClick={() => setSwapOpen(true)}>
-                    <ArrowLeftRight className="h-4 w-4" strokeWidth={2} />
-                    Swap
+                  <GameButton variant="line" size="sm" onClick={() => setBuyGdOpen(true)}>
+                    <ShoppingBag className="h-4 w-4" strokeWidth={2} />
+                    Buy G$
                   </GameButton>
                   <GameButton
                     variant="line"
@@ -621,11 +625,11 @@ export default function RewardsPage() {
         </div>
       </MainPage>
 
-      <SwapGuideSheet
-        open={swapOpen}
-        onOpenChange={setSwapOpen}
+      <BuyGdSheet
+        open={buyGdOpen}
+        onOpenChange={setBuyGdOpen}
         onSend={() => {
-          setSwapOpen(false);
+          setBuyGdOpen(false);
           setSendOpen(true);
         }}
       />

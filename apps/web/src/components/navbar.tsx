@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { Bell, Gift, Settings } from "lucide-react";
+import { Bell, Gift, Settings, ShoppingBag } from "lucide-react";
 import { NavbarProfileMenu } from "@/components/navbar-profile-menu";
 import { Wordmark } from "@/components/wordmark";
 import { Flame, HudPill } from "@/components/ds";
+import { BuyGdButton } from "@/components/wallet/buy-gd-sheet";
 import { useAuth } from "@/hooks/use-auth";
 import { useUserStreak } from "@/hooks/useUserStreak";
 import { useUserTotalPoints } from "@/hooks/graph/useUserPoints";
@@ -75,19 +76,28 @@ export function Navbar({ onLogoutClick }: NavbarProps) {
                 {currentStreak}
               </HudPill>
             </Link>
-            <Link
-              href="/rewards"
-              className="xl:hidden"
-              aria-label={`Rewards${hasG ? `, ${formatGAmount(gNum)} G$` : ""}${rewardWaiting ? ", reward waiting" : ""}`}
-            >
-              <HudPill className={hasG ? undefined : "px-[9px]"}>
-                <Gift className="h-5 w-5" strokeWidth={2.2} />
-                {hasG ? formatGAmount(gNum) : null}
-                {rewardWaiting ? (
-                  <span className="absolute -right-1 -top-1 h-3 w-3 rounded-full border-2 border-paper bg-green" aria-hidden />
-                ) : null}
-              </HudPill>
-            </Link>
+            {hasG ? (
+              <Link
+                href="/rewards"
+                className="xl:hidden"
+                aria-label={`Rewards, ${formatGAmount(gNum)} G$${rewardWaiting ? ", reward waiting" : ""}`}
+              >
+                <HudPill>
+                  <Gift className="h-5 w-5" strokeWidth={2.2} />
+                  {formatGAmount(gNum)}
+                  {rewardWaiting ? (
+                    <span className="absolute -right-1 -top-1 h-3 w-3 rounded-full border-2 border-paper bg-green" aria-hidden />
+                  ) : null}
+                </HudPill>
+              </Link>
+            ) : (
+              <BuyGdButton className="xl:hidden border-0 bg-transparent p-0" aria-label="Buy G$">
+                <HudPill className="border-ink bg-ink text-white">
+                  <ShoppingBag className="h-4 w-4" strokeWidth={2.2} />
+                  Buy G$
+                </HudPill>
+              </BuyGdButton>
+            )}
             <button type="button" onClick={toggleNotifications} aria-label="Notifications">
               <HudPill className="px-[9px]">
                 <Bell className="h-5 w-5" strokeWidth={2} />

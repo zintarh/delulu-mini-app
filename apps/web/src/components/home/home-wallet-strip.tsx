@@ -82,7 +82,13 @@ export function HomeWalletStrip({ className }: { className?: string }) {
       </div>
       <div className="mt-3 flex gap-2">
         {claimButton}
-        <BuyGdButton className={btn("flex-none border border-line bg-white px-4 text-ink shadow-none")} />
+        <BuyGdButton
+          className={btn(
+            balance < 500
+              ? "flex-none bg-ink px-4 text-white shadow-edge-ink"
+              : "flex-none border border-line bg-white px-4 text-ink shadow-none",
+          )}
+        />
       </div>
       {weekLive ? (
         <Link href="/movement" className="mt-2 block text-[12px] font-bold text-ink no-underline">

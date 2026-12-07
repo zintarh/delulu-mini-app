@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, type ButtonHTMLAttributes } from "react";
 import { formatUnits, parseUnits } from "viem";
 import { Loader2, ShoppingBag } from "lucide-react";
 import { ResponsiveSheet } from "@/components/ui/responsive-sheet";
@@ -20,9 +20,14 @@ import {
   spendableBalance,
   swapBuyGdArgs,
 } from "@/lib/buy-gd";
+import { Segmented, gameButtonClass } from "@/components/ds";
+import { TransferOutPanel } from "@/components/wallet/swap-guide-sheet";
+import { TransferSheet } from "@/components/transfer-sheet";
 import { showAppToast } from "@/lib/celebrate";
 import { waitForMined } from "@/lib/wallet/send-contract";
 import { cn } from "@/lib/utils";
+
+type BuyGdTab = "buy" | "out";
 
 const k = (n: number) =>
   n >= 1_000_000 ? `${(n / 1_000_000).toFixed(n % 1_000_000 ? 2 : 0)}M` : n >= 10_000 ? `${(n / 1000).toFixed(n % 1000 ? 1 : 0)}k` : Math.floor(n).toLocaleString("en-US");
@@ -58,10 +63,21 @@ function usePayBalances() {
   };
 }
 
-function BuyGdSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+export function BuyGdSheet({
+  open,
+  onOpenChange,
+  onSend,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  /** Close this sheet and open Send. Rewards passes its own TransferSheet. */
+  onSend?: () => void;
+}) {
   const { address } = useAuth();
   const balances = usePayBalances();
   const { writeContractAsync } = useUnifiedWriteContract();
+  const [tab, setTab] = useState<BuyGdTab>("buy");
+  const [sendOpen, setSendOpen] = useState(false);
   const [tokenId, setTokenId] = useState<BuyGdTokenId>("cusd");
   const token = buyGdToken(tokenId);
   const approval = useTokenApproval(token.address, UNISWAP_V3.swapRouter);
@@ -84,7 +100,17 @@ function BuyGdSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (open
     setFormError(null);
     setQuoteError(null);
     setStep("idle");
+    setTab("buy");
   }, [open]);
+
+  const sendOut = () => {
+    if (onSend) {
+      onSend();
+      return;
+    }
+    onOpenChange(false);
+    setSendOpen(true);
+  };
 
   useEffect(() => {
     if (!open) return;
@@ -177,7 +203,10 @@ function BuyGdSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (open
     }
   };
 
+  const title = tab === "out" ? "Transfer out" : step === "done" ? "Bought G$" : "Buy G$";
+
   return (
+    <>
     <ResponsiveSheet
       open={open}
       onOpenChange={(next) => {
@@ -185,12 +214,27 @@ function BuyGdSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (open
         onOpenChange(next);
         if (!next) setStep("idle");
       }}
-      title={step === "done" ? "Bought G$" : "Buy G$"}
+      title={title}
       sheetClassName="rounded-t-3xl pb-10"
       modalClassName="max-w-md"
     >
-      {step === "done" ? (
-        <div className="flex flex-col gap-3 px-5 pt-1">
+      <div className="flex flex-col gap-3 px-5 pt-1">
+        <Segmented<BuyGdTab>
+          ariaLabel="Buy G$ or transfer out"
+          value={tab}
+          onChange={(next) => {
+            if (busy) return;
+            setTab(next);
+          }}
+          options={[
+            { value: "buy", label: "Buy G$" },
+            { value: "out", label: "Transfer out" },
+          ]}
+        />
+      {tab === "out" ? (
+        <TransferOutPanel onSend={sendOut} />
+      ) : step === "done" ? (
+        <>
           <p className="m-0 text-[16px] font-extrabold">About {k(bought || out)} G$ is in your wallet.</p>
           <p className="m-0 text-[13px] font-semibold text-muted-foreground">You can stake it, top up a card, or cheer someone.</p>
           <button
@@ -206,9 +250,9 @@ function BuyGdSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (open
           <button type="button" onClick={() => onOpenChange(false)} className="h-10 text-[13px] font-bold text-muted-foreground">
             Done
           </button>
-        </div>
+        </>
       ) : (
-        <div className="flex flex-col gap-3 px-5 pt-1">
+        <>
           <p className="m-0 text-[13px] font-semibold text-muted-foreground">
             Swap a token in this wallet for G$. Signed here — you don&apos;t connect Uniswap.
           </p>
@@ -285,9 +329,12 @@ function BuyGdSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (open
             {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <ShoppingBag className="h-4 w-4" />}
             {step === "approving" ? `Approve ${token.symbol}…` : step === "swapping" ? "Buying…" : amount > 0 ? `Buy ${k(out || 0)} G$` : "Buy G$"}
           </button>
-        </div>
+        </>
       )}
+      </div>
     </ResponsiveSheet>
+    {onSend ? null : <TransferSheet open={sendOpen} onOpenChange={setSendOpen} />}
+    </>
   );
 }
 
@@ -303,14 +350,12 @@ function trim(n: number) {
 export function BuyGdButton({
   className,
   children,
-}: {
-  className?: string;
-  children?: ReactNode;
-}) {
+  ...rest
+}: ButtonHTMLAttributes<HTMLButtonElement>) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} className={className}>
+      <button type="button" {...rest} onClick={() => setOpen(true)} className={className}>
         {children ?? (
           <>
             <ShoppingBag className="h-4 w-4" /> Buy G$
@@ -319,5 +364,28 @@ export function BuyGdButton({
       </button>
       <BuyGdSheet open={open} onOpenChange={setOpen} />
     </>
+  );
+}
+
+/** Cheer, top-up, join: they don't have enough G$ — send them to Buy G$. */
+export function NeedGdBuy({
+  need,
+  have,
+  forWhat,
+  className,
+}: {
+  need: number;
+  have: number;
+  forWhat?: string;
+  className?: string;
+}) {
+  const short = Math.max(0, need - have);
+  return (
+    <div className={cn("flex flex-col gap-2", className)}>
+      <p className="m-0 text-center text-[12px] font-bold text-orange">
+        You need {k(short)} more G${forWhat ? ` ${forWhat}` : ""} · you have {k(have)}
+      </p>
+      <BuyGdButton className={gameButtonClass({ variant: "ink", full: true, size: "sm" })} />
+    </div>
   );
 }

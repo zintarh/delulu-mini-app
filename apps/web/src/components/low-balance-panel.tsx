@@ -38,7 +38,7 @@ export function LowBalancePanel({
       <Link href="/daily-claim" className={gameButtonClass({ variant: "yellow", full: true })}>
         <Gift className="h-4 w-4" /> Claim free G$ today <ArrowRight className="h-4 w-4" />
       </Link>
-      <BuyGdButton className={gameButtonClass({ variant: "line", full: true })} />
+      <BuyGdButton className={gameButtonClass({ variant: "ink", full: true })} />
       {referrals && address ? (
         <>
           <p className="label-mono m-0 mt-1 text-center text-[10px] text-muted-foreground">
