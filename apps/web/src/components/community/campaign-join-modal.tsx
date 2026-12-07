@@ -3,7 +3,7 @@
 import { LowBalancePanel } from "@/components/low-balance-panel";
 import { CalendarX, Loader2, Lock, Target, TrendingDown, Trophy, Undo2 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { Coin, GameButton } from "@/components/ds";
+import { Coin, GameButton, GameLink } from "@/components/ds";
 import { formatStake, getForfeitTerms } from "@/lib/community/campaign-forfeit";
 import { useAuth } from "@/hooks/use-auth";
 import { useStakeRules } from "@/hooks/use-stake-rules";
@@ -145,8 +145,11 @@ export function CampaignJoinModal({
           ) : null}
 
           {belowMin ? (
-            <p className="mt-3 flex items-center gap-2 rounded-2xl bg-muted px-3 py-2.5 text-xs font-semibold text-ink">
-              <Lock className="h-4 w-4 shrink-0" /> Min stake {formatStake(stakeRules.minStake)} G$ — pick a bigger mission
+            <p className="mt-3 flex items-start gap-2 rounded-2xl bg-orange-soft px-3 py-2.5 text-xs font-semibold leading-snug text-orange">
+              <Lock className="mt-0.5 h-4 w-4 shrink-0" />
+              {isPaid
+                ? `${formatStake(joinAmount)} G$ is only for your first week. You've already done that week, so you can't join this mission. After your first week you need at least ${formatStake(stakeRules.minStake)} G$.`
+                : `After your first week you need at least ${formatStake(stakeRules.minStake)} G$ to join. This mission is for new players.`}
             </p>
           ) : atJoinLimit ? (
             <p className="mt-3 rounded-2xl bg-orange-soft px-3 py-2.5 text-xs font-semibold text-orange">{JOIN_LIMIT_MESSAGE}</p>
@@ -167,19 +170,25 @@ export function CampaignJoinModal({
             <GameButton variant="line" disabled={joining} onClick={onCancel}>
               Cancel
             </GameButton>
-            <GameButton variant="yellow" full disabled={joining || belowMin || !!insufficientBalance || !!atJoinLimit} onClick={onConfirm}>
-              {joining ? (
-                <>
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  {joiningLabel ?? "Joining…"}
-                </>
-              ) : isPaid ? (
-                // The stake and what a miss costs are already spelled out above.
-                "I agree"
-              ) : (
-                "Join for free"
-              )}
-            </GameButton>
+            {belowMin ? (
+              <GameLink href="/explore" variant="ink" full onClick={onCancel}>
+                See missions from {formatStake(stakeRules.minStake)} G$
+              </GameLink>
+            ) : (
+              <GameButton variant="yellow" full disabled={joining || !!insufficientBalance || !!atJoinLimit} onClick={onConfirm}>
+                {joining ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    {joiningLabel ?? "Joining…"}
+                  </>
+                ) : isPaid ? (
+                  // The stake and what a miss costs are already spelled out above.
+                  "I agree"
+                ) : (
+                  "Join for free"
+                )}
+              </GameButton>
+            )}
           </div>
         </div>
       </div>

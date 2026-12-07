@@ -9,6 +9,8 @@ import { FIRST_WEEK_SLUG } from "@/lib/bingo/first-week";
 import { fmtG } from "@/lib/bingo/format";
 import { seededShuffle, shuffleWindow } from "@/lib/shuffle";
 import { useAuth } from "@/hooks/use-auth";
+import { useStakeRules } from "@/hooks/use-stake-rules";
+import { lowestJoinableStake } from "@/lib/bingo/stake-gate";
 
 const playing = (b: BingoView) => !!b.me && b.me.status === "active" && !b.me.missedDay && b.me.phase !== "ended";
 
@@ -65,15 +67,18 @@ export function HomeBingo({ newcomer = false, exclude = null }: { newcomer?: boo
 
 /** A Bingo on Home: the name, then one line. The board stays on its own page. */
 function HomeBingoPick({ bingo, className }: { bingo: BingoView; className?: string }) {
+  const { address } = useAuth();
+  const { rules } = useStakeRules(address);
   const status = bingoStatus(bingo);
   const live = playing(bingo);
-  const stakes = bingo.tiers.map((t) => t.stake).filter((n) => n > 0);
-  const stake = stakes.length ? Math.min(...stakes) : NaN;
+  const joinAt = lowestJoinableStake(bingo, rules);
   const line = live
     ? status.text
-    : bingo.joinable && Number.isFinite(stake)
-      ? `${fmtG(stake)} G$ · ${bingo.durationDays} days`
-      : status.text;
+    : bingo.joinable && joinAt != null
+      ? `${fmtG(joinAt)} G$ · ${bingo.durationDays} days`
+      : bingo.joinable
+        ? "For new players"
+        : status.text;
   return (
     <Link
       href={`/bingo/${bingo.slug}`}

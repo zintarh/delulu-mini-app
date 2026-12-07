@@ -9,6 +9,9 @@ import { cn } from "@/lib/utils";
 import { AvatarStack } from "@/components/ui/avatar-stack";
 import { useEarnFacts } from "@/hooks/use-earn-facts";
 import { ngnWorthShowing } from "@/lib/earn/format";
+import { useAuth } from "@/hooks/use-auth";
+import { useStakeRules } from "@/hooks/use-stake-rules";
+import { joinCtaLabel, lowestJoinableStake, type BingoStakeGate } from "@/lib/bingo/stake-gate";
 
 /** "Day 3 of 7" / "Starts Wed 18 Nov" / "3 days · start anytime" — the same everywhere. */
 export function bingoStatus(b: BingoView): { text: string; live: boolean } {
@@ -24,7 +27,7 @@ export function bingoStatus(b: BingoView): { text: string; live: boolean } {
   return { text: `Day ${(c.today ?? 0) + 1} of ${b.durationDays}`, live: true };
 }
 
-function bingoCta(b: BingoView) {
+function bingoCta(b: BingoView, rules: BingoStakeGate) {
   const me = b.me;
   const required = b.missions.filter((m) => !m.bonus).length;
   const minStake = Math.min(...b.tiers.map((t) => t.stake));
@@ -35,13 +38,15 @@ function bingoCta(b: BingoView) {
     if (!me.todayUsed) return me.today === required - 1 ? "Last square today!" : "Add today's photo";
     return me.nextSquareAt ? `Done today · next in ${fmtUntil(me.nextSquareAt)}` : `${me.requiredFilled}/${required} squares`;
   }
-  if (b.joinable) return b.enrollment === "rolling" ? `Start · ${fmtG(minStake)} G$` : `Join · from ${fmtG(minStake)} G$`;
+  if (b.joinable) return joinCtaLabel(b, rules);
   if (b.cycle?.phase === "upcoming") return `From ${fmtG(minStake)} G$ · joining opens soon`;
   return "See players";
 }
 
 /** Compact row (Bingo hub, Home): your card if you're in, else the empty card. */
 export function BingoTile({ bingo, className }: { bingo: BingoView; className?: string }) {
+  const { address } = useAuth();
+  const { rules } = useStakeRules(address);
   const c = bingo.cycle;
   const squares = bingo.me ? bingo.me.squares : buildSquares(bingo.missions, [], false);
   const status = bingoStatus(bingo);
@@ -66,7 +71,7 @@ export function BingoTile({ bingo, className }: { bingo: BingoView; className?: 
           </span>
         </span>
         <span className="mt-auto flex items-center justify-between pt-2 text-[13px] font-extrabold">
-          {bingoCta(bingo)}
+          {bingoCta(bingo, rules)}
           <ChevronRight className="h-4 w-4" />
         </span>
       </div>
@@ -113,8 +118,11 @@ export function BingoBannerCard({
   /** Replaces the link to the Bingo page. The card still looks the same. */
   action?: { label: string; busy?: boolean; disabled?: boolean; onClick: () => void };
 }) {
+  const { address } = useAuth();
+  const { rules } = useStakeRules(address);
   const status = bingoStatus(bingo);
   const earn = useEarnInfo(bingo);
+  const joinAt = lowestJoinableStake(bingo, rules);
   const playing = !!bingo.me && bingo.me.status === "active" && bingo.me.phase !== "ended" && !bingo.me.missedDay;
   const squares = bingo.me ? bingo.me.squares : buildSquares(bingo.missions, [], false);
   // The card opens the Bingo; "View players" (a sibling link on top) jumps to its leaderboard.
@@ -169,12 +177,12 @@ export function BingoBannerCard({
           {bingo.title}
         </h3>
         {/* One plain line: what you put in and for how long. The full breakdown is on the Bingo page. */}
-        {!playing && bingo.joinable && Number.isFinite(earn.stake) ? (
+        {!playing && bingo.joinable && joinAt != null ? (
           <p className={cn("m-0 mt-0.5 font-semibold text-white/85", pin ? "text-[11px]" : "text-[13px]")}>
-            <b className="font-extrabold text-white">{earn.k(earn.stake)} G$</b> · {earn.days} days
+            <b className="font-extrabold text-white">{earn.k(joinAt)} G$</b> · {earn.days} days
           </p>
         ) : (
-          <p className={cn("m-0 mt-1 font-semibold text-white/85", pin ? "text-[11px] leading-snug" : "text-[13px]")}>{bingoCta(bingo)}</p>
+          <p className={cn("m-0 mt-1 font-semibold text-white/85", pin ? "text-[11px] leading-snug" : "text-[13px]")}>{bingoCta(bingo, rules)}</p>
         )}
         {action ? (
           <span

@@ -28,7 +28,11 @@ export function stakeGateError(rules: StakeRulesView, stakeWhole: number): strin
   if (!rules.live) return null;
   if (stakeWhole <= 0 && rules.canPledgeWord) return null;
   if (stakeWhole < rules.minStake) {
-    return `Stake at least ${rules.minStake.toLocaleString("en-US")} G$ to join.`;
+    const need = rules.minStake.toLocaleString("en-US");
+    if (rules.tier === "regular") {
+      return `${stakeWhole.toLocaleString("en-US")} G$ is only for your first week. After that, the minimum to start is ${need} G$.`;
+    }
+    return `Stake at least ${need} G$ to join.`;
   }
   return null;
 }

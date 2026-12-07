@@ -8,7 +8,7 @@ import { CalendarDays, Coins, Lock, RotateCcw } from "lucide-react";
 import { ResponsiveSheet } from "@/components/ui/responsive-sheet";
 import { LowBalancePanel } from "@/components/low-balance-panel";
 import { PhotoPrivacySwitch } from "@/components/bingo/photo-privacy-switch";
-import { Coin, GameButton } from "@/components/ds";
+import { Coin, GameButton, GameLink } from "@/components/ds";
 import { useAuth } from "@/hooks/use-auth";
 import { useTokenBalance } from "@/hooks/use-token-balance";
 import { useTokenApproval } from "@/hooks/use-token-approval";
@@ -24,8 +24,7 @@ import { rollingFirstDeadline, rollingStartsTomorrow } from "@/lib/bingo/types";
 import { fmtDay, fmtG } from "@/lib/bingo/format";
 import { cn } from "@/lib/utils";
 import { useStakeRules } from "@/hooks/use-stake-rules";
-import { isFirstWeekSlug } from "@/lib/bingo/first-week";
-import { isStarterSlug } from "@/lib/bingo/starter";
+import { bingoStakeLocked, lockedStakeReason } from "@/lib/bingo/stake-gate";
 import { useVaultFunds, useVaultStake } from "@/hooks/use-vault-stake";
 import { ticketsFor } from "@/lib/pool/tickets";
 
@@ -59,19 +58,22 @@ export function BingoJoinSheet({
   const tiers = bingo.tiers.filter((t) => t.ready && (rolling || t.campaignId));
   const [tierKey, setTierKey] = useState((initialTierKey && tiers.some((t) => t.key === initialTierKey) ? initialTierKey : tiers[0]?.key) ?? "");
   // Season 2: tiers under this wallet's minimum stake are locked.
-  const { rules: stakeRules } = useStakeRules(address);
+  const { rules: stakeRules, loading: rulesLoading } = useStakeRules(address);
   // The Season 2 minimum is for 7-day Bingos: First Week is gated on eligibility instead,
-  // and 3-day Bingos are the light way in (2k–5k stakes).
-  const isLocked = (stake: number) =>
-    !isFirstWeekSlug(bingo.slug) && !(isStarterSlug(bingo.slug) && stakeRules.tier === "newcomer") && bingo.durationDays !== 3 && stakeRules.live && stake < stakeRules.minStake;
+  // and 3-day Bingos are the light way in. Starter 100 G$ cards are newcomer-only.
+  const isLocked = (stake: number) => bingoStakeLocked(bingo, stake, stakeRules);
   const firstOpen = tiers.find((t) => !isLocked(t.stake));
   useEffect(() => {
+    if (rulesLoading) return;
     const cur = tiers.find((t) => t.key === tierKey);
+    // Mixed cards: land on a stake they can actually pay. Starter-only cards stay
+    // on 100 G$ so we can say why that card is closed.
     if (cur && isLocked(cur.stake) && firstOpen) setTierKey(firstOpen.key);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [stakeRules.minStake, stakeRules.live, firstOpen?.key]);
+  }, [rulesLoading, stakeRules.minStake, stakeRules.live, firstOpen?.key]);
   const tier = tiers.find((t) => t.key === tierKey) ?? tiers[0];
   const tierLocked = !!tier && isLocked(tier.stake);
+  const lockReason = tier && tierLocked ? lockedStakeReason(bingo, tier.stake, stakeRules) : null;
   // Photo-reward spots: joining is never limited, but only a few cards pay per photo (biggest stakes first).
   const { data: spots } = useQuery({
     queryKey: ["bingo-spots", address?.toLowerCase()],
@@ -214,6 +216,10 @@ export function BingoJoinSheet({
 
   const join = async () => {
     setError(null);
+    if (tierLocked) {
+      setError(lockReason ?? `This card is for new players in their first week. After that you need ${fmtG(stakeRules.minStake)} G$.`);
+      return;
+    }
     try {
       await (rolling ? joinRolling() : joinWeekly());
       void refetch();
@@ -258,10 +264,10 @@ export function BingoJoinSheet({
                   role="radio"
                   aria-checked={selected}
                   onClick={() => setTierKey(t.key)}
-                  disabled={busy || locked}
+                  disabled={busy}
                   className={cn(
                     "flex items-center gap-3 rounded-2xl border bg-white px-4 py-3 text-left",
-                    locked && "opacity-45",
+                    locked && "opacity-70",
                     selected ? "border-[#1f9a5b]" : "border-line",
                   )}
                 >
@@ -270,7 +276,9 @@ export function BingoJoinSheet({
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block text-[15px] font-bold leading-tight">{t.label}</span>
-                    <span className="mt-0.5 block text-[13px] font-medium leading-snug text-muted-foreground">{planLine(t)}</span>
+                    <span className={cn("mt-0.5 block text-[13px] font-medium leading-snug", locked ? "font-bold text-orange" : "text-muted-foreground")}>
+                      {locked ? `After your first week · from ${fmtG(stakeRules.minStake)} G$` : planLine(t)}
+                    </span>
                   </span>
                   <span className="shrink-0 text-[16px] font-bold">{fmtG(t.stake)} G$</span>
                 </button>
@@ -278,21 +286,23 @@ export function BingoJoinSheet({
             })}
           </div>
         ) : tier ? (
-          <div className="rounded-2xl border border-line bg-white px-4 py-3">
+          <div className={cn("rounded-2xl border bg-white px-4 py-3", tierLocked ? "border-orange" : "border-line")}>
             <div className="flex items-baseline justify-between gap-3">
               <span className="text-[15px] font-bold">{tier.label}</span>
               <span className="text-[18px] font-bold">{fmtG(tier.stake)} G$</span>
             </div>
-            <p className="m-0 mt-1 text-[13px] font-medium leading-snug text-muted-foreground">{planLine(tier)}</p>
+            <p className={cn("m-0 mt-1 text-[13px] font-medium leading-snug", tierLocked ? "font-bold text-orange" : "text-muted-foreground")}>
+              {tierLocked ? `After your first week · from ${fmtG(stakeRules.minStake)} G$` : planLine(tier)}
+            </p>
           </div>
         ) : null}
 
-        {howItWorks ? <p className="m-0 text-[14px] font-medium leading-snug text-muted-foreground">{howItWorks}</p> : null}
+        {!tierLocked && howItWorks ? <p className="m-0 text-[14px] font-medium leading-snug text-muted-foreground">{howItWorks}</p> : null}
 
         {/* Photos are public unless you say so — decided before you play, changeable any time. */}
-        <PhotoPrivacySwitch />
+        {!tierLocked ? <PhotoPrivacySwitch /> : null}
 
-        {spotsFull ? (
+        {!tierLocked && spotsFull ? (
           <p className="m-0 flex items-start gap-2 rounded-xl bg-green-soft px-3 py-2 text-[12px] font-bold leading-snug text-green-edge">
             <Coins className="mt-px h-4 w-4 shrink-0" />
             {smaller != null
@@ -301,7 +311,7 @@ export function BingoJoinSheet({
           </p>
         ) : null}
 
-        {vaultCovers ? (
+        {!tierLocked && vaultCovers ? (
           <div className="flex items-center justify-between gap-3 rounded-xl bg-green-soft px-3 py-2.5 text-[13px]">
             <span className="flex min-w-0 items-center gap-2 font-bold text-green-edge">
               <RotateCcw className="h-4 w-4 shrink-0" />
@@ -319,7 +329,7 @@ export function BingoJoinSheet({
           </div>
         ) : null}
 
-        {!payFromVault ? (
+        {!tierLocked && !payFromVault ? (
           <div className="flex items-center justify-between text-[13px]">
             <span className="text-muted-foreground">Your balance</span>
             <span className={cn("inline-flex items-center gap-1 font-bold", short > 0 && "text-orange")}>
@@ -330,10 +340,24 @@ export function BingoJoinSheet({
 
         {error ? <p className="rounded-xl bg-orange-soft px-3 py-2 text-[13px] font-semibold text-orange">{error}</p> : null}
 
-        {tierLocked ? (
-          <p className="flex items-center gap-2 rounded-xl bg-muted px-3 py-2.5 text-[13px] font-semibold">
-            <Lock className="h-4 w-4 shrink-0" /> Min stake {fmtG(stakeRules.minStake)} G$
-          </p>
+        {rulesLoading ? (
+          <p className="m-0 rounded-xl bg-muted px-3 py-2.5 text-center text-[13px] font-semibold text-muted-foreground">Checking if you can join this card…</p>
+        ) : tierLocked ? (
+          <div className="flex flex-col gap-2">
+            <p className="m-0 flex items-start gap-2 rounded-xl bg-orange-soft px-3 py-2.5 text-[13px] font-semibold leading-snug text-orange">
+              <Lock className="mt-0.5 h-4 w-4 shrink-0" />
+              {lockReason ?? `After your first week you need at least ${fmtG(stakeRules.minStake)} G$ to start a Bingo. This ${fmtG(tier?.stake ?? 0)} G$ card is for new players.`}
+            </p>
+            {firstOpen ? (
+              <GameButton variant="yellow" full onClick={() => setTierKey(firstOpen.key)} disabled={busy}>
+                Stake {fmtG(firstOpen.stake)} G$ instead
+              </GameButton>
+            ) : (
+              <GameLink href="/explore" variant="ink" full onClick={() => onOpenChange(false)}>
+                See Bingos from {fmtG(stakeRules.minStake)} G$
+              </GameLink>
+            )}
+          </div>
         ) : short > 0 ? (
           <LowBalancePanel need={walletPart} have={balance} />
         ) : (

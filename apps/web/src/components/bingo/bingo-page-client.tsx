@@ -34,6 +34,8 @@ import { cn } from "@/lib/utils";
 import { BingoFinishSheet, finishSeen } from "@/components/bingo/bingo-finish-sheet";
 import { LeaderboardPrizeCard } from "@/components/leaderboard/prize-card";
 import { FIRST_WEEK_SLUG } from "@/lib/bingo/first-week";
+import { joinCtaLabel } from "@/lib/bingo/stake-gate";
+import { useStakeRules } from "@/hooks/use-stake-rules";
 
 
 /** Once per visit: the "come back tomorrow" line, then it goes away. */
@@ -68,6 +70,7 @@ export function BingoPageClient({ slug }: { slug: string }) {
   const router = useRouter();
   const proveOnOpen = useSearchParams().get("prove") === "1";
   const { address } = useAuth();
+  const { rules: stakeRules, loading: stakeRulesLoading } = useStakeRules(address);
   const { bingo, setBingo, loading, error, reload } = useBingo(slug);
   const rolling = bingo?.enrollment === "rolling";
   const board = useBingoBoard(rolling ? { slug } : bingo?.cycle?.id);
@@ -243,7 +246,6 @@ export function BingoPageClient({ slug }: { slug: string }) {
 
   const c = bingo.cycle;
   const complete = me != null && me.requiredFilled >= required;
-  const minStake = Math.min(...bingo.tiers.map((t) => t.stake));
   const showBoard = board.cards.length > 0;
 
   // G$ per photo needs a one-time face check — say so while it can still pay off.
@@ -424,8 +426,8 @@ export function BingoPageClient({ slug }: { slug: string }) {
 
       {bingo.joinable && !me ? (
         <div className="fixed inset-x-0 z-40 mx-auto max-w-3xl px-5 lg:left-[var(--desktop-sidebar-w)]" style={{ bottom: "max(env(safe-area-inset-bottom, 0px), 24px)", right: "var(--desktop-rail-w, 0px)" }}>
-          <GameButton variant="yellow" full size="lg" onClick={() => requireAuth(() => setJoinOpen(true))}>
-            {rolling ? (me ? `Start a fresh card · ${fmtG(minStake)} G$` : `Start · ${fmtG(minStake)} G$`) : `Join · from ${fmtG(minStake)} G$`}
+          <GameButton variant="yellow" full size="lg" disabled={!!address && stakeRulesLoading} onClick={() => requireAuth(() => setJoinOpen(true))}>
+            {address && stakeRulesLoading ? "Checking this card…" : joinCtaLabel(bingo, stakeRules, { alreadyPlaying: !!me })}
           </GameButton>
         </div>
       ) : null}
