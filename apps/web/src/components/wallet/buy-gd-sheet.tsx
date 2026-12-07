@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type ButtonHTMLAttributes } from "react";
 import { useBalance } from "wagmi";
 import { formatUnits, parseUnits } from "viem";
-import { Loader2, ShoppingBag } from "lucide-react";
+import { ChevronDown, Loader2, ShoppingBag } from "lucide-react";
 import { ResponsiveSheet } from "@/components/ui/responsive-sheet";
 import { useAuth } from "@/hooks/use-auth";
 import { useTokenApproval } from "@/hooks/use-token-approval";
@@ -21,6 +21,7 @@ import {
   quoteBuyGd,
   quoteCeloToUsdt,
   spendableBalance,
+  spendableWei,
   swapBuyGdArgs,
 } from "@/lib/buy-gd";
 import { Segmented, gameButtonClass } from "@/components/ds";
@@ -35,7 +36,9 @@ type BuyGdTab = "buy" | "out";
 const k = (n: number) =>
   n >= 1_000_000 ? `${(n / 1_000_000).toFixed(n % 1_000_000 ? 2 : 0)}M` : n >= 10_000 ? `${(n / 1000).toFixed(n % 1000 ? 1 : 0)}k` : Math.floor(n).toLocaleString("en-US");
 
-function useCeloTokenBalance(token?: `0x${string}`) {
+type PayBal = { value: bigint; formatted: string; refetch: () => Promise<unknown> };
+
+function useCeloTokenBalance(token?: `0x${string}`): PayBal {
   const { address } = useAuth();
   const { data, refetch } = useBalance({
     address,
@@ -43,39 +46,35 @@ function useCeloTokenBalance(token?: `0x${string}`) {
     chainId: CELO_MAINNET_ID,
     query: { enabled: !!address },
   });
-  return { formatted: data?.formatted ?? "0", refetch };
+  return { value: data?.value ?? 0n, formatted: data?.formatted ?? "0", refetch };
 }
 
-function useNativeCeloBalance() {
+function useNativeCeloBalance(): PayBal {
   const { address } = useAuth();
   const { data, refetch } = useBalance({
     address,
     chainId: CELO_MAINNET_ID,
     query: { enabled: !!address },
   });
-  return { formatted: data?.formatted ?? "0", refetch };
+  return { value: data?.value ?? 0n, formatted: data?.formatted ?? "0", refetch };
 }
 
-function usePayBalances() {
+function usePayBalances(credit: { id: BuyGdTokenId; wei: bigint } | null) {
   // Native CELO (not the ERC-20 balanceOf) — that's what the rest of the app
   // shows, and what this wallet actually spends.
   const celo = useNativeCeloBalance();
-  const cusd = useCeloTokenBalance(buyGdToken("cusd").address);
   const usdt = useCeloTokenBalance(buyGdToken("usdt").address);
-  const usdc = useCeloTokenBalance(buyGdToken("usdc").address);
-  const byId: Record<BuyGdTokenId, { formatted: string; refetch: () => void }> = {
-    celo,
-    cusd,
-    usdt,
-    usdc,
+  const byId: Record<BuyGdTokenId, PayBal> = { celo, usdt };
+  const weiOf = (id: BuyGdTokenId) => {
+    const live = byId[id].value;
+    if (credit?.id === id && credit.wei > live) return credit.wei;
+    return live;
   };
   return {
-    of: (id: BuyGdTokenId) => Number(byId[id].formatted) || 0,
-    refetchAll: () => {
-      void celo.refetch();
-      void cusd.refetch();
-      void usdt.refetch();
-      void usdc.refetch();
+    of: (id: BuyGdTokenId) => Number(formatUnits(weiOf(id), buyGdToken(id).decimals)) || 0,
+    weiOf,
+    refetchAll: async () => {
+      await Promise.all([celo.refetch(), usdt.refetch()]);
     },
   };
 }
@@ -91,7 +90,8 @@ export function BuyGdSheet({
   onSend?: () => void;
 }) {
   const { address } = useAuth();
-  const balances = usePayBalances();
+  const [credit, setCredit] = useState<{ id: BuyGdTokenId; wei: bigint } | null>(null);
+  const balances = usePayBalances(credit);
   const { writeContractAsync } = useUnifiedWriteContract();
   const [tab, setTab] = useState<BuyGdTab>("buy");
   const [sendOpen, setSendOpen] = useState(false);
@@ -108,29 +108,36 @@ export function BuyGdSheet({
   const [bought, setBought] = useState(0);
   const [gotUsdt, setGotUsdt] = useState(0);
   const [outcome, setOutcome] = useState<"gd" | "usdt" | null>(null);
+  const [awaitingUsdt, setAwaitingUsdt] = useState(false);
 
-  const amount = raw === "" || !/^\d*\.?\d*$/.test(raw) ? 0 : Number(raw);
-  const balance = balances.of(tokenId);
-  const spendable = spendableBalance(token, balance);
+  const weiIn = parseRaw(raw, token.decimals);
+  const amount = Number(formatUnits(weiIn, token.decimals)) || 0;
+  const balanceWei = balances.weiOf(tokenId);
+  const spendableWeiVal = spendableWei(token, balanceWei);
+  const balance = Number(formatUnits(balanceWei, token.decimals)) || 0;
+  const spendable = Number(formatUnits(spendableWeiVal, token.decimals)) || 0;
   const busy = step === "approving" || step === "swapping";
   const payingCelo = token.id === "celo";
   const usdtOut = payingCelo && quote ? Number(formatUnits(quote.amountOut, 6)) : 0;
   const gdOut = !payingCelo && quote ? Number(formatUnits(quote.amountOut, 18)) : 0;
-
-  const celoBal = balances.of("celo");
-  const cusdBal = balances.of("cusd");
-  const usdtBal = balances.of("usdt");
-  const usdcBal = balances.of("usdc");
+  const usdtWei = balances.weiOf("usdt");
+  const usdtLanding = token.id === "usdt" && awaitingUsdt && spendableWeiVal <= 0n;
 
   const pickToken = (id: BuyGdTokenId) => {
     picked.current = true;
     setTokenId(id);
+    setRaw("");
+    setQuote(null);
+    setQuoteError(null);
     setFormError(null);
+    void balances.refetchAll();
   };
 
   useEffect(() => {
     if (!open) {
       picked.current = false;
+      setCredit(null);
+      setAwaitingUsdt(false);
       return;
     }
     setFormError(null);
@@ -140,15 +147,10 @@ export function BuyGdSheet({
     setTab("buy");
   }, [open]);
 
-  // Only auto-pick before they tap. Tapping CELO must stick — this used to
-  // snap back to USDm when CELO's balance hadn't loaded yet.
   useEffect(() => {
-    if (!open || picked.current) return;
-    const byId = { celo: celoBal, cusd: cusdBal, usdt: usdtBal, usdc: usdcBal };
-    const held = BUY_GD_TOKENS.filter((t) => spendableBalance(t, byId[t.id]) > 0).map((t) => t.id);
-    if (held.length === 0) return;
-    setTokenId(held.includes("celo") ? "celo" : held[0]);
-  }, [open, celoBal, cusdBal, usdtBal, usdcBal]);
+    if (!awaitingUsdt) return;
+    if (usdtWei > 0n) setAwaitingUsdt(false);
+  }, [awaitingUsdt, usdtWei]);
 
   const sendOut = () => {
     if (onSend) {
@@ -171,7 +173,7 @@ export function BuyGdSheet({
     setQuoting(true);
     setQuoteError(null);
     const t = window.setTimeout(() => {
-      const wei = parseUnits(String(amount), token.decimals);
+      const wei = parseRaw(raw, token.decimals);
       const next = token.id === "celo" ? quoteCeloToUsdt(wei) : quoteBuyGd(token, wei);
       next
         .then((q) => {
@@ -197,23 +199,27 @@ export function BuyGdSheet({
       cancelled = true;
       window.clearTimeout(t);
     };
-  }, [open, amount, token]);
+  }, [open, raw, token]);
 
   const run = async () => {
     if (!address) {
       setFormError("You're not signed in. Sign in, then buy G$.");
       return;
     }
-    if (!(amount > 0)) {
+    if (weiIn <= 0n) {
       setFormError("Enter how much you want to spend.");
       return;
     }
-    if (amount > spendable || spendable <= 0) {
-      setFormError(missingPayTokenMessage(token, balances.of) ?? (
-        token.reserveForGas
-          ? `Keep ${BUY_GAS} CELO for gas. You can spend up to ${trim(spendable)} CELO.`
-          : `You only have ${trim(balance)} ${token.symbol} in this wallet. Enter a smaller amount, or pick a token you hold.`
-      ));
+    if (spendableWeiVal <= 0n || weiIn > spendableWeiVal) {
+      setFormError(
+        usdtLanding
+          ? "Your USDT is still landing. Wait a second, then pick USDT and tap Max."
+          : missingPayTokenMessage(token, balances.of) ?? (
+            token.reserveForGas
+              ? `Keep ${BUY_GAS} CELO for gas. You can spend up to ${trim(spendable)} CELO.`
+              : `You only have ${trim(balance)} ${token.symbol} in this wallet. Enter a smaller amount, or pick a token you hold.`
+          ),
+      );
       return;
     }
     if (!quote || quote.amountOut <= 0n) {
@@ -224,7 +230,6 @@ export function BuyGdSheet({
     }
     setFormError(null);
     try {
-      const wei = parseUnits(String(amount), token.decimals);
       if (approval.needsApproval(amount)) {
         setStep("approving");
         await approval.approve(amount);
@@ -233,7 +238,7 @@ export function BuyGdSheet({
       const minOut = minAmountOut(quote.amountOut);
       const call = swapBuyGdArgs({
         token,
-        amountIn: wei,
+        amountIn: weiIn > spendableWeiVal ? spendableWeiVal : weiIn,
         minOut,
         recipient: address as `0x${string}`,
         path: quote.path,
@@ -248,17 +253,21 @@ export function BuyGdSheet({
       await waitForMined(hash, "The swap didn't go through. Nothing was taken — try again.");
       setRaw("");
       setQuote(null);
-      setStep("done");
       if (payingCelo) {
-        setGotUsdt(usdtOut);
+        setCredit({ id: "usdt", wei: minOut });
+        setAwaitingUsdt(true);
+        setGotUsdt(Number(formatUnits(minOut, 6)) || usdtOut);
         setOutcome("usdt");
-        showAppToast(`Swapped to about ${trim(usdtOut)} USDT. Now buy G$ with it.`);
+        setStep("done");
+        showAppToast(`Swapped to about ${trim(usdtOut)} USDT. Pick USDT when you're ready to buy G$.`);
       } else {
+        setCredit(null);
         setBought(gdOut);
         setOutcome("gd");
+        setStep("done");
         showAppToast(`Bought about ${k(gdOut)} G$. It's in your wallet.`);
       }
-      balances.refetchAll();
+      await balances.refetchAll();
     } catch (e) {
       const mapped = explainBuyGdError(e instanceof Error ? e.message : String(e));
       const text = /not enough of that token/i.test(mapped)
@@ -304,19 +313,21 @@ export function BuyGdSheet({
       ) : step === "done" && outcome === "usdt" ? (
         <>
           <p className="m-0 text-[16px] font-extrabold">About {trim(gotUsdt)} USDT is in your wallet.</p>
-          <p className="m-0 text-[13px] font-semibold text-muted-foreground">Now buy G$ with that USDT. Direct CELO to G$ pays a worse rate.</p>
+          <p className="m-0 text-[13px] font-semibold text-muted-foreground">
+            Pick USDT from the list when you want to buy G$, or close and come back later. Don&apos;t swap CELO straight to G$.
+          </p>
           <button
             type="button"
             onClick={() => {
-              pickToken("usdt");
               setStep("idle");
               setOutcome(null);
               setRaw("");
               setFormError(null);
+              void balances.refetchAll();
             }}
             className="press-edge flex h-12 w-full items-center justify-center rounded-2xl bg-green text-[14px] font-extrabold uppercase text-white shadow-[0_3px_0_#1d8a52]"
           >
-            Buy G$ with USDT
+            Continue
           </button>
           <button type="button" onClick={() => onOpenChange(false)} className="h-10 text-[13px] font-bold text-muted-foreground">
             Later
@@ -353,29 +364,25 @@ export function BuyGdSheet({
               Don&apos;t swap CELO straight to G$. That pool is thin — you get a much worse rate and lose value. Swap to USDT first, then buy G$.
             </p>
           ) : null}
-          <div className="grid grid-cols-4 gap-2">
-            {BUY_GD_TOKENS.map((t) => {
-              const have = spendableBalance(t, balances.of(t.id));
-              return (
-              <button
-                key={t.id}
-                type="button"
+          <label className="block">
+            <span className="label-mono text-[10px] text-muted-foreground">You pay with</span>
+            <div className="relative mt-1">
+              <select
+                aria-label="Token to spend"
                 disabled={busy}
-                onClick={() => pickToken(t.id)}
-                className={cn(
-                  "flex h-14 flex-col items-center justify-center rounded-2xl text-[11px] font-extrabold disabled:opacity-40",
-                  t.id === tokenId ? "bg-ink text-white" : "bg-well text-ink",
-                  have <= 0 && t.id !== tokenId ? "opacity-50" : "",
-                )}
+                value={tokenId}
+                onChange={(e) => pickToken(e.target.value as BuyGdTokenId)}
+                className="h-12 w-full appearance-none rounded-2xl border-2 border-ink bg-paper px-3 pr-10 text-[16px] font-extrabold outline-none disabled:opacity-40"
               >
-                {t.symbol}
-                <span className={cn("text-[10px] font-bold", t.id === tokenId ? "text-white/80" : "text-muted-foreground")}>
-                  {trim(balances.of(t.id))}
-                </span>
-              </button>
-              );
-            })}
-          </div>
+                {BUY_GD_TOKENS.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.symbol} · {trim(balances.of(t.id))}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-5 w-5 -translate-y-1/2 text-ink" strokeWidth={2.4} />
+            </div>
+          </label>
           <p className="m-0 text-[12px] font-semibold text-muted-foreground">
             You have {trim(balance)} {token.symbol} in this wallet
             {token.reserveForGas ? ` · keep ${BUY_GAS} CELO for gas` : ""}
@@ -400,9 +407,9 @@ export function BuyGdSheet({
           </label>
           <button
             type="button"
-            disabled={busy || spendable <= 0}
+            disabled={busy || spendableWeiVal <= 0n}
             onClick={() => {
-              setRaw(trimFloor(spendable, token.decimals));
+              setRaw(formatMax(spendableWeiVal, token.decimals));
               setFormError(null);
             }}
             className="self-start rounded-full bg-ink px-2.5 py-1 text-[11px] font-extrabold text-white disabled:opacity-40"
@@ -422,14 +429,16 @@ export function BuyGdSheet({
           </p>
           {formError || quoteError ? (
             <p className="m-0 text-center text-[12px] font-bold text-orange">{formError ?? quoteError}</p>
-          ) : amount > spendable && amount > 0 ? (
+          ) : usdtLanding ? (
+            <p className="m-0 text-center text-[12px] font-bold text-orange">Your USDT is still landing. Wait a second, then tap Max.</p>
+          ) : weiIn > spendableWeiVal && weiIn > 0n ? (
             <p className="m-0 text-center text-[12px] font-bold text-orange">
               {missingPayTokenMessage(token, balances.of) ??
                 (token.reserveForGas
                   ? `Keep ${BUY_GAS} CELO for gas. You can spend up to ${trim(spendable)} CELO.`
                   : `You only have ${trim(balance)} ${token.symbol} in this wallet.`)}
             </p>
-          ) : spendable <= 0 ? (
+          ) : spendableWeiVal <= 0n ? (
             <p className="m-0 text-center text-[12px] font-bold text-orange">
               {missingPayTokenMessage(token, balances.of) ?? `You don't have ${token.symbol} in this wallet.`}
             </p>
@@ -438,7 +447,7 @@ export function BuyGdSheet({
           )}
           <button
             type="button"
-            disabled={busy || !(amount > 0) || amount > spendable || quoting || !quote}
+            disabled={busy || weiIn <= 0n || weiIn > spendableWeiVal || quoting || !quote || usdtLanding}
             onClick={() => void run()}
             className="press-edge flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-green text-[14px] font-extrabold uppercase text-white shadow-[0_3px_0_#1d8a52] disabled:opacity-70"
           >
@@ -483,14 +492,20 @@ function trim(n: number) {
   return s;
 }
 
-/** Floor so Max never spends more than the wallet has (toFixed rounds up). */
-function trimFloor(n: number, decimals: number) {
-  if (!Number.isFinite(n) || n <= 0) return "0";
-  const places = Math.min(Math.max(decimals, 0), 8);
-  const f = 10 ** places;
-  const floored = Math.floor(n * f) / f;
-  if (floored <= 0) return "0";
-  return trim(floored);
+function parseRaw(raw: string, decimals: number): bigint {
+  const cleaned = raw.replace(/\.$/, "");
+  if (!cleaned || cleaned === ".") return 0n;
+  try {
+    return parseUnits(cleaned, decimals);
+  } catch {
+    return 0n;
+  }
+}
+
+function formatMax(wei: bigint, decimals: number): string {
+  if (wei <= 0n) return "0";
+  const s = formatUnits(wei, decimals);
+  return s.includes(".") ? s.replace(/\.?0+$/, "") : s;
 }
 
 export function BuyGdButton({
