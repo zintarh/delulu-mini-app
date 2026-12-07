@@ -4,7 +4,7 @@ import { useWaitForTransactionReceipt, useReadContract, useChainId } from "wagmi
 import { waitForMined } from "@/lib/wallet/send-contract";
 import { useState } from "react";
 import { maxUint256 } from "viem";
-import { getDeluluContractAddress } from "@/lib/constant";
+import { CELO_MAINNET_ID, getDeluluContractAddress } from "@/lib/constant";
 import { useAuth } from "@/hooks/use-auth";
 import { useUnifiedWriteContract } from "@/hooks/use-unified-write-contract";
 import { useTokenMetadata } from "@/hooks/use-token-metadata";
@@ -62,6 +62,7 @@ export function useTokenApproval(tokenAddress: string | undefined, spenderAddres
     abi: ERC20_ABI,
     functionName: "allowance",
     args: address && token ? [address, contractAddress] : undefined,
+    chainId: CELO_MAINNET_ID,
     query: { enabled: !!token && !!address },
   });
 
