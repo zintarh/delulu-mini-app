@@ -240,7 +240,15 @@ export function BingoProofSheet({
               <img src={preview} alt="" className="aspect-square w-40 animate-[bingo-fill_.7s_cubic-bezier(.34,1.56,.64,1)_both] rounded-2xl object-cover" />
             ) : null}
             <p className="font-display text-2xl font-extrabold uppercase">Square filled</p>
-            {square && !square.bonus ? <ProofRewardRow /> : null}
+            {square && !square.bonus ? (
+              <ProofRewardRow
+                onTopUp={() => {
+                  // The card's top-up sheet opens on #top-up (components/bingo/boost-card.tsx).
+                  onOpenChange(false);
+                  window.location.hash = "top-up";
+                }}
+              />
+            ) : null}
             {square?.bonus ? <p className="m-0 text-[13px] font-bold text-green-edge">+ bonus points</p> : null}
             {nextStep && !comeBackTomorrowNote(nextStep) ? (
               <NextStepCard

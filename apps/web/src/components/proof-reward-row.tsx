@@ -58,7 +58,7 @@ function Shell({
  * proof unlocked one), or why it didn't earn. Only states real outcomes from
  * the Rewards Engine; shows nothing when there's no reward request.
  */
-export function ProofRewardRow() {
+export function ProofRewardRow({ onTopUp }: { onTopUp?: () => void } = {}) {
   const openedAt = useRef(Date.now());
   const current = useProofRewardStore((s) => s.current);
   const faceCheck = useFaceCheckOptional();
@@ -103,20 +103,26 @@ export function ProofRewardRow() {
   if (r.status !== "processed") return null;
 
   // Held until a move today (lib/rewards/move-gate.ts): say what unlocks it, with the way to do it.
+  // A card that can still be topped up unlocks only with a top-up; a cheer only where there's nothing to top up.
   if (r.daily.result === "locked") {
+    const topUp = r.daily.unlockBy !== "cheer";
+    const btn = "press-edge shrink-0 rounded-xl border-2 border-ink bg-ink px-3 py-1.5 text-xs font-bold text-white no-underline";
     return (
       <Shell
         tone="yellow"
         art={<Lock className="h-5 w-5 text-ink" aria-hidden="true" />}
         title={`+${fmt(r.daily.amount)} G$ waiting`}
-        sub="Top up this card or cheer someone today to unlock"
+        sub={topUp ? "Top up this card today to unlock" : "Cheer someone today to unlock"}
         action={
-          <Link
-            href="#players"
-            className="press-edge shrink-0 rounded-xl border-2 border-ink bg-ink px-3 py-1.5 text-xs font-bold text-white no-underline"
-          >
-            Cheer
-          </Link>
+          topUp && onTopUp ? (
+            <button type="button" onClick={onTopUp} className={btn}>
+              Top up
+            </button>
+          ) : (
+            <Link href={topUp ? "/home" : "#players"} className={btn}>
+              {topUp ? "Top up" : "Cheer"}
+            </Link>
+          )
         }
       />
     );

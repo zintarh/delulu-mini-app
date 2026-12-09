@@ -4,8 +4,11 @@
  * Every player's daily proof cashback on a card is held until they make a
  * move that Lagos day (no newcomer exemption: everyone gets ~100 G$ a day
  * from their GoodDollar claim, enough for a move):
- *   - a top-up (Daily Boost) on THAT card unlocks that card, or
- *   - each cheer unlocks one locked card (the oldest).
+ *   - a top-up (Daily Boost) on THAT card unlocks that card;
+ *   - a cheer unlocks only cashback that can't be topped up (9 Dec 2026): a
+ *     Forfeit goal with no card, or a card on its last day (nothing left to
+ *     top up). Cheers can go to a friend's card, so they no longer unlock
+ *     cards: top-ups are the move we want.
  * A move counts from 100 G$ for new players, 500 G$ for everyone else (MOVE_MIN_G).
  * A move made earlier the same day counts when the proof lands.
  * Still locked at midnight Lagos → never sent; the G$ stays in the pot.
@@ -30,7 +33,11 @@ async function minMoveFor(admin: Admin, wallet: string): Promise<number> {
 const SETTING_KEY = "cashback_move_gate";
 const DAY_MS = 86_400_000;
 
-export type MoveLock = { day: string; attemptId: string | null; expired?: boolean };
+/** topUp: the card can still be topped up, so only a top-up unlocks it. Missing on rows held before 9 Dec (a cheer still unlocks those). */
+export type MoveLock = { day: string; attemptId: string | null; topUp?: boolean; expired?: boolean };
+/** What unlocks a held cashback: a top-up on its card, or (no card / nothing left to top up) a cheer. */
+export type UnlockBy = "top_up" | "cheer";
+const unlockByOf = (lock: MoveLock): UnlockBy => (lock.attemptId && lock.topUp ? "top_up" : "cheer");
 export type MoveUnlock = { kind: "boost" | "cheer"; ref: string; at: string };
 
 /** Lagos calendar day "YYYY-MM-DD". */
@@ -63,6 +70,26 @@ async function attemptForGoal(admin: Admin, goalKind: string, goalRef: string): 
   if (goal?.on_chain_commitment_id == null) return null;
   const { data } = await admin.from("bingo_attempts").select("id").eq("forfeit_commitment_id", goal.on_chain_commitment_id).maybeSingle();
   return (data?.id as string | undefined) ?? null;
+}
+
+/**
+ * Can this card still be topped up? Money cards with an on-chain commitment,
+ * still running, with a day left after this proof (same rule as the top-up
+ * button in lib/bingo/read.ts). Unsure → false, so a cheer can still unlock
+ * it: held cashback must never be a dead end.
+ */
+async function canTopUp(admin: Admin, attemptId: string): Promise<boolean> {
+  const { data } = await admin
+    .from("bingo_attempts")
+    .select("forfeit_commitment_id, stake_amount, required_filled, status, ends_at, bingo_campaigns!inner(duration_days)")
+    .eq("id", attemptId)
+    .maybeSingle();
+  if (!data || data.forfeit_commitment_id == null || !(Number(data.stake_amount) > 0)) return false;
+  if (data.status !== "active" || Date.parse(String(data.ends_at)) <= Date.now()) return false;
+  const c = data.bingo_campaigns as unknown as { duration_days: number } | { duration_days: number }[];
+  const days = Number((Array.isArray(c) ? c[0] : c)?.duration_days ?? 0);
+  // +1 for this proof, which may not be counted yet.
+  return Number(data.required_filled ?? 0) + 1 < days;
 }
 
 async function boostedToday(admin: Admin, wallet: string, attemptId: string, day: string, min: number): Promise<string | null> {
@@ -109,7 +136,8 @@ async function mergeMetadata(admin: Admin, id: string, patch: (m: Record<string,
 
 /**
  * Decide a just-reserved daily proof reward: send it (gate off, or a
- * move already made today) or hold it until a move. Returns true when held.
+ * move already made today) or hold it until a move. Returns what unlocks it
+ * when held, null when it pays now.
  * A row already decided (locked, unlocked or sent) keeps its decision.
  */
 export async function gateDailyReward(
@@ -118,39 +146,43 @@ export async function gateDailyReward(
   proof: { wallet: string; goalKind: string; goalRef: string },
   day: string,
   opts: { fresh: boolean },
-): Promise<boolean> {
-  if (payout.status !== "pending" && payout.status !== "failed") return false;
+): Promise<UnlockBy | null> {
+  if (payout.status !== "pending" && payout.status !== "failed") return null;
   const { data: row } = await admin.from("reward_payouts").select("metadata").eq("id", payout.id).maybeSingle();
   const meta = (row?.metadata ?? {}) as { moveLock?: MoveLock; moveUnlock?: MoveUnlock; moveGate?: string };
-  if (meta.moveLock) return true;
-  if (meta.moveUnlock || meta.moveGate) return false;
+  if (meta.moveLock) return unlockByOf(meta.moveLock);
+  if (meta.moveUnlock || meta.moveGate) return null;
   // Only a row created just now for today's proof can be newly held; anything older was already owed.
-  if (!opts.fresh) return false;
+  if (!opts.fresh) return null;
 
   const wallet = proof.wallet.toLowerCase();
   if (!(await isMoveGateOn(admin))) {
     await mergeMetadata(admin, payout.id, (m) => ({ ...m, moveGate: "off" }));
-    return false;
+    return null;
   }
   const attemptId = await attemptForGoal(admin, proof.goalKind, proof.goalRef);
+  const topUp = attemptId ? await canTopUp(admin, attemptId) : false;
   const min = await minMoveFor(admin, wallet);
   const boost = attemptId ? await boostedToday(admin, wallet, attemptId, day, min) : null;
-  const cheer = boost ? null : await unusedCheer(admin, wallet, day, min);
+  // A card that can be topped up only unlocks with a top-up; a cheer counts only where there's nothing to top up.
+  const cheer = boost || topUp ? null : await unusedCheer(admin, wallet, day, min);
   if (boost || cheer) {
     const unlock: MoveUnlock = { kind: boost ? "boost" : "cheer", ref: (boost ?? cheer)!, at: new Date().toISOString() };
     await mergeMetadata(admin, payout.id, (m) => ({ ...m, moveUnlock: unlock }));
-    return false;
+    return null;
   }
-  const lock: MoveLock = { day, attemptId };
+  const lock: MoveLock = { day, attemptId, topUp };
   await mergeMetadata(admin, payout.id, (m) => ({ ...m, moveLock: lock }));
-  return true;
+  return unlockByOf(lock);
 }
 
 // ── At move time ────────────────────────────────────────────────────────────
 
 /**
  * A move just landed: unlock today's held cashback and send it.
- * boost → that card's row; cheer → the oldest held row. Returns G$ unlocked.
+ * boost → that card's row; cheer → the oldest held row that can't be topped
+ * up (no card, a card with nothing left to top up, or held before 9 Dec).
+ * Returns G$ unlocked.
  */
 export async function unlockForMove(
   admin: Admin,
@@ -170,6 +202,7 @@ export async function unlockForMove(
     .in("status", ["pending", "failed"])
     .order("created_at", { ascending: true });
   if (move.kind === "boost") q = q.eq("metadata->moveLock->>attemptId", move.attemptId);
+  else q = q.or("metadata->moveLock->>attemptId.is.null,metadata->moveLock->>topUp.is.null,metadata->moveLock->>topUp.eq.false");
   const { data: held } = await q.limit(5);
   if (move.kind === "cheer" && held?.length) {
     // This cheer may already have unlocked a card (a retried request).
@@ -226,7 +259,10 @@ export async function expireMoveLocks(admin: Admin): Promise<{ expired: number; 
 export const MOVE_EXPIRED_NOTE = "Not unlocked by a move that day — stayed in the pot. Never sent.";
 
 /** Today's held cashback for a wallet, for the Home banner and the proof card. */
-export async function heldCashback(admin: Admin, wallet: string): Promise<{ total: number; cards: { payoutId: string; attemptId: string | null; amount: number }[] }> {
+export async function heldCashback(
+  admin: Admin,
+  wallet: string,
+): Promise<{ total: number; cards: { payoutId: string; attemptId: string | null; amount: number; unlockBy: UnlockBy }[] }> {
   const { data } = await admin
     .from("reward_payouts")
     .select("id, amount, metadata")
@@ -236,6 +272,9 @@ export async function heldCashback(admin: Admin, wallet: string): Promise<{ tota
     .is("metadata->moveLock->>expired", null)
     .in("status", ["pending", "failed"])
     .order("created_at", { ascending: true });
-  const cards = (data ?? []).map((r) => ({ payoutId: String(r.id), attemptId: ((r.metadata as { moveLock?: MoveLock }).moveLock?.attemptId ?? null) as string | null, amount: Number(r.amount) }));
+  const cards = (data ?? []).map((r) => {
+    const lock = (r.metadata as { moveLock: MoveLock }).moveLock;
+    return { payoutId: String(r.id), attemptId: lock.attemptId ?? null, amount: Number(r.amount), unlockBy: unlockByOf(lock) };
+  });
   return { total: cards.reduce((n, c) => n + c.amount, 0), cards };
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { parseUnits } from "viem";
 import { useChainId } from "wagmi";
@@ -84,6 +84,24 @@ export function BoostCard({
   const [lastRanked, setLastRanked] = useState(false);
   const [lastCapped, setLastCapped] = useState(false);
   const [remainingToday, setRemainingToday] = useState<number | null>(null);
+
+  const canOpen = !!boost && !ended && boost.openSlot != null;
+  // "#top-up" opens this sheet: from the held-cashback card after a proof, or the Home banner's link.
+  useEffect(() => {
+    if (!canOpen) return;
+    const openFromHash = () => {
+      if (window.location.hash !== "#top-up") return;
+      window.history.replaceState(null, "", window.location.pathname + window.location.search);
+      setRemainingToday(null);
+      setFormError(null);
+      if (weekLive) setRaw((r) => r || String(MOVEMENT.minG));
+      // Let a closing sheet finish first.
+      window.setTimeout(() => setOpen(true), 250);
+    };
+    openFromHash();
+    window.addEventListener("hashchange", openFromHash);
+    return () => window.removeEventListener("hashchange", openFromHash);
+  }, [canOpen, weekLive]);
 
   if (!boost || ended || boost.openSlot == null) return null;
 

@@ -6,9 +6,9 @@ import { heldCashback } from "@/lib/rewards/move-gate";
 
 export const dynamic = "force-dynamic";
 
-export type HeldCashbackDto = { total: number; cards: { amount: number; slug: string | null; title: string | null }[] };
+export type HeldCashbackDto = { total: number; cards: { amount: number; slug: string | null; title: string | null; unlockBy: "top_up" | "cheer" }[] };
 
-/** GET /api/rewards/held?address=0x… — today's proof cashback waiting for a move (top-up or cheer). */
+/** GET /api/rewards/held?address=0x… — today's proof cashback waiting for a move (a top-up on the card; a cheer where there's nothing to top up). */
 export async function GET(request: NextRequest) {
   const raw = request.nextUrl.searchParams.get("address")?.trim() ?? "";
   if (!isAddress(raw)) return NextResponse.json({ error: "Valid address is required" }, { status: 400 });
@@ -33,7 +33,7 @@ export async function GET(request: NextRequest) {
   );
   const body: HeldCashbackDto = {
     total: held.total,
-    cards: held.cards.map((c) => ({ amount: c.amount, slug: c.attemptId ? byId.get(c.attemptId)?.slug ?? null : null, title: c.attemptId ? byId.get(c.attemptId)?.title ?? null : null })),
+    cards: held.cards.map((c) => ({ amount: c.amount, slug: c.attemptId ? byId.get(c.attemptId)?.slug ?? null : null, title: c.attemptId ? byId.get(c.attemptId)?.title ?? null : null, unlockBy: c.unlockBy })),
   };
   return NextResponse.json(body);
 }

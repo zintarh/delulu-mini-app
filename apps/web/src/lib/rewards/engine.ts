@@ -21,7 +21,7 @@ import { isGoodDollarVerified } from "@/lib/referral/verify-identity";
 import { loadRewardsConfig } from "@/lib/rewards/config";
 import { takeSpotFromSmallerBingo } from "@/lib/rewards/spots";
 import { processPayout, reserveReward, type PayoutStatus } from "@/lib/rewards/ledger";
-import { gateDailyReward, lagosDay } from "@/lib/rewards/move-gate";
+import { gateDailyReward, lagosDay, type UnlockBy } from "@/lib/rewards/move-gate";
 import {
   addDays,
   campaignCompletionDedupeKey,
@@ -59,7 +59,7 @@ const publicClient = createPublicClient({ chain: celo, transport: celoTransport(
 export type RewardOutcome =
   | { result: "paid" | "in_flight" | "queued" | "failed"; amount: number; payoutStatus: PayoutStatus }
   /** Proof cashback held until the player tops up this card or cheers someone today (lib/rewards/move-gate.ts). */
-  | { result: "locked"; amount: number; payoutStatus: PayoutStatus }
+  | { result: "locked"; amount: number; payoutStatus: PayoutStatus; unlockBy?: UnlockBy }
   | {
       result: "daily_limit" | "goal_released" | "same_habit" | "not_reached" | "not_complete" | "no_tier" | "legacy" | "disabled";
     }
@@ -414,12 +414,12 @@ async function evaluateDaily(
   if (res.outcome === "reserved" || res.outcome === "exists") {
     // Only new cashback for today's proof is gated; a retry or a sweep of an older day pays as before.
     const gateable = res.outcome === "reserved" || (res.outcome === "exists" && day === lagosDay());
-    const held = !gateable ? false : await gateDailyReward(admin, { id: res.payout_id!, status: res.status ?? "pending" }, proof, day, { fresh: res.outcome === "reserved" && day === lagosDay() }).catch((e) => {
+    const held = !gateable ? null : await gateDailyReward(admin, { id: res.payout_id!, status: res.status ?? "pending" }, proof, day, { fresh: res.outcome === "reserved" && day === lagosDay() }).catch((e) => {
       // A broken gate check must never cost a player their cashback.
       console.error("[rewards] move gate failed, paying", e);
-      return false;
+      return null;
     });
-    if (held) return { result: "locked", amount, payoutStatus: res.status ?? "pending" };
+    if (held) return { result: "locked", amount, payoutStatus: res.status ?? "pending", unlockBy: held };
     return pay(admin, res.payout_id!, amount, res.status ?? "pending", deadline);
   }
   if (res.outcome === "goal_limit") return { result: "goal_limit", freeOn: await slotFreeOn(admin, proof.wallet, day) };
