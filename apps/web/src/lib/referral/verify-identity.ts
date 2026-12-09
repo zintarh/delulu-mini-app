@@ -52,6 +52,20 @@ export async function isGoodDollarVerified(address: string): Promise<boolean> {
   }
 }
 
+/**
+ * Whitelisted on GoodDollar right now (face-verified and inside the current
+ * window), not just verified once. Cheers only go to these wallets. Fails
+ * closed: an RPC error counts as not whitelisted.
+ */
+export async function isWhitelistedNow(address: string): Promise<boolean> {
+  try {
+    return (await readIdentityStatus(publicClient, address)).state === "verified";
+  } catch (err) {
+    console.error("[identity] whitelist check failed", err);
+    return false;
+  }
+}
+
 type CallResult = { status: "success"; result: unknown } | { status: "failure" };
 
 /** One explicit multicall per chunk. Automatic readContract batching mixes in reverting rung probes and can mark strangers as verified. */

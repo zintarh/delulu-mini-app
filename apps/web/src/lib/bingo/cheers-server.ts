@@ -5,7 +5,7 @@ import { CELO_MAINNET_ID, getRewardVaultAddress } from "@/lib/constant";
 import { celo } from "viem/chains";
 import type { getSupabaseAdmin } from "@/lib/push/supabase";
 import { GOODDOLLAR_ADDRESSES } from "@/lib/constant";
-import { isGoodDollarVerified } from "@/lib/referral/verify-identity";
+import { isGoodDollarVerified, isWhitelistedNow } from "@/lib/referral/verify-identity";
 import { sendPushAndNotification } from "@/lib/push/notify-recipients";
 import { unlockForMove } from "@/lib/rewards/move-gate";
 import { loadStakeActivity } from "@/lib/season/activity";
@@ -32,7 +32,8 @@ export class CheerError extends Error {}
 /**
  * Records a cheer once RewardVault.cheer is on-chain (G$ goes to the vault,
  * the card owner is credited minus the pot cut). Direct wallet-to-wallet
- * transfers do not count. Rules: face-verified voters, not your own card,
+ * transfers do not count. Rules: face-verified voters, only to card owners
+ * whitelisted on GoodDollar right now (9 Dec 2026), not your own card,
  * one cheer per card per day, at least 100 G$, during a contest week or
  * G$ Movement Week.
  */
@@ -49,6 +50,8 @@ export async function recordCheer(admin: Admin, voter: string, attemptId: string
   if (to === from) throw new CheerError("You can't cheer your own card.");
   if (await arePhotosPrivate(admin, to)) throw new CheerError("This card is private — only public cards can be cheered.");
   if (!(await isGoodDollarVerified(from))) throw new CheerError("Verify once to cheer — it keeps the vote fair.");
+  // The cheer screen checks this before sending (cheerableCard); this stops one sent anyway from counting.
+  if (!(await isWhitelistedNow(to))) throw new CheerError("This player isn't verified on GoodDollar, so cheers to them don't count.");
 
   const day = lagosDay(Date.now());
   const { data: dup } = await admin.from("card_cheers").select("id").eq("attempt_id", attemptId).eq("from_wallet", from).eq("lagos_day", day).maybeSingle();
@@ -105,6 +108,12 @@ export async function recordCheer(admin: Admin, voter: string, attemptId: string
   } catch (err) {
     console.error("[cheers] notify failed", err);
   }
+}
+
+/** Can this card be cheered? Its owner must be whitelisted on GoodDollar right now. */
+export async function cheerableCard(admin: Admin, attemptId: string): Promise<boolean> {
+  const { data } = await admin.from("bingo_attempts").select("wallet").eq("id", attemptId).maybeSingle();
+  return !!data?.wallet && (await isWhitelistedNow(String(data.wallet)));
 }
 
 export type CheerBoardEntry = {

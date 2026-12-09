@@ -1,10 +1,19 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/push/supabase";
 import { requireAuthenticatedWallet, walletAuthErrorResponse } from "@/lib/auth/wallet-session";
-import { CheerError, recordCheer } from "@/lib/bingo/cheers-server";
+import { CheerError, cheerableCard, recordCheer } from "@/lib/bingo/cheers-server";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
+
+/** GET ?attemptId= — can this card be cheered (owner whitelisted on GoodDollar)? Checked before any G$ is sent. */
+export async function GET(request: NextRequest) {
+  const attemptId = request.nextUrl.searchParams.get("attemptId")?.trim() ?? "";
+  if (!attemptId) return NextResponse.json({ error: "attemptId is required" }, { status: 400 });
+  const admin = getSupabaseAdmin();
+  if (!admin) return NextResponse.json({ error: "DB unavailable" }, { status: 500 });
+  return NextResponse.json({ cheerable: await cheerableCard(admin, attemptId) });
+}
 
 /** POST { attemptId, txHash, amount } — count a cheer once RewardVault.cheer is on-chain. */
 export async function POST(request: NextRequest) {

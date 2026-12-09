@@ -99,6 +99,17 @@ export function CheerPanel({
 
   const mine = !!address && address.toLowerCase() === ownerWallet.toLowerCase();
   const already = contest?.cheeredToday.includes(attemptId);
+  // Only players whitelisted on GoodDollar can be cheered: checked before any G$ leaves the wallet.
+  const cheerable = useQuery({
+    queryKey: ["cheerable", attemptId],
+    enabled: !mine && !!contest?.live,
+    staleTime: 60_000,
+    queryFn: async (): Promise<boolean> => {
+      const res = await fetch(`/api/bingo/cheers?attemptId=${encodeURIComponent(attemptId)}`);
+      if (!res.ok) throw new Error("check failed");
+      return Boolean((await res.json()).cheerable);
+    },
+  });
   const score = contest?.scores[attemptId];
   const rank = contest ? contest.leaderboard.findIndex((e) => e.attemptId === attemptId) + 1 : 0;
   const ngn = (g: number) => (facts ? fmtNgn(g * facts.gdUsd * facts.ngnPerUsd) : null);
@@ -108,6 +119,12 @@ export function CheerPanel({
   const cheer = () =>
     requireAuth(async () => {
       setError(null);
+      // Fresh check right before sending: never send G$ to a player who can't be cheered.
+      const ok = await cheerable.refetch().then((r) => r.data === true).catch(() => false);
+      if (!ok) {
+        setError(cheerable.data === false ? "This player isn't verified on GoodDollar, so they can't be cheered." : "Couldn't check this player — try again.");
+        return;
+      }
       setStep("sending");
       let hash: `0x${string}`;
       try {
@@ -179,7 +196,22 @@ export function CheerPanel({
     );
   }
 
-  const busy = step !== "pick";
+  if (cheerable.data === false) {
+    return (
+      <div className="mt-3 flex flex-col items-center gap-1 rounded-2xl bg-yellow-soft px-3 py-4 text-center">
+        <Lulu size={56} mood="kept" />
+        <p className="m-0 text-[13px] font-bold">{ownerName} isn&apos;t verified on GoodDollar yet, so they can&apos;t be cheered.</p>
+        <Link
+          href="/explore"
+          className="press-edge mt-2 inline-flex h-10 items-center justify-center rounded-full bg-ink px-4 text-[12px] font-extrabold uppercase text-white no-underline shadow-[0_3px_0_#000]"
+        >
+          Cheer someone else
+        </Link>
+      </div>
+    );
+  }
+
+  const busy = step !== "pick" || cheerable.isLoading;
   return (
     <div className="mt-3 rounded-[22px] border-2 border-ink bg-white p-3.5 shadow-[0_3px_0_#000]">
       <div className="flex items-center gap-3">
