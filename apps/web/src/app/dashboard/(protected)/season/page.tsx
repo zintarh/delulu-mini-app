@@ -55,7 +55,7 @@ function PeriodTiles({ p }: { p: SeasonPeriod }) {
       <Tile
         label="G$ circulation"
         value={`${fmtG(p.gCirculation)} / ${fmtG(p.circulationTarget)}`}
-        sub={`${fmtG(p.gStaked)} staked · ${fmtG(p.gPaidOut)} paid out`}
+        sub={`${fmtG(p.gStaked)} staked · ${fmtG(p.gTopUps ?? 0)} top-ups · ${fmtG(p.gCheers ?? 0)} cheers · ${fmtG(p.gPaidOut)} paid out`}
         bar={<Bar value={p.gCirculation} target={p.circulationTarget} />}
       />
     </div>

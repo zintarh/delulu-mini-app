@@ -35,6 +35,10 @@ export type SeasonPeriod = {
   finishedFirstWeek: number;
   // G$ circulation
   gStaked: number;
+  /** Top-ups on running cards (bingo_boosts), in whole G$. */
+  gTopUps: number;
+  /** Cheers sent to friends' cards (card_cheers), counted once when sent. */
+  gCheers: number;
   gPaidOut: number;
   gCirculation: number;
   circulationTarget: number;
@@ -43,6 +47,17 @@ export type SeasonPeriod = {
 export type SeasonEpochReport = SeasonPeriod & { number: number; demoDay: string; weeks: SeasonPeriod[] };
 
 export type SeasonReport = { generatedAt: string; epochs: SeasonEpochReport[] };
+
+/** Every row since the season began, past PostgREST's 1,000-row page cap. */
+async function amountsSince(admin: Admin, table: "bingo_boosts" | "card_cheers", sinceIso: string): Promise<[number, number][]> {
+  const out: [number, number][] = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await admin.from(table).select("amount, created_at").gte("created_at", sinceIso).order("created_at").range(from, from + 999);
+    if (error) return out;
+    for (const r of data ?? []) out.push([Date.parse(String(r.created_at)), Number(r.amount ?? 0)]);
+    if ((data ?? []).length < 1000) return out;
+  }
+}
 
 const within = (ms: number, start: string, end: string) => ms >= Date.parse(start) && ms < Date.parse(end);
 
@@ -55,12 +70,14 @@ async function circulationTargets(admin: Admin): Promise<Map<number, number>> {
  * Everything the Season dashboard shows, from real records: profiles (sign-ups,
  * referred), referral credits (spots used), verified proofs on-chain + AI-approved
  * photos (retention, active), Bingo attempts (finishers), stakes on-chain and
- * payouts (G$ circulation = staked + paid out).
+ * payouts (G$ circulation = staked + top-ups + cheers + paid out). Top-ups and
+ * cheers go through the vault, not the subgraph's stake events, so they are read
+ * from bingo_boosts / card_cheers and never double counted.
  */
 export async function loadSeasonReport(admin: Admin, nowMs = Date.now()): Promise<SeasonReport> {
   const seasonStart = Date.parse(SEASON_EPOCHS[0].start);
   const sinceIso = new Date(seasonStart).toISOString();
-  const [activity, stakes, profiles, credits, rewards, referralPaid, streakPaid, gifts, attempts, targets] = await Promise.all([
+  const [activity, stakes, profiles, credits, rewards, referralPaid, streakPaid, gifts, attempts, targets, topUps, cheers] = await Promise.all([
     loadActivity(admin, seasonStart),
     fetchGStakesSince(Math.floor(seasonStart / 1000)).catch(() => [] as [number, number][]),
     admin.from("profiles").select("address, created_at, referred_by").gte("created_at", sinceIso).limit(50_000),
@@ -71,6 +88,8 @@ export async function loadSeasonReport(admin: Admin, nowMs = Date.now()): Promis
     admin.from("profiles").select("onboarding_gift_claimed_at").eq("onboarding_gift_status", "sent").gte("onboarding_gift_claimed_at", sinceIso).limit(50_000),
     admin.from("bingo_attempts").select("required_filled, ends_at, bingo_campaigns!inner(slug, duration_days)").gte("ends_at", sinceIso).limit(50_000),
     circulationTargets(admin),
+    amountsSince(admin, "bingo_boosts", sinceIso),
+    amountsSince(admin, "card_cheers", sinceIso),
   ]);
 
   const signups = (profiles.data ?? []).map((p) => ({
@@ -103,6 +122,9 @@ export async function loadSeasonReport(admin: Admin, nowMs = Date.now()): Promis
       if (ts.some((t) => t >= s.at + 7 * DAY && t < s.at + 14 * DAY)) week2++;
     }
     const gStaked = Math.round(stakes.filter(([t]) => within(t, start, end)).reduce((n, [, g]) => n + g, 0));
+    const sumIn = (rows: [number, number][]) => Math.round(rows.filter(([t]) => within(t, start, end)).reduce((n, [, g]) => n + g, 0));
+    const gTopUps = sumIn(topUps);
+    const gCheers = sumIn(cheers);
     const gPaidOut = Math.round(payouts.filter(([t]) => within(t, start, end)).reduce((n, [, g]) => n + g, 0));
     return {
       start,
@@ -119,8 +141,10 @@ export async function loadSeasonReport(admin: Admin, nowMs = Date.now()): Promis
       finishedCards: finished.filter((f) => within(f.at, start, end)).length,
       finishedFirstWeek: finished.filter((f) => f.firstWeek && within(f.at, start, end)).length,
       gStaked,
+      gTopUps,
+      gCheers,
       gPaidOut,
-      gCirculation: gStaked + gPaidOut,
+      gCirculation: gStaked + gTopUps + gCheers + gPaidOut,
       circulationTarget,
     };
   };
