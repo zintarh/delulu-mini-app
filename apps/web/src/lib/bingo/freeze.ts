@@ -8,6 +8,8 @@ import { keccak256, toHex } from "viem";
  */
 export const STREAK_FREEZE_BASE_G = 500;
 export const STREAK_FREEZE_STEP_G = 250;
+/** Payments made before the rising price went live are checked against the old flat 500 G$. */
+export const FREEZE_PRICE_RISE_AT = Date.parse("2026-12-10T10:35:00Z");
 export const freezePrice = (day: number) => STREAK_FREEZE_BASE_G + STREAK_FREEZE_STEP_G * Math.max(0, day - 2);
 
 /** The payment's `ref`: ties it to one card's one day, so a payment can't be reused. */

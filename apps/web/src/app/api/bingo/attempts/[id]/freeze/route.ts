@@ -12,7 +12,7 @@ import { isServerVerified } from "@/lib/bingo/server-verify";
 import { resolveCommitmentSuccessAsKeeper } from "@/lib/celo/forfeit-keeper";
 import { REWARD_VAULT_ABI } from "@/lib/abi/reward-vault";
 import { CELO_MAINNET_ID, getRewardVaultAddress } from "@/lib/constant";
-import { freezePrice, freezeRef } from "@/lib/bingo/freeze";
+import { FREEZE_PRICE_RISE_AT, STREAK_FREEZE_BASE_G, freezePrice, freezeRef } from "@/lib/bingo/freeze";
 import { logBingoEvent } from "@/lib/bingo/cycles";
 
 export const dynamic = "force-dynamic";
@@ -48,7 +48,9 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const admin = getSupabaseAdmin();
   if (!admin) return err("Something went wrong on our side.", 500);
 
-  const check = await freezable(admin, id, wallet);
+  // The player may already have signed today's day (signDay cards sign before this call), so a day
+  // already settled as kept is fine here; the signature is checked below.
+  const check = await freezable(admin, id, wallet, { afterSign: !!body.resolveTxHash });
   if ("error" in check) return err(check.error ?? "Freeze isn't available.", 409);
 
   // The payment: a Purchased event from the vault, by this wallet, for this card's day, at the price.
@@ -56,13 +58,16 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const receipt = await client.waitForTransactionReceipt({ hash: txHash as `0x${string}`, timeout: 60_000 }).catch(() => null);
   if (!receipt || receipt.status !== "success") return err("We couldn't find that payment yet. Try again in a moment.", 409);
   const vault = getRewardVaultAddress(CELO_MAINNET_ID).toLowerCase();
+  // Paid before the rising price went live → the old flat price.
+  const paidAt = Number((await client.getBlock({ blockNumber: receipt.blockNumber })).timestamp) * 1000;
+  const price = paidAt < FREEZE_PRICE_RISE_AT ? STREAK_FREEZE_BASE_G : freezePrice(check.slot + 1);
   const paid = receipt.logs.some((log) => {
     if (log.address.toLowerCase() !== vault) return false;
     try {
       const ev = decodeEventLog({ abi: REWARD_VAULT_ABI, data: log.data, topics: log.topics });
       if (ev.eventName !== "Purchased") return false;
       const a = ev.args as { user: string; amount: bigint; kind: string; ref: string };
-      return a.user.toLowerCase() === wallet && a.kind === STREAK_FREEZE_KIND && a.ref === check.ref && a.amount >= parseUnits(String(freezePrice(check.slot + 1)), 18);
+      return a.user.toLowerCase() === wallet && a.kind === STREAK_FREEZE_KIND && a.ref === check.ref && a.amount >= parseUnits(String(price), 18);
     } catch { return false; }
   });
   if (!paid) return err("That payment isn't a streak freeze for this card.", 400);
@@ -92,7 +97,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
 type Admin = NonNullable<ReturnType<typeof getSupabaseAdmin>>;
 
-async function freezable(admin: Admin, attemptId: string, wallet: string) {
+async function freezable(admin: Admin, attemptId: string, wallet: string, opts: { afterSign?: boolean } = {}) {
   const attempt = await loadAttempt(admin, attemptId);
   if (!attempt || attempt.wallet !== wallet) return { error: "This Bingo card isn't yours." } as const;
   if (attempt.cycle_id != null || !attempt.forfeit_commitment_id) return { error: "Streak freeze works on your own Bingo cards." } as const;
@@ -108,6 +113,8 @@ async function freezable(admin: Admin, attemptId: string, wallet: string) {
   const { data: squares } = await admin.from("bingo_squares").select("square_index, status, proof_url").eq("attempt_id", attemptId);
   if ((squares ?? []).some((s) => String(s.proof_url ?? "").startsWith("freeze:"))) return { error: "You've used this card's freeze." } as const;
   if ((squares ?? []).some((s) => s.square_index === slot && s.status === "filled")) return { error: "Today is already done." } as const;
-  if ((await readPeriodOutcome(onChainId, slot)) !== 0) return { error: "Today is already settled." } as const;
+  const outcome = await readPeriodOutcome(onChainId, slot);
+  // 0 = Pending. After the player signs the day themselves it's 1 (kept): still freezable.
+  if (outcome !== 0 && !(opts.afterSign && !server && outcome === 1)) return { error: "Today is already settled." } as const;
   return { onChainId, slot, ref: freezeRef(onChainId, slot), campaignId: String(attempt.campaign_id), signDay: !server } as const;
 }

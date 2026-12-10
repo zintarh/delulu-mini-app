@@ -19,6 +19,7 @@ import { fmtG } from "@/lib/bingo/format";
 export function StreakFreezeButton({ attemptId, onFrozen }: { attemptId: string; onFrozen: () => void | Promise<void> }) {
   const [offer, setOffer] = useState<{ price: number; ref: `0x${string}`; day: number; signDay: boolean; commitmentId: number } | null>(null);
   const [paidTx, setPaidTx] = useState<`0x${string}` | null>(null);
+  const [signedTx, setSignedTx] = useState<`0x${string}` | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { purchaseAndWait } = useVaultStake();
@@ -43,7 +44,9 @@ export function StreakFreezeButton({ attemptId, onFrozen }: { attemptId: string;
     try {
       const txHash = paidTx ?? await purchaseAndWait(parseUnits(String(offer.price), 18), PURCHASE.STREAK_FREEZE, offer.ref);
       setPaidTx(txHash);
-      const resolveTxHash = offer.signDay ? await resolveCommitmentSuccessAndWait(offer.commitmentId) : undefined;
+      // Retrying after a failed save: the payment and the signature are already done, never repeat them.
+      const resolveTxHash = offer.signDay ? signedTx ?? await resolveCommitmentSuccessAndWait(offer.commitmentId) : undefined;
+      if (resolveTxHash) setSignedTx(resolveTxHash);
       const res = await fetch(`/api/bingo/attempts/${attemptId}/freeze`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
