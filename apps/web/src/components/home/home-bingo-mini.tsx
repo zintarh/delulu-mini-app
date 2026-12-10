@@ -10,6 +10,8 @@ import { fmtG } from "@/lib/bingo/format";
 import { proofTimingLine } from "@/lib/next-step";
 import type { BingoCardView, BingoView } from "@/lib/bingo/view";
 import { cn } from "@/lib/utils";
+import { bingoTheme, themeCssVars } from "@/lib/bingo/theme";
+import type { CSSProperties } from "react";
 import { movementMinLabel, movementPhase } from "@/lib/movement/config";
 import { useMovement } from "@/hooks/use-movement";
 import { useAuth } from "@/hooks/use-auth";
@@ -17,6 +19,7 @@ import { useAuth } from "@/hooks/use-auth";
 /**
  * A card you're playing, on Home. A kept day shows the photo that filled it.
  * An empty day shows that day's icon. Today's square opens the proof sheet.
+ * Wears the card's own colour (lib/bingo/theme.ts) instead of yellow.
  */
 export function HomeBingoMini({
   bingo,
@@ -54,9 +57,12 @@ export function HomeBingoMini({
   const { data: week } = useMovement(address);
   const weekLive = movementPhase() === "live";
   const boostRank = week?.me?.boost?.rank;
+  const theme = bingoTheme({ slug, title });
+  // Scoped here: the yellow tokens inside this card take the card's colour.
+  const vars = themeCssVars(theme) as CSSProperties | null;
 
   return (
-    <div className="rounded-2xl border border-line bg-white p-4">
+    <div className={cn("rounded-2xl bg-white p-4", vars ? "border-2 border-yellow-line" : "border border-line")} style={vars ?? undefined}>
       <div className="flex items-center gap-2">
         <Link href={proofDue ? prove : page} className="min-w-0 flex-1 truncate text-[18px] font-bold leading-tight text-ink no-underline">
           {title}
@@ -95,7 +101,7 @@ export function HomeBingoMini({
                 className={cn(
                   "relative flex aspect-square items-center justify-center overflow-hidden rounded-lg border-2 no-underline",
                   done && "border-[#157041]",
-                  isToday && "border-[#c99a0a] bg-yellow",
+                  isToday && "border-yellow-edge bg-yellow",
                   missed && "border-line bg-well",
                   !done && !isToday && !missed && "border-line bg-white",
                   photo && !done && "border-[#157041]",
@@ -104,7 +110,7 @@ export function HomeBingoMini({
                 {photo ? (
                   <ProofThumb src={photo} px={200} alt={sq.title} className="absolute inset-0 h-full w-full object-cover" />
                 ) : (
-                  <MissionSticker title={sq.title} size={20} muted={missed} />
+                  <MissionSticker title={sq.title} size={20} muted={missed} palette={theme?.sticker} fallback={theme?.fallback} />
                 )}
               </Link>
             );
