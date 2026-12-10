@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ChevronRight, Clock, Grid3x3, Users } from "lucide-react";
 import { BingoBoardBackground } from "@/components/bingo/bingo-board";
 import { buildSquares, type BingoView } from "@/lib/bingo/view";
+import { bingoTheme } from "@/lib/bingo/theme";
 import { fmtDay, fmtG, fmtRange, fmtUntil } from "@/lib/bingo/format";
 import { cn } from "@/lib/utils";
 import { AvatarStack } from "@/components/ui/avatar-stack";
@@ -57,7 +58,7 @@ export function BingoTile({ bingo, className }: { bingo: BingoView; className?: 
     >
       {/* The card fills the thumbnail top to bottom: photos as they come in, our stickers until then. */}
       <span className="relative w-[92px] shrink-0 self-stretch overflow-hidden rounded-xl ring-2 ring-line">
-        <BingoBoardBackground squares={squares} sticker={squares.length <= 3 ? 26 : 20} stack className="absolute inset-0 min-h-[96px] bg-white" />
+        <BingoBoardBackground squares={squares} sticker={squares.length <= 3 ? 26 : 20} stack className="absolute inset-0 min-h-[96px] bg-white" theme={bingoTheme(bingo)} />
       </span>
       <div className="flex min-w-0 flex-1 flex-col">
         <span className="label-mono text-[10px] text-muted-foreground">
@@ -125,6 +126,7 @@ export function BingoBannerCard({
   const joinAt = lowestJoinableStake(bingo, rules);
   const playing = !!bingo.me && bingo.me.status === "active" && bingo.me.phase !== "ended" && !bingo.me.missedDay;
   const squares = bingo.me ? bingo.me.squares : buildSquares(bingo.missions, [], false);
+  const theme = bingoTheme(bingo);
   // The card opens the Bingo; "View players" (a sibling link on top) jumps to its leaderboard.
   return (
     <div
@@ -148,12 +150,15 @@ export function BingoBannerCard({
         <Link href={`/bingo/${bingo.slug}`} aria-label={bingo.title} className="absolute inset-0 z-[1]" />
       )}
       {/* The board is the card — photos as they come in, stickers until then — with the words on a gradient over it. */}
-      <BingoBoardBackground squares={squares} className="absolute inset-0" />
+      <BingoBoardBackground squares={squares} className="absolute inset-0" theme={theme} />
       {/* Only the bottom darkens, for the title — the stickers/photos above stay bright. */}
       <div className="absolute inset-x-0 bottom-0 h-[62%] bg-gradient-to-t from-black/95 via-black/65 to-transparent" aria-hidden />
 
       <div className={cn("pointer-events-none absolute z-[2] flex flex-wrap items-center", pin ? "inset-x-2.5 top-2.5 gap-1" : "inset-x-5 top-5 gap-2")}>
-        <span className={cn("inline-flex items-center gap-1.5 rounded-full bg-yellow font-extrabold uppercase tracking-wide text-ink", pin ? "px-2 py-1 text-[10px]" : "px-3 py-1.5 text-[12px]")}>
+        <span
+          className={cn("inline-flex items-center gap-1.5 rounded-full font-extrabold uppercase tracking-wide", !theme && "bg-yellow text-ink", pin ? "px-2 py-1 text-[10px]" : "px-3 py-1.5 text-[12px]")}
+          style={theme ? { background: theme.badge.bg, color: theme.badge.text } : undefined}
+        >
           <Grid3x3 className="h-3.5 w-3.5" strokeWidth={2.6} /> Bingo
         </span>
         {/* The cashback, loud: what finishing pays at the top level. */}

@@ -1,5 +1,6 @@
 "use client";
 
+import { bingoTheme } from "@/lib/bingo/theme";
 import { afterVote } from "@/lib/vote-gate";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -330,6 +331,7 @@ export function BingoPageClient({ slug }: { slug: string }) {
             {/* Their card as a pinboard: photos fill it as they go; today's empty square is tappable. */}
             <section className="mt-4 animate-rise [animation-delay:.08s]">
               <BingoCollage
+                theme={bingoTheme(bingo)}
                 card={me}
                 bingoTitle={bingo.title}
                 required={required}
@@ -388,6 +390,7 @@ export function BingoPageClient({ slug }: { slug: string }) {
           <>
             <section className="relative mt-5 animate-rise [animation-delay:.08s]">
               <BingoBoard
+                theme={bingoTheme(bingo)}
                 squares={previewSquares}
                 complete={false}
                 reward={bingo.rewards.perProof > 0 ? { perSquare: bingo.rewards.perProof } : undefined}

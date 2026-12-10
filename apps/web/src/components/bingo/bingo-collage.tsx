@@ -7,6 +7,7 @@ import { MissionSticker } from "@/components/bingo/mission-stickers";
 import { flexStatus, flexTheme } from "@/components/bingo/bingo-flex-card";
 import { collageColumns, type CollageTile } from "@/lib/bingo/collage";
 import { squareTint } from "@/lib/bingo/mission-art";
+import { themedTint, type BingoTheme } from "@/lib/bingo/theme";
 import type { BingoCardView } from "@/lib/bingo/view";
 import { cn } from "@/lib/utils";
 import { ProofThumb } from "@/components/bingo/proof-thumb";
@@ -40,7 +41,10 @@ export function BingoCollage({
   /** Column count. The page uses 4 on desktop so the card stays short; a modal should pass 2 so the squares stay big. */
   columns: columnCount,
   className,
+  theme,
 }: {
+  /** The Bingo's colours (lib/bingo/theme.ts). */
+  theme?: BingoTheme | null;
   card: BingoCardView;
   bingoTitle: string;
   required: number;
@@ -155,9 +159,9 @@ export function BingoCollage({
           aria-label={`Add photo for ${day}: ${sq.title}`}
           className="flex items-center gap-2 rounded-[18px] border-2 border-dashed border-current px-2.5 text-left"
           // Pastel tiles carry their own ink — the card's text colour can be white (Pro, Elite, First Week).
-          style={{ ...style, background: squareTint(tile.index).bg, color: squareTint(tile.index).ink }}
+          style={{ ...style, background: (themedTint(theme, tile.index) ?? squareTint(tile.index)).bg, color: (themedTint(theme, tile.index) ?? squareTint(tile.index)).ink }}
         >
-          <MissionSticker title={sq.title} size={26} />
+          <MissionSticker title={sq.title} size={26} palette={theme?.sticker} fallback={theme?.fallback} />
           <div className="min-w-0">
             <p className="m-0 text-[10px] font-extrabold uppercase tracking-wide">{day} · today</p>
             <p className="m-0 line-clamp-2 text-[11px] font-bold leading-tight">{sq.title}</p>
@@ -168,9 +172,9 @@ export function BingoCollage({
     return (
       <div
         className={cn("flex items-center gap-2 rounded-[18px] px-2.5", missed && "bg-[#ecece7] opacity-70")}
-        style={missed ? { ...style, color: "#5f5f57" } : { ...style, background: squareTint(tile.index).bg, color: squareTint(tile.index).ink }}
+        style={missed ? { ...style, color: "#5f5f57" } : { ...style, background: (themedTint(theme, tile.index) ?? squareTint(tile.index)).bg, color: (themedTint(theme, tile.index) ?? squareTint(tile.index)).ink }}
       >
-        <MissionSticker title={sq.title} size={26} muted={missed} />
+        <MissionSticker title={sq.title} size={26} muted={missed} palette={theme?.sticker} fallback={theme?.fallback} />
         <div className="min-w-0">
           <p className="m-0 text-[10px] font-extrabold uppercase tracking-wide opacity-60">{missed ? `${day} · missed` : day}</p>
           <p className="m-0 line-clamp-2 text-[11px] font-bold leading-tight">{sq.title}</p>

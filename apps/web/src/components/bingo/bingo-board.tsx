@@ -6,6 +6,7 @@ import { CheckDot, Lulu, Stamp } from "@/components/ds";
 import type { BingoSquareView } from "@/lib/bingo/view";
 import { squareTilt, squareTint } from "@/lib/bingo/mission-art";
 import { MissionSticker } from "@/components/bingo/mission-stickers";
+import { themedTint, type BingoTheme } from "@/lib/bingo/theme";
 import { cn } from "@/lib/utils";
 import { ProofThumb } from "@/components/bingo/proof-thumb";
 
@@ -27,8 +28,11 @@ export function BingoBoard({
   reward,
   still = false,
   className,
+  theme,
 }: {
   squares: BingoSquareView[];
+  /** The card's colours (lib/bingo/theme.ts): square tints and sticker colours. */
+  theme?: BingoTheme | null;
   /** Whether each square can be tapped right now (own live card only). */
   availability?: (square: BingoSquareView) => SquareAvailability;
   onPick?: (square: BingoSquareView) => void;
@@ -61,7 +65,7 @@ export function BingoBoard({
     }
   }, [squares]);
 
-  if (size === "mini") return <MiniBoard squares={squares} className={className} />;
+  if (size === "mini") return <MiniBoard squares={squares} className={className} theme={theme} />;
 
   return (
     <div
@@ -87,6 +91,7 @@ export function BingoBoard({
               still={still}
               onClick={tappable ? () => onPick?.(s) : undefined}
               reward={reward}
+              theme={theme}
             />
           );
         })}
@@ -136,6 +141,7 @@ function Square({
   still = false,
   onClick,
   reward,
+  theme,
 }: {
   square: BingoSquareView;
   avail: SquareAvailability;
@@ -143,8 +149,10 @@ function Square({
   still?: boolean;
   onClick?: () => void;
   reward?: BoardReward;
+  theme?: BingoTheme | null;
 }) {
-  const tint = squareTint(s.index);
+  const own = themedTint(theme, s.index);
+  const tint = own ? { bg: own.bg, edge: `${own.ink}40`, ink: own.ink } : squareTint(s.index);
   const Tag = onClick ? "button" : "div";
   const photo = s.photoUrl && (s.state === "filled" || s.state === "confirming");
   const open = avail === "open" && s.state === "empty";
@@ -187,7 +195,7 @@ function Square({
       ) : (
         <span className="absolute inset-0 flex flex-col items-center justify-center gap-1 px-1.5 pb-2 pt-3 text-center">
           <RewardChip square={s} reward={missed ? undefined : reward} />
-          <MissionSticker title={s.title} size={38} muted={missed} className={cn(!still && open && "animate-wiggle")} />
+          <MissionSticker title={s.title} size={38} muted={missed} palette={theme?.sticker} fallback={theme?.fallback} className={cn(!still && open && "animate-wiggle")} />
           <span
             className={cn("line-clamp-2 text-[10.5px] font-extrabold leading-[1.1]", missed && "text-faint line-through")}
             style={missed ? undefined : { color: tint.ink }}
@@ -213,29 +221,30 @@ function Square({
 }
 
 /** One cell of the small boards: the photo edge to edge, else the sticker on its tint. */
-function Cell({ square: s, sticker, className }: { square: BingoSquareView; sticker: number; className?: string }) {
+function Cell({ square: s, sticker, className, theme }: { square: BingoSquareView; sticker: number; className?: string; theme?: BingoTheme | null }) {
   const photo = s.state === "filled" && s.photoUrl;
   const missed = s.state === "missed";
+  const bg = (themedTint(theme, s.index) ?? squareTint(s.index)).bg;
   return (
     <span
       className={cn("relative flex aspect-square items-center justify-center overflow-hidden", missed && "bg-[#ecece7]", className)}
-      style={photo || missed ? undefined : { background: squareTint(s.index).bg }}
+      style={photo || missed ? undefined : { background: bg }}
     >
       {photo ? (
         <ProofThumb src={s.photoUrl!} px={sticker <= 22 ? 96 : 160} className="absolute inset-0 h-full w-full object-cover" />
       ) : (
-        <MissionSticker title={s.title} size={sticker} muted={missed} />
+        <MissionSticker title={s.title} size={sticker} muted={missed} palette={theme?.sticker} fallback={theme?.fallback} />
       )}
     </span>
   );
 }
 
 /** Tiny board for player cards and lists. */
-function MiniBoard({ squares, className }: { squares: BingoSquareView[]; className?: string }) {
+function MiniBoard({ squares, className, theme }: { squares: BingoSquareView[]; className?: string; theme?: BingoTheme | null }) {
   return (
     <div className={cn("grid grid-cols-3 gap-1 rounded-xl bg-white p-1 ring-2 ring-line", className)}>
       {squares.map((s) => (
-        <Cell key={s.index} square={s} sticker={18} className="rounded-[7px]" />
+        <Cell key={s.index} square={s} sticker={18} className="rounded-[7px]" theme={theme} />
       ))}
     </div>
   );
@@ -250,9 +259,12 @@ export function BingoBoardBackground({
   className,
   sticker,
   stack = false,
+  theme,
 }: {
   squares: BingoSquareView[];
   className?: string;
+  /** The card's colours (lib/bingo/theme.ts). */
+  theme?: BingoTheme | null;
   /** Sticker size override (small thumbnails). */
   sticker?: number;
   /** 3-square cards: stack the squares top to bottom (narrow thumbnails) instead of side by side. */
@@ -264,16 +276,22 @@ export function BingoBoardBackground({
   return (
     <div className={cn("grid gap-[2px] bg-white/80 [contain:paint]", layout, className)} aria-hidden>
       {squares.slice(0, 9).map((s) => (
-        <Cell key={s.index} square={s} sticker={sticker ?? (row ? 64 : 44)} className="aspect-auto h-full min-h-0" />
+        <Cell key={s.index} square={s} sticker={sticker ?? (row ? 64 : 44)} className="aspect-auto h-full min-h-0" theme={theme} />
       ))}
       {/* A 7-square card on a 3×3 leaves two cells. A flat face, not the full Lulu drawing — that SVG is heavy enough to hitch the scroll when a row of cards is on screen. */}
       {!row && squares.length < 9
         ? Array.from({ length: 9 - Math.min(9, squares.length) }, (_, i) => (
-            <span key={`fill-${i}`} className={cn("flex h-full min-h-0 items-center justify-center", i % 2 === 0 ? "bg-yellow" : "bg-ink")}>
+            <span
+              key={`fill-${i}`}
+              className={cn("flex h-full min-h-0 items-center justify-center", !theme && (i % 2 === 0 ? "bg-yellow" : "bg-ink"))}
+              style={theme ? { background: theme.fill[i % 2] } : undefined}
+            >
               {i % 2 === 0 ? (
                 <BoardFace size={Math.round((sticker ?? 44) * 0.9)} />
               ) : (
-                <span className="font-display text-[11px] font-extrabold uppercase tracking-wide text-yellow">Bingo</span>
+                <span className="font-display text-[11px] font-extrabold uppercase tracking-wide text-yellow" style={theme ? { color: theme.fill[0] === theme.fill[1] ? "#fff" : theme.fill[0] } : undefined}>
+                  Bingo
+                </span>
               )}
             </span>
           ))

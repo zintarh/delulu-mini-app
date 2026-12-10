@@ -1,5 +1,6 @@
 "use client";
 
+import { bingoTheme } from "@/lib/bingo/theme";
 import { useMemo, useState } from "react";
 import { ChevronRight, Lock } from "lucide-react";
 import { Lulu } from "@/components/ds";
@@ -154,7 +155,7 @@ export function BingoPlayers({
       >
         {open ? (
           <div className="pb-2 pt-1">
-            <BingoCollage card={open} bingoTitle={bingoTitle} required={required} mine={open.attemptId === myAttemptId} columns={2} />
+            <BingoCollage card={open} bingoTitle={bingoTitle} required={required} mine={open.attemptId === myAttemptId} columns={2} theme={bingoTheme({ slug, title: bingoTitle })} />
             {/* Private cards can't be seen, so they sit out cheers. */}
             {open.photosPrivate ? null : (
             <CheerPanel
