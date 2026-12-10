@@ -64,7 +64,115 @@ const s2Tiers = (days: 3 | 7): BingoTier[] =>
 /** New-player cards: 100 G$ (one daily claim covers it), 7 days, stake back on a full card. */
 const STARTER_TIER: BingoTier[] = [{ key: "entry", label: "Entry", stake: 100, forfeitPct: 0 }];
 
+/** Today's live ladders (Dec 2026, from 1k for 7-day cards): 1% of the stake back a photo, 3% to finish. */
+const LIVE_7D: BingoTier[] = [
+  { key: "starter", label: "Starter", stake: 1_000, forfeitPct: 0, rewardPerSquare: 10, completionReward: 30 },
+  { key: "pro", label: "Pro", stake: 2_500, forfeitPct: 0, rewardPerSquare: 25, completionReward: 75 },
+  { key: "elite", label: "Elite", stake: 5_000, forfeitPct: 0, rewardPerSquare: 50, completionReward: 150 },
+  { key: "gold", label: "Gold", stake: 20_000, forfeitPct: 0, rewardPerSquare: 200, completionReward: 600 },
+  { key: "diamond", label: "Diamond", stake: 100_000, forfeitPct: 0, rewardPerSquare: 1_000, completionReward: 3_000 },
+];
+const LIVE_3D: BingoTier[] = [
+  { key: "light", label: "Light", stake: 500, forfeitPct: 0, rewardPerSquare: 5, completionReward: 35 },
+  { key: "easy", label: "Easy", stake: 1_000, forfeitPct: 0, rewardPerSquare: 10, completionReward: 70 },
+  { key: "starter", label: "Starter", stake: 2_500, forfeitPct: 0, rewardPerSquare: 25, completionReward: 175 },
+];
+
 const SEEDS: Seed[] = [
+  // ── December 2026 cards (10 Dec): fun, seasonal and career ──
+  {
+    slug: "detty-december",
+    title: "Detty December",
+    description: "Seven days of living your best December. One photo a day of the plans you said you'd do.",
+    duration: 7,
+    enrollment: "rolling",
+    recurrence: "one_time",
+    status: "live",
+    sort: 2,
+    missions: [
+      m("Your December outfit"),
+      m("An outing with your friends"),
+      m("A party, owambe or concert"),
+      m("A new place you went"),
+      m("A link-up with family or old friends"),
+      m("Your favourite December food"),
+      m("Your best December moment"),
+    ],
+    tiers: LIVE_7D,
+  },
+  {
+    slug: "christmas-countdown",
+    title: "Christmas Countdown",
+    description: "Seven days to Christmas. One photo a day of getting ready.",
+    duration: 7,
+    enrollment: "rolling",
+    recurrence: "one_time",
+    status: "live",
+    sort: 2,
+    missions: [
+      m("Christmas decorations"),
+      m("A gift you bought or wrapped"),
+      m("Christmas food being made"),
+      m("Carols, a Christmas song or movie"),
+      m("Your Christmas outfit"),
+      m("Church or a Christmas service"),
+      m("Christmas with your people"),
+    ],
+    tiers: LIVE_7D,
+  },
+  {
+    slug: "job-hunt-week",
+    title: "Job Hunt Week",
+    description: "Seven days of going after the job. One photo a day of a step you took. Hide personal details.",
+    duration: 7,
+    enrollment: "rolling",
+    recurrence: "one_time",
+    status: "live",
+    sort: 2,
+    missions: [
+      m("Your updated CV"),
+      m("Your LinkedIn or job profile"),
+      m("A job you applied for"),
+      m("A cover letter you wrote"),
+      m("Another application sent"),
+      m("You practising for an interview"),
+      m("Your applications this week"),
+    ],
+    tiers: LIVE_7D,
+  },
+  {
+    slug: "eat-clean-week",
+    title: "Eat Clean Week",
+    description: "Seven days of eating well. One photo a day of a healthy plate.",
+    duration: 7,
+    enrollment: "rolling",
+    recurrence: "one_time",
+    status: "live",
+    sort: 2,
+    missions: [
+      m("A healthy breakfast"),
+      m("Fruit as a snack"),
+      m("A home-made lunch"),
+      m("A plate full of vegetables"),
+      m("Water with your meal"),
+      m("A healthy dinner"),
+      m("Your best healthy plate this week"),
+    ],
+    tiers: LIVE_7D,
+  },
+  {
+    slug: "hike-and-walk",
+    title: "Hike & Walk",
+    description: "Three days of getting outside. One photo a day from your hike or walk.",
+    duration: 3,
+    enrollment: "rolling",
+    recurrence: "one_time",
+    status: "live",
+    sort: 2,
+    missions: [m("Your shoes, ready to go"), m("The trail or path you took"), m("The view on your walk")],
+    tiers: LIVE_3D,
+  },
+
   {
     slug: "start-workout",
     title: "Workout for 7 days",
