@@ -1,6 +1,9 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
+import { MissionSticker } from "@/components/bingo/mission-stickers";
+import { bingoTheme } from "@/lib/bingo/theme";
 import { cn } from "@/lib/utils";
 import { bingoStatus } from "@/components/bingo/bingo-tile";
 import { useBingoList } from "@/hooks/use-bingo";
@@ -65,13 +68,18 @@ export function HomeBingo({ newcomer = false, exclude = null }: { newcomer?: boo
   );
 }
 
-/** A Bingo on Home: the name, then one line. The board stays on its own page. */
+/**
+ * A Bingo on Home, as a small advert: the card's cover photo (or its own
+ * colours and big sticker until it has one), the name, and one line.
+ */
 function HomeBingoPick({ bingo, className }: { bingo: BingoView; className?: string }) {
   const { address } = useAuth();
   const { rules } = useStakeRules(address);
   const status = bingoStatus(bingo);
   const live = playing(bingo);
   const joinAt = lowestJoinableStake(bingo, rules);
+  const theme = bingoTheme(bingo);
+  const accent = theme?.badge ?? { bg: "#F6C324", text: "#161615" };
   const line = live
     ? status.text
     : bingo.joinable && joinAt != null
@@ -79,18 +87,37 @@ function HomeBingoPick({ bingo, className }: { bingo: BingoView; className?: str
       : bingo.joinable
         ? "For new players"
         : status.text;
+  const icon = bingo.missions.find((m) => !m.bonus)?.title ?? bingo.title;
   return (
     <Link
       href={`/bingo/${bingo.slug}`}
       className={cn(
-        "flex w-[200px] shrink-0 snap-start flex-col justify-between rounded-2xl border bg-white p-3.5 text-ink no-underline lg:w-auto",
-        live ? "border-[#1f9a5b]" : "border-line",
+        "relative flex h-[236px] w-[200px] shrink-0 snap-start flex-col justify-end overflow-hidden rounded-2xl text-white no-underline shadow-[0_3px_0_#161615] [contain:paint] lg:w-auto",
+        live && "ring-[3px] ring-[#1f9a5b]",
         className,
       )}
+      style={bingo.coverImageUrl ? undefined : { background: `linear-gradient(160deg, ${theme?.fill[0] ?? "#F6C324"} 0%, ${theme?.fill[1] ?? "#161615"} 100%)` }}
     >
-      <span className="line-clamp-2 text-[16px] font-bold leading-snug">{bingo.title}</span>
-      <span className={cn("mt-2 text-[13px] font-medium", live ? "text-[#157041]" : "text-muted-foreground")}>{line}</span>
+      {bingo.coverImageUrl ? (
+        <Image src={bingo.coverImageUrl} alt="" fill sizes="(min-width: 1024px) 320px, 200px" className="object-cover" />
+      ) : (
+        // No photo yet: the card's own sticker, big, on its colours.
+        <span className="absolute inset-x-0 top-6 flex justify-center" aria-hidden>
+          <MissionSticker title={icon} size={104} palette={theme?.sticker} fallback={theme?.fallback} className="drop-shadow-[0_4px_0_rgba(0,0,0,0.25)]" />
+        </span>
+      )}
+      {/* Darken the bottom for the words; the picture above stays bright. */}
+      <span className="absolute inset-x-0 bottom-0 h-[62%] bg-gradient-to-t from-black/90 via-black/55 to-transparent" aria-hidden />
+      <span className="relative z-[1] flex flex-col gap-1 p-3">
+        <span className="line-clamp-2 text-[18px] font-extrabold leading-tight [text-wrap:balance]">{bingo.title}</span>
+        <span className={cn("text-[12px] font-semibold", live ? "text-[#8ef0b8]" : "text-white/85")}>{line}</span>
+        <span
+          className="mt-1 inline-flex w-fit items-center rounded-full px-2.5 py-1 text-[11px] font-extrabold uppercase"
+          style={{ background: accent.bg, color: accent.text }}
+        >
+          {live ? "Open card" : "Play"} →
+        </span>
+      </span>
     </Link>
   );
 }
-

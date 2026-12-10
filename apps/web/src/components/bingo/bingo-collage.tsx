@@ -57,7 +57,14 @@ export function BingoCollage({
   columns?: number;
   className?: string;
 }) {
-  const t = flexTheme(card.tierKey);
+  // The tier's look, with its yellow swapped for this card's colour (lib/bingo/theme.ts).
+  const t = (() => {
+    const base = flexTheme(card.tierKey);
+    const ui = theme?.ui;
+    if (!ui) return base;
+    const swap = (c: string) => (c.toUpperCase() === "#F6C324" ? ui.main : c);
+    return { ...base, bg: swap(base.bg), sub: base.bg.toUpperCase() === "#F6C324" ? "#161615" : base.sub, accent: swap(base.accent), frame: swap(base.frame), chipBg: swap(base.chipBg), chipFg: swap(base.chipFg) };
+  })();
   const status = flexStatus(card, required);
   const name = card.username ? `@${card.username}` : "Player";
   const squares = card.squares.filter((s) => !s.bonus);

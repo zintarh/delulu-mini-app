@@ -132,7 +132,7 @@ export function BingoFinishSheet({
             type="button"
             disabled={!!busy}
             onClick={() => void onShare()}
-            className="press-edge flex h-12 items-center justify-center gap-2 rounded-2xl bg-yellow text-[14px] font-extrabold uppercase text-ink shadow-[0_3px_0_#b38f00] disabled:opacity-70"
+            className="press-edge flex h-12 items-center justify-center gap-2 rounded-2xl bg-yellow text-[14px] font-extrabold uppercase text-ink shadow-[0_3px_0_rgb(var(--yellow-edge-rgb))] disabled:opacity-70"
           >
             <Share2 className="h-4 w-4" /> Share
           </button>

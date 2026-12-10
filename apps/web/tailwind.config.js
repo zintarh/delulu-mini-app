@@ -38,11 +38,17 @@ module.exports = {
         well: "#f4f4f0", // light fill inside cards and sheets
         line: "#e6e6e0",
         faint: "#8a8a83",
-        yellow: { DEFAULT: "#f6c324", edge: "#c99a0a", soft: "#fdf1c7", line: "#e5b41c" },
+        // Variables, so a themed Bingo page can wear its own colour instead of yellow (lib/bingo/theme.ts).
+        yellow: {
+          DEFAULT: "rgb(var(--yellow-rgb) / <alpha-value>)",
+          edge: "rgb(var(--yellow-edge-rgb) / <alpha-value>)",
+          soft: "rgb(var(--yellow-soft-rgb) / <alpha-value>)",
+          line: "rgb(var(--yellow-line-rgb) / <alpha-value>)",
+        },
         green: { DEFAULT: "#2db36f", strong: "#1f9a5b", edge: "#157041", soft: "#e1f5ea", line: "#b9e5cc" },
         orange: { DEFAULT: "#b4410c", soft: "#fbece3" },
         // No blue in the palette: this accent token now maps to ink / yellow.
-        blue: { DEFAULT: "#161615", edge: "#000000", soft: "#fdf1c7", line: "#e5b41c", tint: "#fdf1c7" },
+        blue: { DEFAULT: "#161615", edge: "#000000", soft: "rgb(var(--yellow-soft-rgb) / <alpha-value>)", line: "rgb(var(--yellow-line-rgb) / <alpha-value>)", tint: "rgb(var(--yellow-soft-rgb) / <alpha-value>)" },
         pink: { DEFAULT: "#c23e6e", soft: "#fde6ef", line: "#f6c3d6", bright: "#ec5b8d" },
         purple: { DEFAULT: "#6d3fd6", soft: "#eee7fe" },
         
@@ -95,8 +101,8 @@ module.exports = {
         edge: "0 4px 0 #e6e6e0",
         "edge-sm": "0 3px 0 #e6e6e0",
         "edge-ink": "0 4px 0 #000000",
-        "edge-yellow": "0 4px 0 #c99a0a",
-        "edge-yellow-line": "0 4px 0 #e5b41c",
+        "edge-yellow": "0 4px 0 rgb(var(--yellow-edge-rgb))",
+        "edge-yellow-line": "0 4px 0 rgb(var(--yellow-line-rgb))",
         "edge-green": "0 4px 0 #1e8a52",
         "edge-green-line": "0 4px 0 #b9e5cc",
         "edge-blue": "0 4px 0 #000000",

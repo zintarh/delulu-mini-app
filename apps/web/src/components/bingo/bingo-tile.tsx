@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ChevronRight, Clock, Grid3x3, Users } from "lucide-react";
+import { ChevronRight, Clock, Users } from "lucide-react";
 import { BingoBoardBackground } from "@/components/bingo/bingo-board";
 import { buildSquares, type BingoView } from "@/lib/bingo/view";
 import { bingoTheme } from "@/lib/bingo/theme";
@@ -66,7 +66,7 @@ export function BingoTile({ bingo, className }: { bingo: BingoView; className?: 
         </span>
         <span className="mt-0.5 font-display text-[19px] font-extrabold uppercase leading-[0.95]">{bingo.title}</span>
         <span className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px] font-bold">
-          <span className={cn("rounded-full px-2 py-0.5", status.live ? "bg-green-soft text-green-edge" : "bg-yellow-soft text-[#8a6a00]")}>{status.text}</span>
+          <span className={cn("rounded-full px-2 py-0.5", status.live ? "bg-green-soft text-green-edge" : "bg-yellow-soft text-yellow-edge")}>{status.text}</span>
           <span className="inline-flex items-center gap-1 text-muted-foreground">
             <Users className="h-3 w-3" /> {bingo.players}
           </span>
@@ -155,12 +155,6 @@ export function BingoBannerCard({
       <div className="absolute inset-x-0 bottom-0 h-[62%] bg-gradient-to-t from-black/95 via-black/65 to-transparent" aria-hidden />
 
       <div className={cn("pointer-events-none absolute z-[2] flex flex-wrap items-center", pin ? "inset-x-2.5 top-2.5 gap-1" : "inset-x-5 top-5 gap-2")}>
-        <span
-          className={cn("inline-flex items-center gap-1.5 rounded-full font-extrabold uppercase tracking-wide", !theme && "bg-yellow text-ink", pin ? "px-2 py-1 text-[10px]" : "px-3 py-1.5 text-[12px]")}
-          style={theme ? { background: theme.badge.bg, color: theme.badge.text } : undefined}
-        >
-          <Grid3x3 className="h-3.5 w-3.5" strokeWidth={2.6} /> Bingo
-        </span>
         {/* The cashback, loud: what finishing pays at the top level. */}
         {/* The most this Bingo pays back (its top stake) — "up to", since the line below shows the smallest stake. */}
         {earn.back > 0 && !playing ? (
@@ -192,7 +186,7 @@ export function BingoBannerCard({
         {action ? (
           <span
             className={cn(
-              "mt-2 flex w-full items-center justify-center rounded-xl bg-yellow font-extrabold uppercase text-ink shadow-[0_3px_0_#b38f00]",
+              "mt-2 flex w-full items-center justify-center rounded-xl bg-yellow font-extrabold uppercase text-ink shadow-[0_3px_0_rgb(var(--yellow-edge-rgb))]",
               pin ? "h-9 px-3 text-[11px]" : "h-11 px-4 text-[13px]",
               action.busy && "opacity-70",
             )}

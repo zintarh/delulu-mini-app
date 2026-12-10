@@ -75,6 +75,11 @@ html.delulu-clip [data-app-splash] {
   --line: #e6e6e0;
   --yellow-edge: #c99a0a;
   --yellow-soft: #fdf1c7;
+  /* The yellow tokens as RGB triplets (tailwind.config.js). A themed Bingo page sets its own. */
+  --yellow-rgb: 246 195 36;
+  --yellow-edge-rgb: 201 154 10;
+  --yellow-soft-rgb: 253 241 199;
+  --yellow-line-rgb: 229 180 28;
   --green-strong: #1f9a5b;
   --green-edge: #157041;
   --green-soft: #e1f5ea;

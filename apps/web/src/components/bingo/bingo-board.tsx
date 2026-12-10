@@ -203,7 +203,7 @@ function Square({
             {s.title}
           </span>
           {s.bonus ? (
-            <span className="absolute right-1 top-1 flex h-5 w-5 rotate-12 items-center justify-center rounded-full bg-yellow text-[11px] shadow-[0_1.5px_0_#c99a0a]" aria-label="Bonus">
+            <span className="absolute right-1 top-1 flex h-5 w-5 rotate-12 items-center justify-center rounded-full bg-yellow text-[11px] shadow-[0_1.5px_0_rgb(var(--yellow-edge-rgb))]" aria-label="Bonus">
               ★
             </span>
           ) : null}

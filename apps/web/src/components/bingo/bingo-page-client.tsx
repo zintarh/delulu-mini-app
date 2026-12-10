@@ -1,6 +1,6 @@
 "use client";
 
-import { bingoTheme } from "@/lib/bingo/theme";
+import { bingoTheme, themeCssVars } from "@/lib/bingo/theme";
 import { afterVote } from "@/lib/vote-gate";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -73,6 +73,19 @@ export function BingoPageClient({ slug }: { slug: string }) {
   const { address } = useAuth();
   const { rules: stakeRules, loading: stakeRulesLoading } = useStakeRules(address);
   const { bingo, setBingo, loading, error, reload } = useBingo(slug);
+  // The whole page wears the card's colour instead of yellow: buttons, badges, pale fills, and the
+  // sheets (they render outside this tree, so the variables go on <html>). Restored on leaving.
+  const themeKey = bingo ? bingoTheme(bingo)?.key ?? null : null;
+  useEffect(() => {
+    const vars = bingo ? themeCssVars(bingoTheme(bingo)) : null;
+    if (!vars) return;
+    const root = document.documentElement;
+    for (const [k, v] of Object.entries(vars)) root.style.setProperty(k, v);
+    return () => {
+      for (const k of Object.keys(vars)) root.style.removeProperty(k);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [themeKey]);
   const rolling = bingo?.enrollment === "rolling";
   const board = useBingoBoard(rolling ? { slug } : bingo?.cycle?.id);
   const cheers = useCheerContest(slug);
@@ -300,7 +313,7 @@ export function BingoPageClient({ slug }: { slug: string }) {
           </p>
           <h1 className="mt-1.5 font-display text-[34px] font-extrabold uppercase leading-[0.92]">{bingo.title}</h1>
           <div className="mt-3 flex flex-wrap items-center gap-2 text-[12px] font-bold">
-            <span className={cn("rounded-full px-2.5 py-1", myLive || c?.phase === "live" ? "bg-green-soft text-green-edge" : "bg-yellow-soft text-[#8a6a00]")}>
+            <span className={cn("rounded-full px-2.5 py-1", myLive || c?.phase === "live" ? "bg-green-soft text-green-edge" : "bg-yellow-soft text-yellow-edge")}>
               {statusLine(bingo)}
             </span>
             <span className="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-1 ring-2 ring-line">
