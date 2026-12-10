@@ -1,3 +1,4 @@
+import { emailApiKey } from "@/lib/email/mailer";
 export const dynamic = "force-dynamic";
 
 import { NextRequest } from "next/server";
@@ -454,8 +455,8 @@ export async function GET(req: NextRequest) {
       return errorResponse("Unauthorized", 401);
     }
 
-    if (!process.env.RESEND_API_KEY) {
-      return errorResponse("Missing RESEND_API_KEY.", 500);
+    if (!emailApiKey()) {
+      return errorResponse("No email provider set (BREVO_API_KEY or RESEND_API_KEY).", 500);
     }
 
     const supabase = getSupabaseAdmin();

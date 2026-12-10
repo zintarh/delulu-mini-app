@@ -1,3 +1,4 @@
+import { emailApiKey } from "@/lib/email/mailer";
 import { NextRequest } from "next/server";
 import { errorResponse, jsonResponse } from "@/lib/api";
 import { sendReminderEmail } from "@/lib/email/send-reminder";
@@ -84,8 +85,8 @@ export async function POST(req: NextRequest) {
       return errorResponse("Unauthorized", 401);
     }
 
-    if (!process.env.RESEND_API_KEY) {
-      return errorResponse("Missing RESEND_API_KEY.", 500);
+    if (!emailApiKey()) {
+      return errorResponse("No email provider set (BREVO_API_KEY or RESEND_API_KEY).", 500);
     }
 
     const body = await req.json().catch(() => ({}));

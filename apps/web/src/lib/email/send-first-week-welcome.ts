@@ -1,4 +1,4 @@
-import { Resend } from "resend";
+import { Mailer as Resend, emailApiKey } from "@/lib/email/mailer";
 import type { getSupabaseAdmin } from "@/lib/push/supabase";
 import { buildLuluEmailHtml, buildLuluEmailText } from "@/lib/outreach/email";
 import { getEarnFacts } from "@/lib/earn/facts";
@@ -44,7 +44,7 @@ export function firstWeekWelcomeEmail(p: { username: string | null; invitedBy: s
 export async function sendFirstWeekWelcome(admin: Admin, wallet: string): Promise<"sent" | "skipped" | "failed"> {
   try {
     const w = wallet.toLowerCase();
-    const resendKey = process.env.RESEND_API_KEY;
+    const resendKey = emailApiKey();
     if (!resendKey) return "skipped";
 
     const { data: already } = await admin.from("nudge_log").select("id").eq("wallet", w).eq("rule", "welcome").limit(1);

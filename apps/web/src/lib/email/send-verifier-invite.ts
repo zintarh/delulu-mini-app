@@ -1,6 +1,6 @@
-import { Resend } from "resend";
+import { Mailer as Resend, emailApiKey } from "@/lib/email/mailer";
 
-const resend = new Resend(process.env.RESEND_API_KEY);
+const resend = new Resend(emailApiKey());
 
 export interface VerifierInviteEmailData {
   creatorUsername: string | null;

@@ -1,4 +1,4 @@
-import { Resend } from "resend";
+import { Mailer as Resend, emailApiKey } from "@/lib/email/mailer";
 import { createPublicClient, formatEther } from "viem";
 import { celo } from "viem/chains";
 import type { getSupabaseAdmin } from "@/lib/push/supabase";
@@ -73,7 +73,7 @@ export async function checkWalletAlerts(admin: Admin) {
     admin.from("app_settings").upsert({ key: "ops_alert", value, updated_at: new Date().toISOString(), updated_by: "cron" }, { onConflict: "key" });
 
   const summary = { rewardBal, gasBal, pool, stuck: stuck.length, problems: sig || "none", emailed: false };
-  if (!to.length || !process.env.RESEND_API_KEY) {
+  if (!to.length || !emailApiKey()) {
     if (problems.length) console.warn("[alerts] no ALERT_EMAIL/RESEND_API_KEY; problems:", sig);
     return summary;
   }
@@ -89,7 +89,7 @@ export async function checkWalletAlerts(admin: Admin) {
   }
   if (!subject) return summary;
 
-  const { error } = await new Resend(process.env.RESEND_API_KEY).emails.send({
+  const { error } = await new Resend(emailApiKey()).emails.send({
     from: process.env.RESEND_FROM_EMAIL ?? "Delulu <onboarding@resend.dev>",
     to,
     subject,

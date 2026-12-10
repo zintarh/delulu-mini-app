@@ -1,7 +1,7 @@
-import { Resend } from "resend";
+import { Mailer as Resend, emailApiKey } from "@/lib/email/mailer";
 import { reminderEmailHtml, reminderEmailText, type ReminderEmailData } from "./reminder-template";
 
-const resend = new Resend(process.env.RESEND_API_KEY);
+const resend = new Resend(emailApiKey());
 
 export async function sendReminderEmail(
   to: string,

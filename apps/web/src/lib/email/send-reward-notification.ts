@@ -1,11 +1,11 @@
-import { Resend } from "resend";
+import { Mailer as Resend, emailApiKey } from "@/lib/email/mailer";
 import {
   rewardNotificationEmailHtml,
   rewardNotificationEmailText,
   type RewardNotificationEmailData,
 } from "./reward-template";
 
-const resend = new Resend(process.env.RESEND_API_KEY);
+const resend = new Resend(emailApiKey());
 
 export async function sendRewardNotificationEmail(
   to: string,

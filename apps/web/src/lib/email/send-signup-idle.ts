@@ -1,4 +1,4 @@
-import { Resend } from "resend";
+import { Mailer as Resend, emailApiKey } from "@/lib/email/mailer";
 import type { getSupabaseAdmin } from "@/lib/push/supabase";
 import { buildLuluEmailHtml, buildLuluEmailText } from "@/lib/outreach/email";
 import { signupIdleEmail } from "@/lib/email/signup-idle";
@@ -20,7 +20,7 @@ function realEmail(value: unknown): string | null {
  * One send per wallet. Returns counts only.
  */
 export async function sendSignupIdleEmails(admin: Admin): Promise<{ candidates: number; sent: number; failed: number; skippedAlreadySent: number }> {
-  const resendKey = process.env.RESEND_API_KEY?.trim();
+  const resendKey = emailApiKey()?.trim();
   if (!resendKey) throw new Error("RESEND_API_KEY is not configured");
   const from = process.env.RESEND_FROM_EMAIL?.trim() || "Lulu from Delulu <onboarding@resend.dev>";
   const appUrl = process.env.NEXT_PUBLIC_URL || "https://www.staydelulu.xyz";

@@ -7,9 +7,9 @@ import {
   buildMarketingEmailText,
   normalizeMarketingAppUrl,
 } from "@/lib/marketing-email-template";
-import { Resend } from "resend";
+import { Mailer as Resend, emailApiKey } from "@/lib/email/mailer";
 
-const resend = new Resend(process.env.RESEND_API_KEY);
+const resend = new Resend(emailApiKey());
 
 async function requirePlatformAdminSession() {
   const session = await readAdminSession();
@@ -82,9 +82,9 @@ export async function POST(request: NextRequest) {
   const from =
     process.env.RESEND_FROM_EMAIL?.trim() ||
     "Zinta from Dululu <onboarding@resend.dev>";
-  if (!process.env.RESEND_API_KEY?.trim()) {
+  if (!emailApiKey()?.trim()) {
     return NextResponse.json(
-      { error: "RESEND_API_KEY is not configured on the server." },
+      { error: "No email provider is set on the server (BREVO_API_KEY or RESEND_API_KEY)." },
       { status: 503 },
     );
   }

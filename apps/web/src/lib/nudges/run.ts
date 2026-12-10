@@ -1,4 +1,4 @@
-import { Resend } from "resend";
+import { Mailer as Resend, emailApiKey } from "@/lib/email/mailer";
 import type { getSupabaseAdmin } from "@/lib/push/supabase";
 import { sendPushAndNotification } from "@/lib/push/notify-recipients";
 import { buildLuluEmailHtml, buildLuluEmailText } from "@/lib/outreach/email";
@@ -112,7 +112,7 @@ export async function runNudges(admin: Admin, opts: { dryRun?: boolean; nowMs?: 
     .gte("created_at", new Date(nowMs - 7 * 86_400_000).toISOString())
     .limit(10_000);
   const recentlyEmailed = new Set((outreach ?? []).map((o) => String(o.wallet).toLowerCase()));
-  const resend = process.env.RESEND_API_KEY ? new Resend(process.env.RESEND_API_KEY) : null;
+  const resend = emailApiKey() ? new Resend(emailApiKey()) : null;
   const from = process.env.RESEND_FROM_EMAIL?.trim() || "Lulu from Delulu <onboarding@resend.dev>";
   const appUrl = process.env.NEXT_PUBLIC_URL || "https://www.staydelulu.xyz";
 

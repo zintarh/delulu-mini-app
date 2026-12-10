@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { Resend } from "resend";
+import { Mailer as Resend, emailApiKey } from "@/lib/email/mailer";
 import { getSupabaseAdmin } from "@/lib/push/supabase";
 import { requirePlatformAdmin } from "@/lib/dashboard/require-platform-admin";
 import { normalizeMarketingAppUrl } from "@/lib/marketing-email-template";
@@ -57,8 +57,8 @@ export async function POST(request: NextRequest) {
   if (authError) return authError;
   const admin = getSupabaseAdmin();
   if (!admin) return NextResponse.json({ error: "Database not configured" }, { status: 503 });
-  if (!process.env.RESEND_API_KEY?.trim()) {
-    return NextResponse.json({ error: "RESEND_API_KEY is not configured on the server." }, { status: 503 });
+  if (!emailApiKey()?.trim()) {
+    return NextResponse.json({ error: "No email provider is set on the server (BREVO_API_KEY or RESEND_API_KEY)." }, { status: 503 });
   }
 
   const b = ((await request.json().catch(() => null)) ?? {}) as Body;
@@ -86,7 +86,7 @@ export async function POST(request: NextRequest) {
 
   const appUrl = normalizeMarketingAppUrl(process.env.NEXT_PUBLIC_URL ?? "https://www.staydelulu.xyz");
   const from = process.env.RESEND_FROM_EMAIL?.trim() || "Lulu from Delulu <onboarding@resend.dev>";
-  const resend = new Resend(process.env.RESEND_API_KEY);
+  const resend = new Resend(emailApiKey());
   const render = (p: OutreachPerson) => {
     const v = mergeFor(p);
     const filled = {

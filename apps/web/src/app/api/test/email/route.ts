@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { Resend } from "resend";
+import { Mailer as Resend, emailApiKey } from "@/lib/email/mailer";
 import { jsonResponse, errorResponse } from "@/lib/api";
 
 /**
@@ -23,7 +23,7 @@ export async function GET(req: NextRequest) {
   const to = req.nextUrl.searchParams.get("to");
   if (!to) return errorResponse("Missing ?to=email param", 400);
 
-  const resendKey = process.env.RESEND_API_KEY;
+  const resendKey = emailApiKey();
   if (!resendKey) return errorResponse("RESEND_API_KEY not set in env", 500);
 
   const name = req.nextUrl.searchParams.get("name") || "Visionary";

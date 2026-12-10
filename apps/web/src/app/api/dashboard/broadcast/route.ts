@@ -3,9 +3,9 @@ import { getSupabaseAdmin } from "@/lib/push/supabase";
 import { readAdminSession } from "@/lib/admin-session";
 import { isPlatformAdminRole } from "@/lib/dashboard/authorize";
 import { escapeMarketingHtml } from "@/lib/marketing-email-template";
-import { Resend } from "resend";
+import { Mailer as Resend, emailApiKey } from "@/lib/email/mailer";
 
-const resend = new Resend(process.env.RESEND_API_KEY);
+const resend = new Resend(emailApiKey());
 
 async function requirePlatformAdminSession() {
   const session = await readAdminSession();
