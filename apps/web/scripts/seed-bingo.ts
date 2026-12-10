@@ -65,7 +65,16 @@ const s2Tiers = (days: 3 | 7): BingoTier[] =>
 const STARTER_TIER: BingoTier[] = [{ key: "entry", label: "Entry", stake: 100, forfeitPct: 0 }];
 
 /** Today's live ladders (Dec 2026, from 1k for 7-day cards): 1% of the stake back a photo, 3% to finish. */
+/** Detty December, Christmas, Job Hunt, Eat Clean, Hike & Walk (10 Dec 2026): from 5,000 G$. 1% of the stake back a photo; 3% (7-day) or 7% (3-day) to finish. */
 const LIVE_7D: BingoTier[] = [
+  { key: "starter", label: "Starter", stake: 5_000, forfeitPct: 0, rewardPerSquare: 50, completionReward: 150 },
+  { key: "pro", label: "Pro", stake: 10_000, forfeitPct: 0, rewardPerSquare: 100, completionReward: 300 },
+  { key: "elite", label: "Elite", stake: 20_000, forfeitPct: 0, rewardPerSquare: 200, completionReward: 600 },
+  { key: "gold", label: "Gold", stake: 50_000, forfeitPct: 0, rewardPerSquare: 500, completionReward: 1_500 },
+  { key: "diamond", label: "Diamond", stake: 100_000, forfeitPct: 0, rewardPerSquare: 1_000, completionReward: 3_000 },
+];
+/** Everyday cards from 1,000 G$ (no 500 tier): 1% of the stake back a photo, 3% to finish. */
+const FROM_1K_7D: BingoTier[] = [
   { key: "starter", label: "Starter", stake: 1_000, forfeitPct: 0, rewardPerSquare: 10, completionReward: 30 },
   { key: "pro", label: "Pro", stake: 2_500, forfeitPct: 0, rewardPerSquare: 25, completionReward: 75 },
   { key: "elite", label: "Elite", stake: 5_000, forfeitPct: 0, rewardPerSquare: 50, completionReward: 150 },
@@ -73,9 +82,9 @@ const LIVE_7D: BingoTier[] = [
   { key: "diamond", label: "Diamond", stake: 100_000, forfeitPct: 0, rewardPerSquare: 1_000, completionReward: 3_000 },
 ];
 const LIVE_3D: BingoTier[] = [
-  { key: "light", label: "Light", stake: 500, forfeitPct: 0, rewardPerSquare: 5, completionReward: 35 },
-  { key: "easy", label: "Easy", stake: 1_000, forfeitPct: 0, rewardPerSquare: 10, completionReward: 70 },
-  { key: "starter", label: "Starter", stake: 2_500, forfeitPct: 0, rewardPerSquare: 25, completionReward: 175 },
+  { key: "starter", label: "Starter", stake: 5_000, forfeitPct: 0, rewardPerSquare: 50, completionReward: 350 },
+  { key: "pro", label: "Pro", stake: 10_000, forfeitPct: 0, rewardPerSquare: 100, completionReward: 700 },
+  { key: "elite", label: "Elite", stake: 20_000, forfeitPct: 0, rewardPerSquare: 200, completionReward: 1_400 },
 ];
 
 const SEEDS: Seed[] = [
@@ -171,6 +180,106 @@ const SEEDS: Seed[] = [
     sort: 2,
     missions: [m("Your shoes, ready to go"), m("The trail or path you took"), m("The view on your walk")],
     tiers: LIVE_3D,
+  },
+  {
+    slug: "chef-mode",
+    title: "Chef Mode",
+    description: "Seven days of cooking for yourself. One photo a day of a meal you made.",
+    duration: 7,
+    enrollment: "rolling",
+    recurrence: "one_time",
+    status: "live",
+    sort: 2,
+    missions: [
+      m("Your ingredients laid out"),
+      m("You cooking"),
+      m("A breakfast you made"),
+      m("A lunch you made"),
+      m("A dinner you made"),
+      m("A dish you've never cooked before"),
+      m("Your best plate this week"),
+    ],
+    tiers: FROM_1K_7D,
+  },
+  {
+    slug: "glow-up",
+    title: "Glow Up",
+    description: "Seven days, one small glow-up step a day. Show us.",
+    duration: 7,
+    enrollment: "rolling",
+    recurrence: "one_time",
+    status: "live",
+    sort: 2,
+    missions: [
+      m("Your skincare routine"),
+      m("A fresh hairstyle or haircut"),
+      m("An outfit you feel good in"),
+      m("Your workout or walk"),
+      m("Your clean space"),
+      m("A healthy meal"),
+      m("Your glow-up, day 7"),
+    ],
+    tiers: FROM_1K_7D,
+  },
+  {
+    slug: "side-hustle",
+    title: "Side Hustle",
+    description: "Seven days of building your hustle. One photo a day of the work.",
+    duration: 7,
+    enrollment: "rolling",
+    recurrence: "one_time",
+    status: "live",
+    sort: 2,
+    missions: [
+      m("Your workspace"),
+      m("What you sell or make"),
+      m("A post promoting your hustle"),
+      m("Working on an order or project"),
+      m("A happy customer or a sale"),
+      m("Something you learned for your business"),
+      m("Your hustle, day 7"),
+    ],
+    tiers: FROM_1K_7D,
+  },
+  {
+    slug: "save-money-week",
+    title: "Save Money Week",
+    description: "Seven days of keeping your money. One photo a day of how you saved.",
+    duration: 7,
+    enrollment: "rolling",
+    recurrence: "one_time",
+    status: "live",
+    sort: 2,
+    missions: [
+      m("Your savings goal written down"),
+      m("A meal from home instead of buying"),
+      m("Money moved to savings"),
+      m("A no-spend day"),
+      m("Something you fixed instead of replacing"),
+      m("Your budget for the week"),
+      m("Your savings, day 7"),
+    ],
+    tiers: FROM_1K_7D,
+  },
+  {
+    slug: "learn-a-skill",
+    title: "Learn a Skill",
+    description: "Seven days of learning something new. One photo a day of your practice.",
+    duration: 7,
+    enrollment: "rolling",
+    recurrence: "one_time",
+    status: "live",
+    sort: 2,
+    missions: [
+      m("The skill you're learning"),
+      m("Your first lesson"),
+      m("Your notes"),
+      m("You practising"),
+      m("Something you made"),
+      m("A harder lesson"),
+      m("What you can do now, day 7"),
+    ],
+    tiers: FROM_1K_7D,
   },
 
   {
