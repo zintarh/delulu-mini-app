@@ -351,6 +351,7 @@ export async function buildBingoView(
     title: campaign.title,
     description: campaign.description,
     coverImageUrl: campaign.cover_image_url,
+    createdAt: campaign.created_at ?? null,
     durationDays: campaign.duration_days,
     enrollment: campaign.enrollment,
     recurrence: campaign.recurrence,

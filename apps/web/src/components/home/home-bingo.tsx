@@ -19,12 +19,16 @@ const playing = (b: BingoView) => !!b.me && b.me.status === "active" && !b.me.mi
 
 /**
  * Home's Bingo section: the cards you're playing first (next photo one tap
- * away), then Bingos open to join — the big-cashback 7-day ones, with at most
+ * away), then Bingos open to join — new Bingos first (made in the last
+ * NEW_DAYS days, rotating), then the big-cashback 7-day ones, with at most
  * one small 3-day Bingo. First Week has its own offer at the top of Home
  * (HomeFirstWeek), so it is never repeated here.
  */
 const MORE_TO_PLAY = 4;
 const SHUFFLE_HOURS = 6;
+/** A Bingo counts as new on Home for this long after it's made. */
+const NEW_DAYS = 21;
+const isNew = (b: BingoView) => !!b.createdAt && Date.now() - Date.parse(b.createdAt) < NEW_DAYS * 86_400_000;
 /** A Bingo "worth it" on Home pays at least this much cashback at its top stake (the 7-day ones). */
 const BIG_CASHBACK = 1_000;
 const maxCashback = (b: BingoView) => Math.max(0, ...b.tiers.map((t) => (typeof t.completionReward === "number" ? t.completionReward : 0)));
@@ -43,11 +47,14 @@ export function HomeBingo({ newcomer = false, exclude = null }: { newcomer?: boo
   // Lead with the juicy ones (7-day, big cashback); at most one small 3-day Bingo, last.
   // Reshuffled every few hours (stable in between, so the page doesn't jump) — Explore has them all.
   const seed = `${address ?? "guest"}:${shuffleWindow(SHUFFLE_HOURS)}`;
-  const big = seededShuffle(open.filter((b) => maxCashback(b) >= BIG_CASHBACK), seed);
-  const small = seededShuffle(open.filter((b) => maxCashback(b) < BIG_CASHBACK), seed);
-  const slots = Math.max(0, MORE_TO_PLAY - mine.length);
-  const picks = [...big.slice(0, Math.max(0, slots - (small.length ? 1 : 0))), ...small.slice(0, 1)];
-  // Not enough big ones: fill with whatever's left.
+  // New Bingos lead (the player hasn't played them: played ones are already left out of the list).
+  const fresh = seededShuffle(open.filter(isNew), seed);
+  const older = open.filter((b) => !isNew(b));
+  const big = seededShuffle(older.filter((b) => maxCashback(b) >= BIG_CASHBACK), seed);
+  const small = seededShuffle(older.filter((b) => maxCashback(b) < BIG_CASHBACK), seed);
+  const slots = Math.max(0, MORE_TO_PLAY - mine.length - fresh.length);
+  const picks = [...fresh, ...big.slice(0, Math.max(0, slots - (small.length ? 1 : 0))), ...small.slice(0, slots > 0 ? 1 : 0)];
+  // Not enough: fill with whatever's left.
   const list = [...mine, ...picks, ...[...big, ...small].filter((b) => !picks.includes(b))].slice(0, MORE_TO_PLAY);
   if (list.length === 0) return null;
 

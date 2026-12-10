@@ -55,6 +55,8 @@ export type BingoView = {
   title: string;
   description: string | null;
   coverImageUrl: string | null;
+  /** When the Bingo was made: Home leads with new ones. */
+  createdAt?: string | null;
   durationDays: 3 | 7;
   enrollment: "fixed" | "rolling";
   recurrence: BingoCampaignRow["recurrence"];
