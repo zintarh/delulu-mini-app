@@ -77,8 +77,8 @@ const REVERT_SAY: Record<string, string> = {
   DeadlinePassed: "The deadline has passed.",
   NotActive: "This card isn't active anymore.",
   ERC20InsufficientBalance: "Not enough of that token in your wallet. Enter a smaller amount.",
-  ERC20InsufficientAllowance: "This wallet still needs to approve that token. Tap Buy again and confirm the approval.",
-  InsufficientAllowance: "This wallet still needs to approve that token. Tap Buy again and confirm the approval.",
+  ERC20InsufficientAllowance: "Your approval hasn't gone through yet. Wait a moment and try again.",
+  InsufficientAllowance: "Your approval hasn't gone through yet. Wait a moment and try again.",
   SafeERC20FailedOperation: "The token transfer failed. Pick a token you hold, and try a smaller amount.",
 };
 
@@ -93,6 +93,8 @@ export function humanRevertMessage(name?: string | null, reason?: string | null)
   if (r && REVERT_SAY[r]) return REVERT_SAY[r];
   if (n && n !== "Error" && REVERT_SAY[n]) return REVERT_SAY[n];
   const blob = `${n} ${r}`.toLowerCase();
+  // "transfer amount exceeds allowance" is an approval not landed yet, not an empty wallet.
+  if (/exceeds allowance|insufficient allowance/.test(blob)) return REVERT_SAY.ERC20InsufficientAllowance;
   if (/\bstf\b|\bst2c\b/.test(blob) || /transfer amount exceeds|insufficient (balance|input)/.test(blob) || /exceeds balance/.test(blob)) {
     return REVERT_SAY.STF;
   }

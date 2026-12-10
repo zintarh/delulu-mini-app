@@ -12,7 +12,7 @@ import { isServerVerified } from "@/lib/bingo/server-verify";
 import { resolveCommitmentSuccessAsKeeper } from "@/lib/celo/forfeit-keeper";
 import { REWARD_VAULT_ABI } from "@/lib/abi/reward-vault";
 import { CELO_MAINNET_ID, getRewardVaultAddress } from "@/lib/constant";
-import { STREAK_FREEZE_G, freezeRef } from "@/lib/bingo/freeze";
+import { freezePrice, freezeRef } from "@/lib/bingo/freeze";
 import { logBingoEvent } from "@/lib/bingo/cycles";
 
 export const dynamic = "force-dynamic";
@@ -30,7 +30,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   if (!admin) return err("Something went wrong on our side.", 500);
   const check = await freezable(admin, id, wallet);
   if ("error" in check) return NextResponse.json({ available: false, reason: check.error });
-  return NextResponse.json({ available: true, price: STREAK_FREEZE_G, ref: check.ref, day: check.slot + 1, signDay: check.signDay, commitmentId: check.onChainId });
+  return NextResponse.json({ available: true, price: freezePrice(check.slot + 1), ref: check.ref, day: check.slot + 1, signDay: check.signDay, commitmentId: check.onChainId });
 }
 
 /**
@@ -62,7 +62,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       const ev = decodeEventLog({ abi: REWARD_VAULT_ABI, data: log.data, topics: log.topics });
       if (ev.eventName !== "Purchased") return false;
       const a = ev.args as { user: string; amount: bigint; kind: string; ref: string };
-      return a.user.toLowerCase() === wallet && a.kind === STREAK_FREEZE_KIND && a.ref === check.ref && a.amount >= parseUnits(String(STREAK_FREEZE_G), 18);
+      return a.user.toLowerCase() === wallet && a.kind === STREAK_FREEZE_KIND && a.ref === check.ref && a.amount >= parseUnits(String(freezePrice(check.slot + 1)), 18);
     } catch { return false; }
   });
   if (!paid) return err("That payment isn't a streak freeze for this card.", 400);

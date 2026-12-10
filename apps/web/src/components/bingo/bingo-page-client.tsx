@@ -340,6 +340,8 @@ export function BingoPageClient({ slug }: { slug: string }) {
                 {addTarget.state !== "confirming" && bingo.rewards.perProof > 0 ? ` · +${fmtG(bingo.rewards.perProof)} G$` : ""}
               </GameButton>
             ) : null}
+            {/* Right under today's photo: can't post? keep the day. */}
+            {addTarget && addTarget.state !== "confirming" && rolling && me ? <StreakFreezeButton attemptId={me.attemptId} onFrozen={reload} /> : null}
 
             {/* Their card as a pinboard: photos fill it as they go; today's empty square is tappable. */}
             <section className="mt-4 animate-rise [animation-delay:.08s]">
@@ -362,8 +364,6 @@ export function BingoPageClient({ slug }: { slug: string }) {
               {timing ? <p className="m-0 mt-2 text-[12px] font-medium text-muted-foreground">{timing}</p> : null}
               <PhotoPrivacySwitch className="mt-3" />
             </section>
-
-            {addTarget && rolling && me ? <StreakFreezeButton attemptId={me.attemptId} onFrozen={reload} /> : null}
 
             {complete ? (
               <GameButton variant="yellow" full size="lg" className="mt-4" onClick={() => void share()}>

@@ -3,15 +3,18 @@
 import { useEffect, useState } from "react";
 import { parseUnits } from "viem";
 import { Snowflake } from "lucide-react";
-import { GameButton } from "@/components/ds";
+import { NeedGdBuy } from "@/components/wallet/buy-gd-sheet";
+import { useTokenBalance } from "@/hooks/use-token-balance";
+import { GOODDOLLAR_ADDRESSES } from "@/lib/constant";
 import { PURCHASE, useVaultStake } from "@/hooks/use-vault-stake";
 import { useResolveForfeitCommitmentSuccess } from "@/hooks/use-create-forfeit-commitment";
 import { fmtG } from "@/lib/bingo/format";
 
 /**
- * Can't post today? Pay a small streak freeze into the reward pot (on-chain)
- * and today's day is kept — once per card, never on day 1, no photo reward.
- * The G$ funds the rewards of everyone who finishes.
+ * Can't post today? Pay a streak freeze into the reward pot (on-chain) and
+ * today's day is kept — once per card, never on day 1, no photo reward. The
+ * price rises with the day (lib/bingo/freeze.ts). Sits right under "Add
+ * today's photo" with one line on what it does; checks the wallet first.
  */
 export function StreakFreezeButton({ attemptId, onFrozen }: { attemptId: string; onFrozen: () => void | Promise<void> }) {
   const [offer, setOffer] = useState<{ price: number; ref: `0x${string}`; day: number; signDay: boolean; commitmentId: number } | null>(null);
@@ -19,6 +22,8 @@ export function StreakFreezeButton({ attemptId, onFrozen }: { attemptId: string;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { purchaseAndWait } = useVaultStake();
+  const { formatted } = useTokenBalance(GOODDOLLAR_ADDRESSES.mainnet);
+  const balance = Math.floor(Number(formatted) || 0);
   const { resolveCommitmentSuccessAndWait } = useResolveForfeitCommitmentSuccess();
 
   useEffect(() => {
@@ -56,13 +61,34 @@ export function StreakFreezeButton({ attemptId, onFrozen }: { attemptId: string;
     }
   };
 
+  const short = !paidTx && balance < offer.price;
   return (
-    <div className="mt-2">
-      <GameButton variant="line" size="sm" full onClick={() => void freeze()} disabled={busy}>
-        <Snowflake className="h-4 w-4" />
-        {busy ? "Freezing…" : `Freeze day ${offer.day} · ${fmtG(offer.price)} G$`}
-      </GameButton>
-      {error ? <p className="mt-1.5 text-center text-[12px] font-semibold text-orange">{error}</p> : null}
+    <div className="mt-3 rounded-2xl border-2 border-ink bg-white p-3.5 shadow-[0_3px_0_#161615]">
+      <div className="flex items-start gap-3">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#dff1ff]">
+          <Snowflake className="h-5 w-5 text-[#0369a1]" strokeWidth={2.6} />
+        </span>
+        <div className="min-w-0">
+          <p className="m-0 text-[15px] font-extrabold leading-tight">Can&apos;t post today?</p>
+          <p className="m-0 mt-0.5 text-[12px] font-semibold leading-snug text-muted-foreground">
+            Freeze day {offer.day} and your card stays alive. Once per card · no cashback that day.
+          </p>
+        </div>
+      </div>
+      {short ? (
+        <NeedGdBuy need={offer.price} have={balance} forWhat="to freeze today" className="mt-3" />
+      ) : (
+        <button
+          type="button"
+          onClick={() => void freeze()}
+          disabled={busy}
+          className="press-edge mt-3 flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-yellow text-[14px] font-extrabold uppercase text-ink shadow-edge-yellow disabled:opacity-60"
+        >
+          <Snowflake className="h-4 w-4" strokeWidth={2.6} />
+          {busy ? "Freezing…" : `Freeze day ${offer.day} · ${fmtG(offer.price)} G$`}
+        </button>
+      )}
+      {error ? <p className="m-0 mt-2 text-center text-[12px] font-semibold text-orange">{error}</p> : null}
     </div>
   );
 }
