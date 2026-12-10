@@ -13,7 +13,7 @@ import { resolveCommitmentSuccessAsKeeper } from "@/lib/celo/forfeit-keeper";
 import { REWARD_VAULT_ABI } from "@/lib/abi/reward-vault";
 import { CELO_MAINNET_ID, getRewardVaultAddress } from "@/lib/constant";
 import { FREEZE_PRICE_RISE_AT, STREAK_FREEZE_BASE_G, freezePrice, freezeRef } from "@/lib/bingo/freeze";
-import { logBingoEvent } from "@/lib/bingo/cycles";
+import { loadVersion, logBingoEvent } from "@/lib/bingo/cycles";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -85,11 +85,19 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     resolveTx = await resolveCommitmentSuccessAsKeeper(BigInt(check.onChainId));
   }
   const now = new Date().toISOString();
+  // mission_title is required: without it every freeze save failed (paid, day kept on-chain, square missing).
+  const attempt = await loadAttempt(admin, id);
+  const version = attempt ? await loadVersion(admin, attempt.version_id).catch(() => null) : null;
+  const missionTitle = version?.missions[check.slot]?.title ?? `Day ${check.slot + 1}`;
   const { error } = await admin.from("bingo_squares").upsert(
-    { attempt_id: id, square_index: check.slot, slot_index: check.slot, bonus: false, proof_url: `freeze:${txHash}`, status: "filled", proof_tx: resolveTx, approved_at: now, filled_at: now },
+    { attempt_id: id, square_index: check.slot, slot_index: check.slot, mission_title: missionTitle, bonus: false, proof_url: `freeze:${txHash}`, status: "filled", proof_tx: resolveTx, approved_at: now, filled_at: now },
     { onConflict: "attempt_id,square_index" },
   );
-  if (error) console.error("[bingo/freeze] square save failed", id, error.message);
+  if (error) {
+    // Paid and the day is kept on-chain: tell the player, and log loudly so it can be saved by hand.
+    console.error("[bingo/freeze] square save failed", id, check.slot, txHash, resolveTx, error.message);
+    return err("Your day is kept, but the card didn't update. Try again in a moment.", 500);
+  }
   await logBingoEvent(admin, { campaignId: check.campaignId, kind: "streak_freeze", tx: txHash, detail: `attempt ${id} day ${check.slot + 1} · resolved ${resolveTx}` }).catch(() => {});
   await recountAttempt(admin, id);
   return NextResponse.json({ ok: true, resolveTx, day: check.slot + 1 });
