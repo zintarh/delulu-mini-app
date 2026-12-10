@@ -28,6 +28,8 @@ const client = createPublicClient({ chain: celo, transport: celoTransport(RPC) }
 const G = GOODDOLLAR_ADDRESSES.mainnet.toLowerCase();
 
 export class CheerError extends Error {}
+/** The cheer tx isn't mined (or visible to us) yet: the client should ask again shortly. */
+export class CheerPendingError extends CheerError {}
 
 /**
  * Records a cheer once RewardVault.cheer is on-chain (G$ goes to the vault,
@@ -63,7 +65,7 @@ export async function recordCheer(admin: Admin, voter: string, attemptId: string
     receipt = await client.getTransactionReceipt({ hash: txHash }).catch(() => null);
     if (!receipt) await new Promise((r) => setTimeout(r, 2_500));
   }
-  if (!receipt) throw new CheerError("Still confirming — your cheer will count in a moment. Pull to refresh.");
+  if (!receipt) throw new CheerPendingError("Still confirming — your cheer will count in a moment.");
   if (receipt.status !== "success") throw new CheerError("That cheer didn't go through, nothing was sent.");
   const wei = parseUnits(String(amount), 18);
   if (!matchVaultCheer(receipt.logs, from, to, wei)) {

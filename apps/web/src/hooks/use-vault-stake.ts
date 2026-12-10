@@ -17,6 +17,17 @@ const VAULT = (() => {
 })();
 const G = GOODDOLLAR_ADDRESSES.mainnet as `0x${string}`;
 
+/**
+ * The transaction was sent (G$ may already have left the wallet) but its
+ * receipt didn't come back in time. Never tell the player "nothing was taken":
+ * carry on with the hash and let the server confirm it.
+ */
+export class SentUnconfirmedError extends Error {
+  constructor(public hash: `0x${string}`) {
+    super("Sent — still confirming.");
+  }
+}
+
 /** Purchase kinds, as the vault's `kind` (keccak256 of the name). */
 export const PURCHASE = {
   STREAK_FREEZE: keccak256(toHex("STREAK_FREEZE")),
@@ -75,6 +86,17 @@ export function useVaultStake() {
       }
       const approve = await writeContractAsync({ address: G, abi: erc20Abi, functionName: "approve", args: [VAULT, amountWei] });
       await publicClient.waitForTransactionReceipt({ hash: approve, timeout: 120_000 });
+      // The node the next call is estimated on can lag the approval by a block or two, and the
+      // cheer/purchase then fails with "exceeds allowance". Wait until the allowance shows.
+      if (owner) {
+        for (let i = 0; i < 10; i++) {
+          const now = await publicClient
+            .readContract({ address: G, abi: erc20Abi, functionName: "allowance", args: [owner, VAULT] })
+            .catch(() => 0n);
+          if (now >= amountWei) break;
+          await new Promise((r) => setTimeout(r, 1500));
+        }
+      }
     },
     [owner, publicClient, writeContractAsync],
   );
@@ -114,7 +136,8 @@ export function useVaultStake() {
       if (!VAULT) throw new Error("Cheers aren't available right now.");
       await ensureAllowance(amountWei);
       const hash = await writeContractAsync({ address: VAULT, abi: REWARD_VAULT_ABI, functionName: "cheer", args: [to, G, amountWei, ref] });
-      const receipt = await publicClient!.waitForTransactionReceipt({ hash, timeout: 120_000 });
+      const receipt = await publicClient!.waitForTransactionReceipt({ hash, timeout: 120_000 }).catch(() => null);
+      if (!receipt) throw new SentUnconfirmedError(hash);
       if (receipt.status !== "success") throw new Error("The cheer didn't go through. Nothing was taken — try again.");
       return hash;
     },

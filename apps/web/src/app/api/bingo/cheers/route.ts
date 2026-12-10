@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/push/supabase";
 import { requireAuthenticatedWallet, walletAuthErrorResponse } from "@/lib/auth/wallet-session";
-import { CheerError, cheerableCard, recordCheer } from "@/lib/bingo/cheers-server";
+import { CheerError, CheerPendingError, cheerableCard, recordCheer } from "@/lib/bingo/cheers-server";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -34,6 +34,7 @@ export async function POST(request: NextRequest) {
     await recordCheer(admin, wallet, attemptId, txHash as `0x${string}`, amount);
     return NextResponse.json({ ok: true });
   } catch (e) {
+    if (e instanceof CheerPendingError) return NextResponse.json({ pending: true, error: e.message }, { status: 202 });
     if (e instanceof CheerError) return NextResponse.json({ error: e.message }, { status: 400 });
     console.error("[cheers] record failed", e);
     return NextResponse.json({ error: "Couldn't count that cheer — try again in a moment." }, { status: 500 });

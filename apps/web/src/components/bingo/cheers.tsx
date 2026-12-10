@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { keccak256, parseUnits, toHex } from "viem";
-import { useVaultStake } from "@/hooks/use-vault-stake";
+import { SentUnconfirmedError, useVaultStake } from "@/hooks/use-vault-stake";
 import { Loader2 } from "lucide-react";
 import { Coin, Lulu } from "@/components/ds";
 import { NeedGdBuy } from "@/components/wallet/buy-gd-sheet";
@@ -133,19 +133,42 @@ export function CheerPanel({
         // owner gets it minus a small cut that feeds the pot. Never a direct transfer.
         hash = await cheerAndWait(ownerWallet as `0x${string}`, parseUnits(String(amount), 18), keccak256(toHex(`cheer:${attemptId}`)));
       } catch (e) {
-        const msg = e instanceof Error ? e.message : "";
-        setError(/reject|denied|cancel/i.test(msg) ? "Cancelled — nothing was sent." : "Couldn't send — nothing was taken. Try again.");
-        setStep("pick");
-        return;
+        if (e instanceof SentUnconfirmedError) {
+          // Sent, just slow to confirm: count it with the server instead of saying nothing was taken.
+          hash = e.hash;
+        } else {
+          const msg = e instanceof Error ? e.message : "";
+          console.error("[cheer] send failed", e);
+          setError(
+            /reject|denied|cancel/i.test(msg)
+              ? "Cancelled — nothing was sent."
+              : /insufficient|exceeds balance/i.test(msg)
+                ? "Not enough G$ in your wallet for this cheer."
+                : "Couldn't send — nothing was taken. Try again.",
+          );
+          setStep("pick");
+          return;
+        }
       }
       setStep("counting");
-      const res = await fetch("/api/bingo/cheers", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ attemptId, txHash: hash, amount }),
-      });
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok) {
+      // The server waits for the receipt; while it's still confirming (202), ask again a few times.
+      let res: Response | null = null;
+      let json: { error?: string; pending?: boolean } = {};
+      for (let i = 0; i < 6; i++) {
+        res = await fetch("/api/bingo/cheers", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ attemptId, txHash: hash, amount }),
+        }).catch(() => null);
+        json = res ? await res.json().catch(() => ({})) : {};
+        if (res && res.status !== 202) break;
+        await new Promise((r) => setTimeout(r, 5000));
+      }
+      if (!res || res.status === 202) {
+        // The G$ is sent; it just hasn't confirmed yet. Don't offer the button again (that would pay twice).
+        setStep("done");
+        showAppToast("Sent! Your cheer counts as soon as it confirms.");
+      } else if (!res.ok) {
         setError(json.error ?? "Sent — counting your vote shortly.");
         setStep("pick");
       } else {
