@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePublicClient } from "wagmi";
-import { encodeFunctionData, erc20Abi, formatEther, parseUnits, type Address, type Hex } from "viem";
+import { encodeFunctionData, erc20Abi, parseUnits, type Address, type Hex } from "viem";
 import { plannedGas } from "@/lib/wallet/send-contract";
 import { useAuth } from "@/hooks/use-auth";
 import { useUnifiedWriteContract } from "@/hooks/use-unified-write-contract";
@@ -93,9 +93,8 @@ async function api<T>(url: string, init?: RequestInit): Promise<{ ok: boolean; s
  * ~2.9M, and the wallet won't send unless it holds limit × price, so cap it.
  */
 const CASH_OUT_GAS_CAP = 1_600_000n;
-const celoText = (wei: bigint) => (Math.ceil(Number(formatEther(wei)) * 100) / 100).toFixed(2);
-const needGasMessage = (need: bigint, have: bigint) =>
-  `You need about ${celoText(need)} CELO for the network fee to cash out, and this wallet has ${celoText(have)}. Add a little CELO to your wallet, then try again. Your G$ is still here.`;
+// No amounts: the fee moves with the network, and a number they add can still fall short.
+const needGasMessage = (_need?: bigint, _have?: bigint) => "You need more gas to cash out. Top up your gas and try again.";
 
 const isRejected = (e: unknown) => {
   const msg = e instanceof Error ? e.message : String(e ?? "");
