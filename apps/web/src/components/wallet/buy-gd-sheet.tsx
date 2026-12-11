@@ -32,7 +32,6 @@ import {
 import { Segmented, gameButtonClass } from "@/components/ds";
 import { TransferOutPanel } from "@/components/wallet/swap-guide-sheet";
 import { TransferSheet } from "@/components/transfer-sheet";
-import { showAppToast } from "@/lib/celebrate";
 import { waitForMined } from "@/lib/wallet/send-contract";
 import { cn } from "@/lib/utils";
 
@@ -327,7 +326,7 @@ export function BuyGdSheet({
       }
       setGot({ id: outId, amount: received });
       setStep("done");
-      showAppToast(`Swapped to about ${fmt(outId, received)} ${outToken.symbol}. It's in your wallet.`);
+      // No toast: the done screen says it, and a toast would sit over Swap more.
       await balances.refetchAll();
     } catch (e) {
       console.error("[swap] failed", e);
@@ -335,8 +334,8 @@ export function BuyGdSheet({
       const text = /not enough of that token/i.test(mapped)
         ? missingPayTokenMessage(token, balances.of) ?? mapped
         : mapped;
+      // Shown inline only — a toast would cover the Swap button they tap next.
       setFormError(text);
-      showAppToast(text);
       setStep("idle");
     }
   };

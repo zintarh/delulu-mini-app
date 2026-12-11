@@ -21,7 +21,16 @@ interface ResponsiveSheetProps {
   overlayClassName?: string;
 }
 
-const DESKTOP_QUERY = "(min-width: 1024px)"; // lg — matches the desktop sidebar
+const DESKTOP_QUERY = "(min-width: 1024px)";
+
+/**
+ * The app toast floats above every sheet. Tapping it (or tapping where it was
+ * covering a button) is not "outside" — don't close the sheet.
+ */
+function keepOpenOnToast(event: { target: EventTarget | null; preventDefault: () => void }) {
+  const el = event.target as Element | null;
+  if (el?.closest?.("[data-app-toast]")) event.preventDefault();
+} // lg — matches the desktop sidebar
 
 /**
  * Read synchronously on first render so a sheet that mounts already open
@@ -66,6 +75,7 @@ export function ResponsiveSheet({
       <Sheet open={open} onOpenChange={onOpenChange}>
         <SheetContent
           side="bottom"
+          onInteractOutside={keepOpenOnToast}
           overlayClassName={overlayClassName}
           className={cn(bottomSheetShellClassName, sheetClassName, contentClassName)}
         >
@@ -82,6 +92,7 @@ export function ResponsiveSheet({
     <Modal open={open} onOpenChange={onOpenChange}>
       <ModalContent
         showClose={false}
+        onInteractOutside={keepOpenOnToast}
         overlayClassName={cn("bg-ink/50 backdrop-blur-[3px]", overlayClassName)}
         className={cn(
           "w-[calc(100%-3rem)] max-w-[480px] max-h-[86vh] overflow-y-auto scrollbar-hide",
