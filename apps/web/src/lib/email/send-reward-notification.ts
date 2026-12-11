@@ -1,4 +1,4 @@
-import { Mailer as Resend, emailApiKey } from "@/lib/email/mailer";
+import { Mailer as Resend, emailApiKey, AUTOMATED_EMAILS_ON } from "@/lib/email/mailer";
 import {
   rewardNotificationEmailHtml,
   rewardNotificationEmailText,
@@ -11,6 +11,7 @@ export async function sendRewardNotificationEmail(
   to: string,
   data: RewardNotificationEmailData,
 ) {
+  if (!AUTOMATED_EMAILS_ON) return; // automatic emails are off (lib/email/mailer.ts)
   const from =
     process.env.RESEND_FROM_EMAIL ?? "Delulu <onboarding@resend.dev>";
   // Keep amount/token out of the subject — money + claim language triggers spam filters.

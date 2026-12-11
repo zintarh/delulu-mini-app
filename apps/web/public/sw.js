@@ -4,7 +4,7 @@
  * Push + update service worker (no offline HTML/JS caching).
  * Bump SW_VERSION when changing this file so installs always see a byte change.
  */
-const SW_VERSION = "delulu-sw-v3-2026-07-27";
+const SW_VERSION = "delulu-sw-v4-2026-12-11";
 
 self.addEventListener("install", (event) => {
   // Activate immediately so users don't need to kill the PWA after a deploy.
@@ -68,6 +68,15 @@ self.addEventListener("notificationclick", (event) => {
   const url =
     (event.notification && event.notification.data && event.notification.data.url) ||
     "/";
+  // Tag it so the page can offer to install the app (components/pwa/install-prompt-gate.tsx).
+  let target = url;
+  try {
+    const u = new URL(url, self.location.origin);
+    if (u.origin === self.location.origin && !u.searchParams.has("from")) u.searchParams.set("from", "push");
+    target = u.href;
+  } catch (e) {
+    target = url;
+  }
 
   event.waitUntil(
     (async () => {
@@ -78,12 +87,12 @@ self.addEventListener("notificationclick", (event) => {
 
       for (const client of allClients) {
         if ("focus" in client) {
-          client.navigate(url);
+          client.navigate(target);
           return client.focus();
         }
       }
 
-      return self.clients.openWindow(url);
+      return self.clients.openWindow(target);
     })(),
   );
 });

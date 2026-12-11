@@ -1,4 +1,4 @@
-import { emailApiKey } from "@/lib/email/mailer";
+import { emailApiKey, AUTOMATED_EMAILS_ON } from "@/lib/email/mailer";
 export const dynamic = "force-dynamic";
 
 import { NextRequest } from "next/server";
@@ -454,6 +454,8 @@ export async function GET(req: NextRequest) {
       }
       return errorResponse("Unauthorized", 401);
     }
+    // Automatic emails are off (lib/email/mailer.ts); goal reminders go out as push.
+    if (!AUTOMATED_EMAILS_ON) return jsonResponse({ ok: true, skipped: "automated emails are off" });
 
     if (!emailApiKey()) {
       return errorResponse("No email provider set (BREVO_API_KEY or RESEND_API_KEY).", 500);

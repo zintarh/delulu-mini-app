@@ -19,6 +19,7 @@ export function suggestInstall(reason: "joined" | "proof" = "joined") {
 const COPY = {
   home: { title: "Get Delulu on your phone", subtitle: "Add it to your home screen — a heads-up before a day closes so your stake stays safe, and a ping when someone cheers your card." },
   joined: { title: "You're in! Now never miss a day", subtitle: "Add Delulu to your home screen so we can remind you before each day's square closes." },
+  arrived: { title: "Never miss a reminder", subtitle: "Install Delulu to get reminders for your goals, so you don't lose your stake." },
   proof: { title: "Keep your streak safe", subtitle: "Add Delulu to your home screen — one tap to post, and a heads-up before tomorrow's square closes." },
 } as const;
 
@@ -26,12 +27,30 @@ const COPY = {
  * Asks phone users who aren't on the installed app to add it to their home
  * screen — that's what lets reminders reach them. Opens on its own on Home
  * (at most every 2 days after a "not now"), and right away at the moments it
- * matters most (joined a Bingo, posted a proof).
+ * matters most (joined a Bingo, posted a proof). Every time someone comes in
+ * from an email or a notification (?from=email|push), it opens straight away:
+ * that's who reminders need to reach.
  */
 export function InstallPromptGate() {
   const { address } = useAuth();
   const [open, setOpen] = useState(false);
   const [copy, setCopy] = useState<(typeof COPY)[keyof typeof COPY]>(COPY.home);
+
+  // Came in from an email or a notification: offer the app right away, signed in or not.
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const from = url.searchParams.get("from");
+    if (from !== "email" && from !== "push") return;
+    url.searchParams.delete("from");
+    window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
+    if (!isMobileDevice() || isStandalone()) return;
+    const t = window.setTimeout(() => {
+      takeAutoSlot("install");
+      setCopy(COPY.arrived);
+      setOpen(true);
+    }, 1500);
+    return () => window.clearTimeout(t);
+  }, []);
 
   useEffect(() => {
     if (!address || !isMobileDevice() || isStandalone()) return;

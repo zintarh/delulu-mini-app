@@ -22,6 +22,22 @@ export type MailMessage = {
 type MailError = { message: string; name: string };
 type SendResult = { data: { id: string } | null; error: MailError | null };
 
+/**
+ * Automatic emails (daily reminders, nudges, welcome, reward notices, signup-idle).
+ * Off since 11 Dec 2026: the free plan is 300 a day, kept for announcements sent by
+ * hand from the dashboard. Reminders go out as push notifications instead. Flip to
+ * true to bring them back.
+ */
+export const AUTOMATED_EMAILS_ON = false;
+
+/** Every link to the app in an email gets ?from=email, so the app can offer to install itself. */
+export function tagAppLinks(html: string): string {
+  return html.replace(/href="(https:\/\/(?:www\.|app\.)?staydelulu\.xyz[^"#]*)(#[^"]*)?"/g, (_m, url: string, hash = "") => {
+    if (/[?&]from=/.test(url)) return `href="${url}${hash}"`;
+    return `href="${url}${url.includes("?") ? "&" : "?"}from=email${hash}"`;
+  });
+}
+
 /** The key that decides whether email is on at all: either provider will do. */
 export const emailApiKey = () => process.env.BREVO_API_KEY?.trim() || process.env.RESEND_API_KEY?.trim() || "";
 
@@ -62,7 +78,8 @@ async function sendResend(key: string, m: MailMessage): Promise<SendResult> {
   return { data: data ? { id: data.id } : null, error: error ? { name: error.name, message: error.message } : null };
 }
 
-export async function sendEmail(m: MailMessage): Promise<SendResult> {
+export async function sendEmail(input: MailMessage): Promise<SendResult> {
+  const m = input.html ? { ...input, html: tagAppLinks(input.html) } : input;
   const brevo = process.env.BREVO_API_KEY?.trim();
   const resend = process.env.RESEND_API_KEY?.trim();
   if (!brevo && !resend) return { data: null, error: { name: "not_configured", message: "No email provider set (BREVO_API_KEY / RESEND_API_KEY)." } };
