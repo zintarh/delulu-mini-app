@@ -6,7 +6,6 @@ import { useReportHomeReady } from "@/components/home/home-ready";
 import { formatUnits } from "viem";
 import { Loader2, Lock } from "lucide-react";
 import { CheckDot, Chest, CoinStack, GameButton, GameCard } from "@/components/ds";
-import { cn } from "@/lib/utils";
 import { useGoodDollarClaim } from "@/hooks/useGoodDollarClaim";
 import { formatCountdown } from "@/components/home-stakes-hero";
 import { useFaceCheck } from "@/contexts/right-panel-context";
@@ -264,7 +263,7 @@ export function RewardsDailyCard() {
   const canClaim = !hasClaimed && entitlement !== null && entitlement > 0n;
 
   if (!isInitialized) {
-    return <div className="h-[112px] animate-pulse rounded-[20px] bg-line" aria-busy="true" />;
+    return <div className="h-12 animate-pulse rounded-2xl bg-line" aria-busy="true" />;
   }
 
   if (!isWhitelisted) {
@@ -289,36 +288,38 @@ export function RewardsDailyCard() {
     );
   }
 
+  // Opened (or nothing to open): nothing to do here, so one slim row — the big
+  // chest is only for when money is waiting.
+  if (!canClaim) {
+    return (
+      <>
+      <div className="flex animate-rise items-center gap-2.5 rounded-2xl border-2 border-line bg-white px-3 py-2 shadow-edge">
+        <Chest size={28} grey />
+        <span className="shrink-0 text-[13px] font-extrabold">Daily G$</span>
+        <span className="label-mono min-w-0 flex-1 truncate text-right text-[10px] text-muted-foreground">
+          {!hasClaimed ? "Nothing yet · check back soon" : nextClaim ? `Opened · next ${nextClaim}` : "Opened"}
+        </span>
+      </div>
+      <MovementAfterClaim open={afterClaim.open} onOpenChange={afterClaim.setOpen} />
+      </>
+    );
+  }
+
   return (
     <>
-    <div
-      className={cn(
-        "flex animate-rise items-center gap-4 rounded-[20px] border-2 p-4",
-        canClaim ? "border-ink bg-white shadow-[0_4px_0_#161615]" : "border-line bg-white shadow-edge",
-      )}
-    >
-      <span className={cn("inline-block", canClaim && "animate-wiggle")}>
-        <Chest size={76} grey={!canClaim} />
+    <div className="flex animate-rise items-center gap-4 rounded-[20px] border-2 border-ink bg-white p-4 shadow-[0_4px_0_#161615]">
+      <span className="inline-block animate-wiggle">
+        <Chest size={76} />
       </span>
       <div className="flex flex-1 flex-col gap-2">
         <div>
           <div className="text-base font-extrabold">Daily G$</div>
-          <div className={cn("label-mono mt-0.5 text-[10px]", canClaim ? "text-green-edge" : "text-muted-foreground")}>
-            {canClaim
-              ? "Face verified · ready"
-              : !hasClaimed
-                ? "Nothing to open yet · check back soon"
-                : nextClaim
-                  ? `Opened · next ${nextClaim}`
-                  : "Opened"}
-          </div>
+          <div className="label-mono mt-0.5 text-[10px] text-green-edge">Face verified · ready</div>
         </div>
-        {canClaim ? (
-          <GameButton variant="ink" size="sm" className="self-start" onClick={() => void afterVote(afterClaim.claim)} disabled={isClaiming || !sdkReady}>
-            {isClaiming || !sdkReady ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-            Open
-          </GameButton>
-        ) : null}
+        <GameButton variant="ink" size="sm" className="self-start" onClick={() => void afterVote(afterClaim.claim)} disabled={isClaiming || !sdkReady}>
+          {isClaiming || !sdkReady ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+          Open
+        </GameButton>
       </div>
     </div>
     <MovementAfterClaim open={afterClaim.open} onOpenChange={afterClaim.setOpen} />
