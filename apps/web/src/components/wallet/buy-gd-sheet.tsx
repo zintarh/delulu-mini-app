@@ -418,10 +418,6 @@ export function BuyGdSheet({
               <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-5 w-5 -translate-y-1/2 text-ink" strokeWidth={2.4} />
             </div>
           </label>
-          <p className="m-0 text-[12px] font-semibold text-muted-foreground">
-            You have {fmt(token.id, balance)} {token.symbol} in this wallet
-            {token.reserveForGas ? ` · keep ${BUY_GAS} CELO for gas` : ""}
-          </p>
           <div>
             <span className="label-mono text-[10px] text-muted-foreground">You get</span>
             <div className="mt-1">
