@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { formatUnits } from "viem";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronRight, Gift, Loader2, ShieldCheck, ShoppingBag } from "lucide-react";
+import { ArrowLeftRight, ChevronRight, Gift, Loader2, ShieldCheck } from "lucide-react";
 import { BuyGdButton } from "@/components/wallet/buy-gd-sheet";
 import { FlowStateCard } from "@/components/home/flow-state-card";
 import { Coin, Flame, Trophy } from "@/components/ds";
@@ -93,7 +93,7 @@ function StatRow({ address }: { address: string }) {
           balance < 500 ? "bg-ink text-white shadow-edge-ink" : "border border-line bg-white text-ink hover:bg-well",
         )}
       >
-        <ShoppingBag className="h-4 w-4" /> Buy G$
+        <ArrowLeftRight className="h-4 w-4" /> Swap
       </BuyGdButton>
     </div>
   );

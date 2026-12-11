@@ -11,12 +11,20 @@ import {
   quoteBuyGd,
   quoteCeloToUsdt,
   quoteUsdtToCelo,
+  quoteGdToUsdt,
+  swapTargets,
   spendableBalance,
   spendableWei,
 } from "@/lib/buy-gd";
 
-test("Buy G$ is CELO or USDT; both hop through cUSD to G$", () => {
-  assert.equal(BUY_GD_TOKENS.map((t) => t.id).join(","), "celo,usdt");
+test("Swap pays with CELO, USDT or G$; USDT is the hub", () => {
+  assert.equal(BUY_GD_TOKENS.map((t) => t.id).join(","), "celo,usdt,gd");
+  assert.deepEqual(swapTargets("celo"), ["usdt"]);
+  assert.deepEqual(swapTargets("usdt"), ["gd", "celo"]);
+  assert.deepEqual(swapTargets("gd"), ["usdt"]);
+});
+
+test("Buy G$ fallback paths hop through cUSD to G$", () => {
   for (const id of ["celo", "usdt"] as const) {
     const token = buyGdToken(id);
     assert.equal(isDirectBuyGd(token), false);
@@ -40,24 +48,24 @@ test("Max on CELO keeps a sliver for gas; other tokens use the full balance", ()
 });
 
 test("Buy G$ errors are a sentence, never Error. or a revert code", () => {
-  const fallback = "Couldn't buy G$. Pick a token you actually hold, and try a smaller amount.";
+  const fallback = "Couldn't swap. Pick a token you actually hold, and try a smaller amount.";
   assert.equal(explainBuyGdError("Error."), fallback);
   assert.equal(explainBuyGdError("Error"), fallback);
   assert.equal(explainBuyGdError("STF"), "Not enough of that token in this wallet. Pick a token you hold, or enter a smaller amount.");
-  assert.equal(explainBuyGdError("Too little received"), "The G$ price moved while you were buying. Try a smaller amount.");
+  assert.equal(explainBuyGdError("Too little received"), "The price moved while you were swapping. Try a smaller amount.");
   assert.equal(
     explainBuyGdError('The contract function "exactInputSingle" reverted.'),
     fallback,
   );
-  assert.equal(explainBuyGdError("Cancelled."), "You cancelled the buy. Nothing was taken.");
-  assert.equal(explainBuyGdError("User rejected the request."), "You cancelled the buy. Nothing was taken.");
+  assert.equal(explainBuyGdError("Cancelled."), "You cancelled the swap. Nothing was taken.");
+  assert.equal(explainBuyGdError("User rejected the request."), "You cancelled the swap. Nothing was taken.");
   assert.equal(
     explainBuyGdError("Not enough CELO for gas. Add a little gas and try again."),
     "Not enough CELO for gas. Keep a little CELO in this wallet, then try again.",
   );
   assert.equal(
     explainBuyGdError("This wallet still needs to approve that token. Tap Buy again and confirm the approval."),
-    "This wallet needs to approve that token once. Tap Buy again and confirm the approval.",
+    "This wallet needs to approve that token once. Tap Swap again and confirm the approval.",
   );
 });
 
@@ -80,4 +88,11 @@ test("1 USDT quotes into CELO for people who need CELO", async () => {
   assert.ok(q.amountOut > 0n);
   assert.equal(slice(q.path, 0, 20).toLowerCase(), buyGdToken("usdt").address.toLowerCase());
   assert.equal(slice(q.path, (q.path.length - 2) / 2 - 20).toLowerCase(), buyGdToken("celo").address.toLowerCase());
+});
+
+test("1,000 G$ quotes into USDT", async () => {
+  const q = await quoteGdToUsdt(parseUnits("1000", 18));
+  assert.ok(q.amountOut > 0n);
+  assert.equal(slice(q.path, 0, 20).toLowerCase(), buyGdToken("gd").address.toLowerCase());
+  assert.equal(slice(q.path, (q.path.length - 2) / 2 - 20).toLowerCase(), buyGdToken("usdt").address.toLowerCase());
 });

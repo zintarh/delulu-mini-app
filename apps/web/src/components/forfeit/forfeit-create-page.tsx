@@ -1868,7 +1868,7 @@ export function ForfeitCreatePage() {
                   </button>
                 ) : null}
                 {!selectedTokenBalance.isLoading && selectedTokenSymbol === "G$" ? (
-                  <BuyGdButton className="ml-auto inline-flex items-center gap-1 rounded-full bg-ink px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-white">
+                  <BuyGdButton initialPay="usdt" initialGet="gd" className="ml-auto inline-flex items-center gap-1 rounded-full bg-ink px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-white">
                     <ShoppingBag className="h-3 w-3" /> Buy G$
                   </BuyGdButton>
                 ) : null}

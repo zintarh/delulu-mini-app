@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Bell, Gift, Settings, ShoppingBag } from "lucide-react";
+import { ArrowLeftRight, Bell, Gift, Settings } from "lucide-react";
 import { NavbarProfileMenu } from "@/components/navbar-profile-menu";
 import { Wordmark } from "@/components/wordmark";
 import { Flame, HudPill } from "@/components/ds";
@@ -91,10 +91,10 @@ export function Navbar({ onLogoutClick }: NavbarProps) {
                 </HudPill>
               </Link>
             ) : (
-              <BuyGdButton className="xl:hidden border-0 bg-transparent p-0" aria-label="Buy G$">
+              <BuyGdButton className="xl:hidden border-0 bg-transparent p-0" aria-label="Swap">
                 <HudPill className="border-ink bg-ink text-white">
-                  <ShoppingBag className="h-4 w-4" strokeWidth={2.2} />
-                  Buy G$
+                  <ArrowLeftRight className="h-4 w-4" strokeWidth={2.2} />
+                  Swap
                 </HudPill>
               </BuyGdButton>
             )}

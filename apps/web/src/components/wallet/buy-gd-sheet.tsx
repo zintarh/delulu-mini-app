@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState, type ButtonHTMLAttributes } from "react";
+import { useEffect, useState, type ButtonHTMLAttributes } from "react";
 import { useBalance } from "wagmi";
 import { formatUnits, parseUnits } from "viem";
-import { ChevronDown, Loader2, ShoppingBag } from "lucide-react";
+import { ArrowLeftRight, ChevronDown, Loader2, ShoppingBag } from "lucide-react";
 import { ResponsiveSheet } from "@/components/ui/responsive-sheet";
 import { useAuth } from "@/hooks/use-auth";
 import { useTokenApproval } from "@/hooks/use-token-approval";
@@ -18,12 +18,11 @@ import {
   buyGdToken,
   explainBuyGdError,
   minAmountOut,
-  quoteBuyGd,
-  quoteCeloToUsdt,
-  quoteUsdtToCelo,
+  quoteSwap,
   spendableBalance,
   spendableWei,
   swapBuyGdArgs,
+  swapTargets,
 } from "@/lib/buy-gd";
 import { Segmented, gameButtonClass } from "@/components/ds";
 import { TransferOutPanel } from "@/components/wallet/swap-guide-sheet";
@@ -32,13 +31,13 @@ import { showAppToast } from "@/lib/celebrate";
 import { waitForMined } from "@/lib/wallet/send-contract";
 import { cn } from "@/lib/utils";
 
-type BuyGdTab = "buy" | "out";
-/** What USDT turns into. CELO always goes to USDT first — its G$ pool is thin. */
-type Receive = "gd" | "celo";
-type Outcome = "gd" | "usdt" | "celo";
+type SwapTab = "swap" | "out";
 
 const k = (n: number) =>
   n >= 1_000_000 ? `${(n / 1_000_000).toFixed(n % 1_000_000 ? 2 : 0)}M` : n >= 10_000 ? `${(n / 1000).toFixed(n % 1000 ? 1 : 0)}k` : Math.floor(n).toLocaleString("en-US");
+
+/** G$ reads as whole money (k/M); CELO and USDT keep their decimals. */
+const fmt = (id: BuyGdTokenId, n: number) => (id === "gd" ? k(n) : trim(n));
 
 type PayBal = { value: bigint; formatted: string; refetch: () => Promise<unknown> };
 
@@ -68,7 +67,8 @@ function usePayBalances(credit: { id: BuyGdTokenId; wei: bigint } | null) {
   // shows, and what this wallet actually spends.
   const celo = useNativeCeloBalance();
   const usdt = useCeloTokenBalance(buyGdToken("usdt").address);
-  const byId: Record<BuyGdTokenId, PayBal> = { celo, usdt };
+  const gd = useCeloTokenBalance(buyGdToken("gd").address);
+  const byId: Record<BuyGdTokenId, PayBal> = { celo, usdt, gd };
   const weiOf = (id: BuyGdTokenId) => {
     const live = byId[id].value;
     if (credit?.id === id && credit.wei > live) return credit.wei;
@@ -78,30 +78,42 @@ function usePayBalances(credit: { id: BuyGdTokenId; wei: bigint } | null) {
     of: (id: BuyGdTokenId) => Number(formatUnits(weiOf(id), buyGdToken(id).decimals)) || 0,
     weiOf,
     refetchAll: async () => {
-      await Promise.all([celo.refetch(), usdt.refetch()]);
+      await Promise.all([celo.refetch(), usdt.refetch(), gd.refetch()]);
     },
   };
 }
 
+/**
+ * Swap in the app wallet: CELO → USDT, USDT → G$ or CELO, G$ → USDT.
+ * USDT is the hub — CELO never goes straight to G$ (thin pool).
+ */
 export function BuyGdSheet({
   open,
   onOpenChange,
   onSend,
+  initialPay,
+  initialGet,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** Close this sheet and open Send. Rewards passes its own TransferSheet. */
   onSend?: () => void;
+  /** Preselect what they pay with when the sheet opens (e.g. "usdt" when they need G$). */
+  initialPay?: BuyGdTokenId;
+  initialGet?: BuyGdTokenId;
 }) {
   const { address } = useAuth();
   const [credit, setCredit] = useState<{ id: BuyGdTokenId; wei: bigint } | null>(null);
   const balances = usePayBalances(credit);
   const { writeContractAsync } = useUnifiedWriteContract();
-  const [tab, setTab] = useState<BuyGdTab>("buy");
+  const [tab, setTab] = useState<SwapTab>("swap");
   const [sendOpen, setSendOpen] = useState(false);
   const [tokenId, setTokenId] = useState<BuyGdTokenId>("celo");
-  const picked = useRef(false);
+  const [getId, setGetId] = useState<BuyGdTokenId>("usdt");
   const token = buyGdToken(tokenId);
+  const targets = swapTargets(tokenId);
+  const outId = targets.includes(getId) ? getId : targets[0];
+  const outToken = buyGdToken(outId);
   const approval = useTokenApproval(token.address, UNISWAP_V3.swapRouter);
   const [raw, setRaw] = useState("");
   const [quote, setQuote] = useState<BuyGdQuote | null>(null);
@@ -109,11 +121,7 @@ export function BuyGdSheet({
   const [quoteError, setQuoteError] = useState<string | null>(null);
   const [step, setStep] = useState<"idle" | "approving" | "swapping" | "done">("idle");
   const [formError, setFormError] = useState<string | null>(null);
-  const [bought, setBought] = useState(0);
-  const [gotUsdt, setGotUsdt] = useState(0);
-  const [gotCelo, setGotCelo] = useState(0);
-  const [receive, setReceive] = useState<Receive>("gd");
-  const [outcome, setOutcome] = useState<Outcome | null>(null);
+  const [got, setGot] = useState<{ id: BuyGdTokenId; amount: number } | null>(null);
   const [awaitingUsdt, setAwaitingUsdt] = useState(false);
 
   const weiIn = parseRaw(raw, token.decimals);
@@ -123,30 +131,27 @@ export function BuyGdSheet({
   const balance = Number(formatUnits(balanceWei, token.decimals)) || 0;
   const spendable = Number(formatUnits(spendableWeiVal, token.decimals)) || 0;
   const busy = step === "approving" || step === "swapping";
-  const payingCelo = token.id === "celo";
-  const toCelo = !payingCelo && receive === "celo";
-  const outSymbol = payingCelo ? "USDT" : toCelo ? "CELO" : "G$";
-  const usdtOut = payingCelo && quote ? Number(formatUnits(quote.amountOut, 6)) : 0;
-  const celoOut = toCelo && quote ? Number(formatUnits(quote.amountOut, 18)) : 0;
-  const gdOut = !payingCelo && !toCelo && quote ? Number(formatUnits(quote.amountOut, 18)) : 0;
-  const outText = payingCelo ? trim(usdtOut) : toCelo ? trim(celoOut) : k(gdOut);
-  const outAmount = payingCelo ? usdtOut : toCelo ? celoOut : gdOut;
+  const outAmount = quote ? Number(formatUnits(quote.amountOut, outToken.decimals)) || 0 : 0;
   const usdtWei = balances.weiOf("usdt");
   const usdtLanding = token.id === "usdt" && awaitingUsdt && spendableWeiVal <= 0n;
 
-  const pickToken = (id: BuyGdTokenId) => {
-    picked.current = true;
-    setTokenId(id);
+  const resetForm = () => {
     setRaw("");
     setQuote(null);
     setQuoteError(null);
     setFormError(null);
+  };
+
+  const pickToken = (id: BuyGdTokenId) => {
+    setTokenId(id);
+    setGetId(swapTargets(id)[0]);
+    resetForm();
     void balances.refetchAll();
   };
 
-  const pickReceive = (next: Receive) => {
-    if (busy || next === receive) return;
-    setReceive(next);
+  const pickGet = (id: BuyGdTokenId) => {
+    if (busy || id === outId) return;
+    setGetId(id);
     setQuote(null);
     setQuoteError(null);
     setFormError(null);
@@ -154,18 +159,22 @@ export function BuyGdSheet({
 
   useEffect(() => {
     if (!open) {
-      picked.current = false;
       setCredit(null);
       setAwaitingUsdt(false);
-      setReceive("gd");
       return;
+    }
+    if (initialPay) {
+      setTokenId(initialPay);
+      setGetId(initialGet && swapTargets(initialPay).includes(initialGet) ? initialGet : swapTargets(initialPay)[0]);
+      setRaw("");
+      setQuote(null);
     }
     setFormError(null);
     setQuoteError(null);
     setStep("idle");
-    setOutcome(null);
-    setTab("buy");
-  }, [open]);
+    setGot(null);
+    setTab("swap");
+  }, [open, initialPay, initialGet]);
 
   useEffect(() => {
     if (!awaitingUsdt) return;
@@ -193,10 +202,7 @@ export function BuyGdSheet({
     setQuoting(true);
     setQuoteError(null);
     const t = window.setTimeout(() => {
-      const wei = parseRaw(raw, token.decimals);
-      const next =
-        token.id === "celo" ? quoteCeloToUsdt(wei) : receive === "celo" ? quoteUsdtToCelo(wei) : quoteBuyGd(token, wei);
-      next
+      quoteSwap(tokenId, outId, parseRaw(raw, token.decimals))
         .then((q) => {
           if (cancelled) return;
           setQuote(q);
@@ -206,15 +212,11 @@ export function BuyGdSheet({
           if (cancelled) return;
           setQuote(null);
           setQuoting(false);
-          const raw = err instanceof Error ? err.message : "";
+          const msg = err instanceof Error ? err.message : "";
           setQuoteError(
-            /rate limit|timeout|fetch|network/i.test(raw)
+            /rate limit|timeout|fetch|network/i.test(msg)
               ? "Couldn't reach Celo for a price. Wait a few seconds and try again."
-              : token.id === "celo"
-                ? "Couldn't get a USDT price for that amount. Try a smaller amount."
-                : receive === "celo"
-                  ? "Couldn't get a CELO price for that amount. Try a smaller amount."
-                  : "Couldn't get a G$ price for that amount. Try a smaller amount, or a different token.",
+              : `Couldn't get a ${outToken.symbol} price for that amount. Try a smaller amount.`,
           );
         });
     }, 350);
@@ -222,15 +224,15 @@ export function BuyGdSheet({
       cancelled = true;
       window.clearTimeout(t);
     };
-  }, [open, raw, token, receive]);
+  }, [open, raw, tokenId, outId, token.decimals, outToken.symbol]);
 
   const run = async () => {
     if (!address) {
-      setFormError("You're not signed in. Sign in, then buy G$.");
+      setFormError("You're not signed in. Sign in, then swap.");
       return;
     }
     if (weiIn <= 0n) {
-      setFormError("Enter how much you want to spend.");
+      setFormError("Enter how much you want to swap.");
       return;
     }
     if (spendableWeiVal <= 0n || weiIn > spendableWeiVal) {
@@ -240,18 +242,13 @@ export function BuyGdSheet({
           : missingPayTokenMessage(token, balances.of) ?? (
             token.reserveForGas
               ? `Keep ${BUY_GAS} CELO for gas. You can spend up to ${trim(spendable)} CELO.`
-              : `You only have ${trim(balance)} ${token.symbol} in this wallet. Enter a smaller amount, or pick a token you hold.`
+              : `You only have ${fmt(token.id, balance)} ${token.symbol} in this wallet. Enter a smaller amount, or pick a token you hold.`
           ),
       );
       return;
     }
     if (!quote || quote.amountOut <= 0n) {
-      setFormError(
-        quoteError ??
-          (payingCelo || toCelo
-            ? `Wait for the ${outSymbol} price to load, then swap.`
-            : "Wait for the G$ price to load, then tap Buy."),
-      );
+      setFormError(quoteError ?? `Wait for the ${outToken.symbol} price to load, then swap.`);
       return;
     }
     setFormError(null);
@@ -277,28 +274,19 @@ export function BuyGdSheet({
         args: call.args,
       });
       await waitForMined(hash, "The swap didn't go through. Nothing was taken — try again.");
+      const received = outAmount;
       setRaw("");
       setQuote(null);
-      if (payingCelo) {
+      if (outId === "usdt") {
+        // The new USDT can lag a block behind; count it until the balance catches up.
         setCredit({ id: "usdt", wei: minOut });
         setAwaitingUsdt(true);
-        setGotUsdt(Number(formatUnits(minOut, 6)) || usdtOut);
-        setOutcome("usdt");
-        setStep("done");
-        showAppToast(`Swapped to about ${trim(usdtOut)} USDT. Pick USDT when you're ready to buy G$.`);
-      } else if (toCelo) {
-        setCredit(null);
-        setGotCelo(celoOut);
-        setOutcome("celo");
-        setStep("done");
-        showAppToast(`Swapped to about ${trim(celoOut)} CELO. It's in your wallet.`);
       } else {
         setCredit(null);
-        setBought(gdOut);
-        setOutcome("gd");
-        setStep("done");
-        showAppToast(`Bought about ${k(gdOut)} G$. It's in your wallet.`);
       }
+      setGot({ id: outId, amount: received });
+      setStep("done");
+      showAppToast(`Swapped to about ${fmt(outId, received)} ${outToken.symbol}. It's in your wallet.`);
       await balances.refetchAll();
     } catch (e) {
       const mapped = explainBuyGdError(e instanceof Error ? e.message : String(e));
@@ -311,20 +299,8 @@ export function BuyGdSheet({
     }
   };
 
-  const title =
-    tab === "out"
-      ? "Transfer out"
-      : step === "done" && outcome === "usdt"
-        ? "Got USDT"
-        : step === "done" && outcome === "celo"
-          ? "Got CELO"
-          : step === "done"
-            ? "Bought G$"
-            : payingCelo
-              ? "CELO to USDT"
-              : toCelo
-                ? "USDT to CELO"
-                : "Buy G$";
+  const gotToken = got ? buyGdToken(got.id) : null;
+  const title = tab === "out" ? "Transfer out" : step === "done" && gotToken ? `Got ${gotToken.symbol}` : "Swap";
 
   return (
     <>
@@ -340,52 +316,36 @@ export function BuyGdSheet({
       modalClassName="max-w-md"
     >
       <div className="flex flex-col gap-3 px-5 pt-1">
-        <Segmented<BuyGdTab>
-          ariaLabel="Buy G$ or transfer out"
+        <Segmented<SwapTab>
+          ariaLabel="Swap or transfer out"
           value={tab}
           onChange={(next) => {
             if (busy) return;
             setTab(next);
           }}
           options={[
-            { value: "buy", label: "Buy G$" },
+            { value: "swap", label: "Swap" },
             { value: "out", label: "Transfer out" },
           ]}
         />
       {tab === "out" ? (
         <TransferOutPanel onSend={sendOut} />
-      ) : step === "done" && outcome === "usdt" ? (
+      ) : step === "done" && got && gotToken ? (
         <>
-          <p className="m-0 text-[16px] font-extrabold">About {trim(gotUsdt)} USDT is in your wallet.</p>
-          <p className="m-0 text-[13px] font-semibold text-muted-foreground">
-            Pick USDT from the list when you want to buy G$, or close and come back later. Don&apos;t swap CELO straight to G$.
+          <p className="m-0 text-[16px] font-extrabold">
+            About {fmt(got.id, got.amount)} {gotToken.symbol} is in your wallet.
           </p>
+          {got.id === "usdt" ? (
+            <p className="m-0 text-[13px] font-semibold text-muted-foreground">Pick USDT when you want G$ or CELO.</p>
+          ) : got.id === "gd" ? (
+            <p className="m-0 text-[13px] font-semibold text-muted-foreground">You can stake it, top up a card, or cheer someone.</p>
+          ) : null}
           <button
             type="button"
             onClick={() => {
               setStep("idle");
-              setOutcome(null);
-              setRaw("");
-              setFormError(null);
-              void balances.refetchAll();
-            }}
-            className="press-edge flex h-12 w-full items-center justify-center rounded-2xl bg-green text-[14px] font-extrabold uppercase text-white shadow-[0_3px_0_#1d8a52]"
-          >
-            Continue
-          </button>
-          <button type="button" onClick={() => onOpenChange(false)} className="h-10 text-[13px] font-bold text-muted-foreground">
-            Later
-          </button>
-        </>
-      ) : step === "done" && outcome === "celo" ? (
-        <>
-          <p className="m-0 text-[16px] font-extrabold">About {trim(gotCelo)} CELO is in your wallet.</p>
-          <button
-            type="button"
-            onClick={() => {
-              setStep("idle");
-              setOutcome(null);
-              setFormError(null);
+              setGot(null);
+              resetForm();
               void balances.refetchAll();
             }}
             className="press-edge flex h-12 w-full items-center justify-center rounded-2xl bg-green text-[14px] font-extrabold uppercase text-white shadow-[0_3px_0_#1d8a52]"
@@ -396,37 +356,8 @@ export function BuyGdSheet({
             Done
           </button>
         </>
-      ) : step === "done" ? (
-        <>
-          <p className="m-0 text-[16px] font-extrabold">About {k(bought || gdOut)} G$ is in your wallet.</p>
-          <p className="m-0 text-[13px] font-semibold text-muted-foreground">You can stake it, top up a card, or cheer someone.</p>
-          <button
-            type="button"
-            onClick={() => {
-              setStep("idle");
-              setOutcome(null);
-              setFormError(null);
-            }}
-            className="press-edge flex h-12 w-full items-center justify-center rounded-2xl bg-green text-[14px] font-extrabold uppercase text-white shadow-[0_3px_0_#1d8a52]"
-          >
-            Buy more
-          </button>
-          <button type="button" onClick={() => onOpenChange(false)} className="h-10 text-[13px] font-bold text-muted-foreground">
-            Done
-          </button>
-        </>
       ) : (
         <>
-          <p className="m-0 text-[13px] font-semibold text-muted-foreground">
-            {payingCelo
-              ? "Swap CELO to USDT in this wallet, then buy G$. Signed here — you don't connect Uniswap."
-              : "Swap USDT in this wallet for G$ or CELO. Signed here — you don't connect Uniswap."}
-          </p>
-          {payingCelo ? (
-            <p className="m-0 rounded-2xl bg-orange/15 px-3 py-2 text-center text-[12px] font-bold text-orange">
-              Don&apos;t swap CELO straight to G$. That pool is thin — you get a much worse rate and lose value. Swap to USDT first, then buy G$.
-            </p>
-          ) : null}
           <label className="block">
             <span className="label-mono text-[10px] text-muted-foreground">You pay with</span>
             <div className="relative mt-1">
@@ -439,7 +370,7 @@ export function BuyGdSheet({
               >
                 {BUY_GD_TOKENS.map((t) => (
                   <option key={t.id} value={t.id}>
-                    {t.symbol} · {trim(balances.of(t.id))}
+                    {t.symbol} · {fmt(t.id, balances.of(t.id))}
                   </option>
                 ))}
               </select>
@@ -447,25 +378,25 @@ export function BuyGdSheet({
             </div>
           </label>
           <p className="m-0 text-[12px] font-semibold text-muted-foreground">
-            You have {trim(balance)} {token.symbol} in this wallet
+            You have {fmt(token.id, balance)} {token.symbol} in this wallet
             {token.reserveForGas ? ` · keep ${BUY_GAS} CELO for gas` : ""}
           </p>
-          {payingCelo ? null : (
-            <div>
-              <span className="label-mono text-[10px] text-muted-foreground">You get</span>
-              <div className="mt-1">
-                <Segmented<Receive>
-                  ariaLabel="Token to get"
-                  value={receive}
-                  onChange={pickReceive}
-                  options={[
-                    { value: "gd", label: "G$" },
-                    { value: "celo", label: "CELO" },
-                  ]}
-                />
-              </div>
+          {tokenId === "celo" ? (
+            <p className="m-0 rounded-2xl bg-orange/15 px-3 py-2 text-center text-[12px] font-bold text-orange">
+              CELO goes to USDT first. Its G$ pool is thin — you&apos;d lose value going straight to G$.
+            </p>
+          ) : null}
+          <div>
+            <span className="label-mono text-[10px] text-muted-foreground">You get</span>
+            <div className="mt-1">
+              <Segmented<BuyGdTokenId>
+                ariaLabel="Token to get"
+                value={outId}
+                onChange={pickGet}
+                options={targets.map((id) => ({ value: id, label: buyGdToken(id).symbol }))}
+              />
             </div>
-          )}
+          </div>
           <label className="block">
             <span className="label-mono text-[10px] text-muted-foreground">You spend</span>
             <input
@@ -499,8 +430,8 @@ export function BuyGdSheet({
             {quoting
               ? "Getting a price…"
               : amount > 0 && outAmount > 0
-                ? `You get about ${outText} ${outSymbol}`
-                : `You get ${outSymbol}`}
+                ? `You get about ${fmt(outId, outAmount)} ${outToken.symbol}`
+                : `You get ${outToken.symbol}`}
           </p>
           {formError || quoteError ? (
             <p className="m-0 text-center text-[12px] font-bold text-orange">{formError ?? quoteError}</p>
@@ -511,7 +442,7 @@ export function BuyGdSheet({
               {missingPayTokenMessage(token, balances.of) ??
                 (token.reserveForGas
                   ? `Keep ${BUY_GAS} CELO for gas. You can spend up to ${trim(spendable)} CELO.`
-                  : `You only have ${trim(balance)} ${token.symbol} in this wallet.`)}
+                  : `You only have ${fmt(token.id, balance)} ${token.symbol} in this wallet.`)}
             </p>
           ) : spendableWeiVal <= 0n ? (
             <p className="m-0 text-center text-[12px] font-bold text-orange">
@@ -526,20 +457,14 @@ export function BuyGdSheet({
             onClick={() => void run()}
             className="press-edge flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-green text-[14px] font-extrabold uppercase text-white shadow-[0_3px_0_#1d8a52] disabled:opacity-70"
           >
-            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <ShoppingBag className="h-4 w-4" />}
+            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowLeftRight className="h-4 w-4" />}
             {step === "approving"
               ? `Approve ${token.symbol}…`
               : step === "swapping"
-                ? payingCelo || toCelo
-                  ? "Swapping…"
-                  : "Buying…"
-                : payingCelo || toCelo
-                  ? amount > 0
-                    ? `Swap to ${outText} ${outSymbol}`
-                    : `Swap to ${outSymbol}`
-                  : amount > 0
-                    ? `Buy ${k(gdOut || 0)} G$`
-                    : "Buy G$"}
+                ? "Swapping…"
+                : amount > 0 && outAmount > 0
+                  ? `Swap to ${fmt(outId, outAmount)} ${outToken.symbol}`
+                  : `Swap to ${outToken.symbol}`}
           </button>
         </>
       )}
@@ -555,9 +480,9 @@ const BUY_GAS = "0.01";
 function missingPayTokenMessage(token: ReturnType<typeof buyGdToken>, of: (id: BuyGdTokenId) => number): string | null {
   if (spendableBalance(token, of(token.id)) > 0) return null;
   const held = BUY_GD_TOKENS.filter((t) => t.id !== token.id && spendableBalance(t, of(t.id)) > 0);
-  if (held.length === 0) return `You don't have ${token.symbol} in this wallet. Add some, then buy G$.`;
+  if (held.length === 0) return `You don't have ${token.symbol} in this wallet. Add some, then swap.`;
   const best = held.reduce((a, b) => (of(b.id) > of(a.id) ? b : a));
-  return `You don't have ${token.symbol} in this wallet. Pick ${best.symbol} — you have ${trim(of(best.id))} of it.`;
+  return `You don't have ${token.symbol} in this wallet. Pick ${best.symbol} — you have ${fmt(best.id, of(best.id))} of it.`;
 }
 
 function trim(n: number) {
@@ -583,27 +508,33 @@ function formatMax(wei: bigint, decimals: number): string {
   return s.includes(".") ? s.replace(/\.?0+$/, "") : s;
 }
 
+/**
+ * Opens the Swap sheet. With no children it reads "Swap"; pass
+ * initialPay="usdt" (and the "Buy G$" label) where they're short of G$.
+ */
 export function BuyGdButton({
   className,
   children,
+  initialPay,
+  initialGet,
   ...rest
-}: ButtonHTMLAttributes<HTMLButtonElement>) {
+}: ButtonHTMLAttributes<HTMLButtonElement> & { initialPay?: BuyGdTokenId; initialGet?: BuyGdTokenId }) {
   const [open, setOpen] = useState(false);
   return (
     <>
       <button type="button" {...rest} onClick={() => setOpen(true)} className={className}>
         {children ?? (
           <>
-            <ShoppingBag className="h-4 w-4" /> Buy G$
+            <ArrowLeftRight className="h-4 w-4" /> Swap
           </>
         )}
       </button>
-      <BuyGdSheet open={open} onOpenChange={setOpen} />
+      <BuyGdSheet open={open} onOpenChange={setOpen} initialPay={initialPay} initialGet={initialGet} />
     </>
   );
 }
 
-/** Cheer, top-up, join: they don't have enough G$ — send them to Buy G$. */
+/** Cheer, top-up, join: they don't have enough G$ — open Swap on USDT → G$. */
 export function NeedGdBuy({
   need,
   have,
@@ -621,7 +552,13 @@ export function NeedGdBuy({
       <p className="m-0 text-center text-[12px] font-bold text-orange">
         You need {k(short)} more G${forWhat ? ` ${forWhat}` : ""} · you have {k(have)}
       </p>
-      <BuyGdButton className={gameButtonClass({ variant: "ink", full: true, size: "sm" })} />
+      <BuyGdButton
+        initialPay="usdt"
+        initialGet="gd"
+        className={gameButtonClass({ variant: "ink", full: true, size: "sm" })}
+      >
+        <ShoppingBag className="h-4 w-4" /> Buy G$
+      </BuyGdButton>
     </div>
   );
 }

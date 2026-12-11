@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useBalance } from "wagmi";
-import { ArrowDownLeft, ArrowUpRight, Check, Copy, Landmark, Loader2, Lock, ShoppingBag } from "lucide-react";
+import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Check, Copy, Landmark, Loader2, Lock } from "lucide-react";
 
 import { formatUnits } from "viem";
 import { useAuth } from "@/hooks/use-auth";
@@ -423,8 +423,8 @@ export default function RewardsPage() {
                 </GameButton>
               </div>
               <GameButton variant="ink" full onClick={() => setBuyGdOpen(true)}>
-                <ShoppingBag className="h-4 w-4" strokeWidth={2} />
-                Buy G$
+                <ArrowLeftRight className="h-4 w-4" strokeWidth={2} />
+                Swap
               </GameButton>
 
               <div className="flex flex-col gap-2.5 pt-2">
@@ -495,8 +495,8 @@ export default function RewardsPage() {
                     Get
                   </GameButton>
                   <GameButton variant="line" size="sm" onClick={() => setBuyGdOpen(true)}>
-                    <ShoppingBag className="h-4 w-4" strokeWidth={2} />
-                    Buy G$
+                    <ArrowLeftRight className="h-4 w-4" strokeWidth={2} />
+                    Swap
                   </GameButton>
                   <GameButton
                     variant="line"

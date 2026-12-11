@@ -4,7 +4,9 @@ import { CUSD_ADDRESSES, GOODDOLLAR_ADDRESSES, USDT_ADDRESSES } from "@/lib/cons
 import { celoTransport } from "@/lib/celo/transport";
 
 /**
- * Buy G$ inside Delulu: Uniswap V3 on Celo, signed with the in-app wallet.
+ * Swap inside Delulu: Uniswap V3 on Celo, signed with the in-app wallet.
+ * Routes: CELO → USDT, USDT → G$ or CELO, G$ → USDT. CELO never goes
+ * straight to G$ — that pool is thin.
  * The Uniswap website is not used — email wallets cannot connect to it.
  */
 
@@ -33,7 +35,7 @@ const STABLE_FEE = 100;
 /** Every V3 fee we will quote; pick the path that pays the most G$. */
 const V3_FEES = [100, 500, 3_000, 10_000] as const;
 
-export type BuyGdTokenId = "celo" | "usdt";
+export type BuyGdTokenId = "celo" | "usdt" | "gd";
 
 export type BuyGdToken = {
   id: BuyGdTokenId;
@@ -47,7 +49,13 @@ export type BuyGdToken = {
 export const BUY_GD_TOKENS: readonly BuyGdToken[] = [
   { id: "celo", symbol: "CELO", address: CELO_TOKEN, decimals: 18, reserveForGas: true },
   { id: "usdt", symbol: "USDT", address: USDT, decimals: 6 },
+  { id: "gd", symbol: "G$", address: GD, decimals: 18 },
 ];
+
+/** What each pay token can swap into. USDT is the hub. */
+export function swapTargets(from: BuyGdTokenId): BuyGdTokenId[] {
+  return from === "usdt" ? ["gd", "celo"] : ["usdt"];
+}
 
 export const SWAP_ROUTER_ABI = parseAbi([
   "function exactInputSingle((address tokenIn, address tokenOut, uint24 fee, address recipient, uint256 amountIn, uint256 amountOutMinimum, uint160 sqrtPriceLimitX96) params) payable returns (uint256 amountOut)",
@@ -198,6 +206,25 @@ export async function quoteUsdtToCelo(amountIn: bigint): Promise<BuyGdQuote> {
   return quoteBestRoute([...direct, ...hops], amountIn, "Couldn't get a CELO price for that amount. Try a smaller amount.");
 }
 
+/** G$ → USDT: best of the direct pools and the G$ → cUSD → USDT hop. */
+export async function quoteGdToUsdt(amountIn: bigint): Promise<BuyGdQuote> {
+  if (amountIn <= 0n) throw new Error("Enter an amount.");
+  const direct = V3_FEES.map((fee) => ({ path: packV3Path([GD, USDT], [fee]), direct: true, fee }));
+  const hops = V3_FEES.flatMap((f1) =>
+    V3_FEES.map((f2) => ({ path: packV3Path([GD, CUSD, USDT], [f1, f2]), direct: false, fee: f1 })),
+  );
+  return quoteBestRoute([...direct, ...hops], amountIn, "Couldn't get a USDT price for that amount. Try a smaller amount.");
+}
+
+/** Quote any supported pair. */
+export function quoteSwap(from: BuyGdTokenId, to: BuyGdTokenId, amountIn: bigint): Promise<BuyGdQuote> {
+  if (from === "celo" && to === "usdt") return quoteCeloToUsdt(amountIn);
+  if (from === "gd" && to === "usdt") return quoteGdToUsdt(amountIn);
+  if (from === "usdt" && to === "celo") return quoteUsdtToCelo(amountIn);
+  if (from === "usdt" && to === "gd") return quoteBuyGd(buyGdToken("usdt"), amountIn);
+  return Promise.reject(new Error("That swap isn't available. Swap to USDT first."));
+}
+
 export function swapBuyGdArgs(input: {
   token: BuyGdToken;
   amountIn: bigint;
@@ -219,13 +246,13 @@ export function swapBuyGdArgs(input: {
   };
 }
 
-/** Kept for old links; Buy G$ in the app no longer opens this. */
+/** Kept for old links; Swap in the app no longer opens this. */
 export const BUY_GD_URL = `https://app.uniswap.org/swap?chain=celo&outputCurrency=${GOODDOLLAR_ADDRESSES.mainnet}`;
 
-const BUY_GD_FALLBACK = "Couldn't buy G$. Pick a token you actually hold, and try a smaller amount.";
+const BUY_GD_FALLBACK = "Couldn't swap. Pick a token you actually hold, and try a smaller amount.";
 
 /**
- * Last line of defense for the Buy G$ sheet. Raw Uniswap/viem text never
+ * Last line of defense for the Swap sheet. Raw Uniswap/viem text never
  * reaches the toast — every path is a sentence with what to do next.
  */
 export function explainBuyGdError(raw: string): string {
@@ -235,21 +262,21 @@ export function explainBuyGdError(raw: string): string {
 
   if (
     /user (rejected|denied)|rejected the request|denied transaction/.test(m) ||
-    /cancelled the (signature|buy|request)|canceled/.test(m) ||
+    /cancelled the (signature|buy|swap|request)|canceled/.test(m) ||
     m === "cancelled." ||
     m === "canceled." ||
     m === "you cancelled. nothing was taken."
   ) {
-    return "You cancelled the buy. Nothing was taken.";
+    return "You cancelled the swap. Nothing was taken.";
   }
   if (/not enough celo for gas|insufficient funds|intrinsic gas|gas required exceeds|fee payer balance|out of gas/.test(m)) {
     return "Not enough CELO for gas. Keep a little CELO in this wallet, then try again.";
   }
   if (/wallet isn't connected|no wallet connected|sign in to buy|reconnect your wallet/.test(m)) {
-    return "You're not signed in. Sign in, then buy G$.";
+    return "You're not signed in. Sign in, then swap.";
   }
   if (/allowance|approve the token|needs to approve|approve that token/.test(m) && !/cancel/.test(m)) {
-    return "This wallet needs to approve that token once. Tap Buy again and confirm the approval.";
+    return "This wallet needs to approve that token once. Tap Swap again and confirm the approval.";
   }
   if (
     /not enough of that token|exceeds balance|transfer amount exceeds|insufficient (balance|input)/.test(m) ||
@@ -258,7 +285,7 @@ export function explainBuyGdError(raw: string): string {
     return "Not enough of that token in this wallet. Pick a token you hold, or enter a smaller amount.";
   }
   if (/too little received|too much requested|price moved|slippage/.test(m)) {
-    return "The G$ price moved while you were buying. Try a smaller amount.";
+    return "The price moved while you were swapping. Try a smaller amount.";
   }
   if (/\bspl\b|couldn't complete the swap|swap couldn't complete/.test(m)) {
     return "That swap couldn't complete. Try a different token or a smaller amount.";
