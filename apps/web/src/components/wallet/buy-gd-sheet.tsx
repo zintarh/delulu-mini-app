@@ -445,35 +445,40 @@ export function BuyGdSheet({
               </p>
             </div>
           ) : null}
-          <label className="block">
-            <span className="label-mono text-[10px] text-muted-foreground">You spend</span>
-            <input
-              inputMode="decimal"
-              value={raw}
-              disabled={busy}
-              placeholder="0"
-              autoFocus
-              onChange={(e) => {
-                const next = e.target.value.replace(/[^0-9.]/g, "");
-                if ((next.match(/\./g) ?? []).length > 1) return;
-                const [w, f] = next.split(".");
-                setRaw(f == null ? next : `${w}.${f.slice(0, token.decimals)}`);
-                setFormError(null);
-              }}
-              className="mt-1 h-12 w-full rounded-2xl border-2 border-ink bg-paper px-3 text-[16px] font-extrabold outline-none"
-            />
-          </label>
-          <button
-            type="button"
-            disabled={busy || spendableWeiVal <= 0n}
-            onClick={() => {
-              setRaw(formatMax(spendableWeiVal, token.decimals));
-              setFormError(null);
-            }}
-            className="self-start rounded-full bg-ink px-2.5 py-1 text-[11px] font-extrabold text-white disabled:opacity-40"
-          >
-            Max
-          </button>
+          <div>
+            <label htmlFor="swap-amount" className="label-mono text-[10px] text-muted-foreground">
+              You spend
+            </label>
+            <div className="relative mt-1">
+              <input
+                id="swap-amount"
+                inputMode="decimal"
+                value={raw}
+                disabled={busy}
+                placeholder="0"
+                autoFocus
+                onChange={(e) => {
+                  const next = e.target.value.replace(/[^0-9.]/g, "");
+                  if ((next.match(/\./g) ?? []).length > 1) return;
+                  const [w, f] = next.split(".");
+                  setRaw(f == null ? next : `${w}.${f.slice(0, token.decimals)}`);
+                  setFormError(null);
+                }}
+                className="h-12 w-full rounded-2xl border-2 border-ink bg-paper pl-3 pr-20 text-[16px] font-extrabold outline-none"
+              />
+              <button
+                type="button"
+                disabled={busy || spendableWeiVal <= 0n}
+                onClick={() => {
+                  setRaw(formatMax(spendableWeiVal, token.decimals));
+                  setFormError(null);
+                }}
+                className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full bg-ink px-3 py-1.5 text-[11px] font-extrabold uppercase text-white disabled:opacity-40"
+              >
+                Max
+              </button>
+            </div>
+          </div>
           <p className="m-0 text-[14px] font-extrabold">
             {quoting
               ? "Getting a price…"
