@@ -10,6 +10,7 @@ import {
   minAmountOut,
   quoteBuyGd,
   quoteCeloToUsdt,
+  quoteUsdtToCelo,
   spendableBalance,
   spendableWei,
 } from "@/lib/buy-gd";
@@ -72,4 +73,11 @@ test("1 CELO quotes into USDT so they can buy G$ on the better path", async () =
   assert.ok(q.amountOut > 0n);
   assert.equal(q.path.length, 88);
   assert.equal(slice(q.path, 0, 20).toLowerCase(), buyGdToken("celo").address.toLowerCase());
+});
+
+test("1 USDT quotes into CELO for people who need CELO", async () => {
+  const q = await quoteUsdtToCelo(parseUnits("1", 6));
+  assert.ok(q.amountOut > 0n);
+  assert.equal(slice(q.path, 0, 20).toLowerCase(), buyGdToken("usdt").address.toLowerCase());
+  assert.equal(slice(q.path, (q.path.length - 2) / 2 - 20).toLowerCase(), buyGdToken("celo").address.toLowerCase());
 });

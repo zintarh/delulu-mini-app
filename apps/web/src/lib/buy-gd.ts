@@ -184,6 +184,20 @@ export async function quoteCeloToUsdt(amountIn: bigint): Promise<BuyGdQuote> {
   );
 }
 
+/**
+ * USDT → CELO for people who hold USDT but need CELO. Best of the direct
+ * USDT/CELO pools and the USDT → cUSD → CELO hop. CELO is native here, so it
+ * lands in the same balance the wallet spends.
+ */
+export async function quoteUsdtToCelo(amountIn: bigint): Promise<BuyGdQuote> {
+  if (amountIn <= 0n) throw new Error("Enter an amount.");
+  const direct = V3_FEES.map((fee) => ({ path: packV3Path([USDT, CELO_TOKEN], [fee]), direct: true, fee }));
+  const hops = V3_FEES.flatMap((f1) =>
+    V3_FEES.map((f2) => ({ path: packV3Path([USDT, CUSD, CELO_TOKEN], [f1, f2]), direct: false, fee: f2 })),
+  );
+  return quoteBestRoute([...direct, ...hops], amountIn, "Couldn't get a CELO price for that amount. Try a smaller amount.");
+}
+
 export function swapBuyGdArgs(input: {
   token: BuyGdToken;
   amountIn: bigint;

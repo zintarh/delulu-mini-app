@@ -20,6 +20,7 @@ import {
   minAmountOut,
   quoteBuyGd,
   quoteCeloToUsdt,
+  quoteUsdtToCelo,
   spendableBalance,
   spendableWei,
   swapBuyGdArgs,
@@ -32,6 +33,9 @@ import { waitForMined } from "@/lib/wallet/send-contract";
 import { cn } from "@/lib/utils";
 
 type BuyGdTab = "buy" | "out";
+/** What USDT turns into. CELO always goes to USDT first — its G$ pool is thin. */
+type Receive = "gd" | "celo";
+type Outcome = "gd" | "usdt" | "celo";
 
 const k = (n: number) =>
   n >= 1_000_000 ? `${(n / 1_000_000).toFixed(n % 1_000_000 ? 2 : 0)}M` : n >= 10_000 ? `${(n / 1000).toFixed(n % 1000 ? 1 : 0)}k` : Math.floor(n).toLocaleString("en-US");
@@ -107,7 +111,9 @@ export function BuyGdSheet({
   const [formError, setFormError] = useState<string | null>(null);
   const [bought, setBought] = useState(0);
   const [gotUsdt, setGotUsdt] = useState(0);
-  const [outcome, setOutcome] = useState<"gd" | "usdt" | null>(null);
+  const [gotCelo, setGotCelo] = useState(0);
+  const [receive, setReceive] = useState<Receive>("gd");
+  const [outcome, setOutcome] = useState<Outcome | null>(null);
   const [awaitingUsdt, setAwaitingUsdt] = useState(false);
 
   const weiIn = parseRaw(raw, token.decimals);
@@ -118,8 +124,13 @@ export function BuyGdSheet({
   const spendable = Number(formatUnits(spendableWeiVal, token.decimals)) || 0;
   const busy = step === "approving" || step === "swapping";
   const payingCelo = token.id === "celo";
+  const toCelo = !payingCelo && receive === "celo";
+  const outSymbol = payingCelo ? "USDT" : toCelo ? "CELO" : "G$";
   const usdtOut = payingCelo && quote ? Number(formatUnits(quote.amountOut, 6)) : 0;
-  const gdOut = !payingCelo && quote ? Number(formatUnits(quote.amountOut, 18)) : 0;
+  const celoOut = toCelo && quote ? Number(formatUnits(quote.amountOut, 18)) : 0;
+  const gdOut = !payingCelo && !toCelo && quote ? Number(formatUnits(quote.amountOut, 18)) : 0;
+  const outText = payingCelo ? trim(usdtOut) : toCelo ? trim(celoOut) : k(gdOut);
+  const outAmount = payingCelo ? usdtOut : toCelo ? celoOut : gdOut;
   const usdtWei = balances.weiOf("usdt");
   const usdtLanding = token.id === "usdt" && awaitingUsdt && spendableWeiVal <= 0n;
 
@@ -133,11 +144,20 @@ export function BuyGdSheet({
     void balances.refetchAll();
   };
 
+  const pickReceive = (next: Receive) => {
+    if (busy || next === receive) return;
+    setReceive(next);
+    setQuote(null);
+    setQuoteError(null);
+    setFormError(null);
+  };
+
   useEffect(() => {
     if (!open) {
       picked.current = false;
       setCredit(null);
       setAwaitingUsdt(false);
+      setReceive("gd");
       return;
     }
     setFormError(null);
@@ -174,7 +194,8 @@ export function BuyGdSheet({
     setQuoteError(null);
     const t = window.setTimeout(() => {
       const wei = parseRaw(raw, token.decimals);
-      const next = token.id === "celo" ? quoteCeloToUsdt(wei) : quoteBuyGd(token, wei);
+      const next =
+        token.id === "celo" ? quoteCeloToUsdt(wei) : receive === "celo" ? quoteUsdtToCelo(wei) : quoteBuyGd(token, wei);
       next
         .then((q) => {
           if (cancelled) return;
@@ -191,7 +212,9 @@ export function BuyGdSheet({
               ? "Couldn't reach Celo for a price. Wait a few seconds and try again."
               : token.id === "celo"
                 ? "Couldn't get a USDT price for that amount. Try a smaller amount."
-                : "Couldn't get a G$ price for that amount. Try a smaller amount, or a different token.",
+                : receive === "celo"
+                  ? "Couldn't get a CELO price for that amount. Try a smaller amount."
+                  : "Couldn't get a G$ price for that amount. Try a smaller amount, or a different token.",
           );
         });
     }, 350);
@@ -199,7 +222,7 @@ export function BuyGdSheet({
       cancelled = true;
       window.clearTimeout(t);
     };
-  }, [open, raw, token]);
+  }, [open, raw, token, receive]);
 
   const run = async () => {
     if (!address) {
@@ -224,7 +247,10 @@ export function BuyGdSheet({
     }
     if (!quote || quote.amountOut <= 0n) {
       setFormError(
-        quoteError ?? (payingCelo ? "Wait for the USDT price to load, then swap." : "Wait for the G$ price to load, then tap Buy."),
+        quoteError ??
+          (payingCelo || toCelo
+            ? `Wait for the ${outSymbol} price to load, then swap.`
+            : "Wait for the G$ price to load, then tap Buy."),
       );
       return;
     }
@@ -260,6 +286,12 @@ export function BuyGdSheet({
         setOutcome("usdt");
         setStep("done");
         showAppToast(`Swapped to about ${trim(usdtOut)} USDT. Pick USDT when you're ready to buy G$.`);
+      } else if (toCelo) {
+        setCredit(null);
+        setGotCelo(celoOut);
+        setOutcome("celo");
+        setStep("done");
+        showAppToast(`Swapped to about ${trim(celoOut)} CELO. It's in your wallet.`);
       } else {
         setCredit(null);
         setBought(gdOut);
@@ -280,7 +312,19 @@ export function BuyGdSheet({
   };
 
   const title =
-    tab === "out" ? "Transfer out" : step === "done" && outcome === "usdt" ? "Got USDT" : step === "done" ? "Bought G$" : payingCelo ? "CELO to USDT" : "Buy G$";
+    tab === "out"
+      ? "Transfer out"
+      : step === "done" && outcome === "usdt"
+        ? "Got USDT"
+        : step === "done" && outcome === "celo"
+          ? "Got CELO"
+          : step === "done"
+            ? "Bought G$"
+            : payingCelo
+              ? "CELO to USDT"
+              : toCelo
+                ? "USDT to CELO"
+                : "Buy G$";
 
   return (
     <>
@@ -333,6 +377,25 @@ export function BuyGdSheet({
             Later
           </button>
         </>
+      ) : step === "done" && outcome === "celo" ? (
+        <>
+          <p className="m-0 text-[16px] font-extrabold">About {trim(gotCelo)} CELO is in your wallet.</p>
+          <button
+            type="button"
+            onClick={() => {
+              setStep("idle");
+              setOutcome(null);
+              setFormError(null);
+              void balances.refetchAll();
+            }}
+            className="press-edge flex h-12 w-full items-center justify-center rounded-2xl bg-green text-[14px] font-extrabold uppercase text-white shadow-[0_3px_0_#1d8a52]"
+          >
+            Swap more
+          </button>
+          <button type="button" onClick={() => onOpenChange(false)} className="h-10 text-[13px] font-bold text-muted-foreground">
+            Done
+          </button>
+        </>
       ) : step === "done" ? (
         <>
           <p className="m-0 text-[16px] font-extrabold">About {k(bought || gdOut)} G$ is in your wallet.</p>
@@ -357,7 +420,7 @@ export function BuyGdSheet({
           <p className="m-0 text-[13px] font-semibold text-muted-foreground">
             {payingCelo
               ? "Swap CELO to USDT in this wallet, then buy G$. Signed here — you don't connect Uniswap."
-              : "Swap a token in this wallet for G$. Signed here — you don't connect Uniswap."}
+              : "Swap USDT in this wallet for G$ or CELO. Signed here — you don't connect Uniswap."}
           </p>
           {payingCelo ? (
             <p className="m-0 rounded-2xl bg-orange/15 px-3 py-2 text-center text-[12px] font-bold text-orange">
@@ -387,6 +450,22 @@ export function BuyGdSheet({
             You have {trim(balance)} {token.symbol} in this wallet
             {token.reserveForGas ? ` · keep ${BUY_GAS} CELO for gas` : ""}
           </p>
+          {payingCelo ? null : (
+            <div>
+              <span className="label-mono text-[10px] text-muted-foreground">You get</span>
+              <div className="mt-1">
+                <Segmented<Receive>
+                  ariaLabel="Token to get"
+                  value={receive}
+                  onChange={pickReceive}
+                  options={[
+                    { value: "gd", label: "G$" },
+                    { value: "celo", label: "CELO" },
+                  ]}
+                />
+              </div>
+            </div>
+          )}
           <label className="block">
             <span className="label-mono text-[10px] text-muted-foreground">You spend</span>
             <input
@@ -419,13 +498,9 @@ export function BuyGdSheet({
           <p className="m-0 text-[14px] font-extrabold">
             {quoting
               ? "Getting a price…"
-              : payingCelo
-                ? amount > 0 && usdtOut > 0
-                  ? `You get about ${trim(usdtOut)} USDT`
-                  : "You get USDT"
-                : amount > 0 && gdOut > 0
-                  ? `You get about ${k(gdOut)} G$`
-                  : "You get G$"}
+              : amount > 0 && outAmount > 0
+                ? `You get about ${outText} ${outSymbol}`
+                : `You get ${outSymbol}`}
           </p>
           {formError || quoteError ? (
             <p className="m-0 text-center text-[12px] font-bold text-orange">{formError ?? quoteError}</p>
@@ -455,13 +530,13 @@ export function BuyGdSheet({
             {step === "approving"
               ? `Approve ${token.symbol}…`
               : step === "swapping"
-                ? payingCelo
+                ? payingCelo || toCelo
                   ? "Swapping…"
                   : "Buying…"
-                : payingCelo
+                : payingCelo || toCelo
                   ? amount > 0
-                    ? `Swap to ${trim(usdtOut)} USDT`
-                    : "Swap to USDT"
+                    ? `Swap to ${outText} ${outSymbol}`
+                    : `Swap to ${outSymbol}`
                   : amount > 0
                     ? `Buy ${k(gdOut || 0)} G$`
                     : "Buy G$"}
