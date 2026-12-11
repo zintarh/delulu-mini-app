@@ -40,7 +40,20 @@ export type WalletCall = {
   abi: Abi | readonly unknown[];
   functionName: string;
   args?: readonly unknown[];
+  /**
+   * Most gas this call may take. The wallet must hold gas limit × price before it
+   * sends, so an inflated estimate blocks players who have plenty for the real cost
+   * (GoodCash cash outs: estimated ~2.9M, used 1.0–1.22M).
+   */
+  gasCap?: bigint;
 };
+
+/** The gas limit and price sendContract will put on a transaction: what the wallet must hold. */
+export function plannedGas(estimate: bigint | null, gasPrice: bigint | null, cap?: bigint): { gas: bigint | null; gasPrice: bigint | null } {
+  let gas = estimate != null ? (estimate * 12n) / 10n : null;
+  if (cap != null) gas = gas == null || gas > cap ? cap : gas;
+  return { gas, gasPrice: gasPrice != null ? (gasPrice * 12n) / 10n : null };
+}
 
 function withTimeout<T>(p: Promise<T>, ms: number, message: string): Promise<T> {
   return new Promise((resolve, reject) => {
@@ -192,24 +205,20 @@ export async function sendContract(provider: EIP1193Provider, call: WalletCall):
     if (isRevert(err)) throw friendlyTxError(err);
   }
 
-  let gas: `0x${string}` | undefined;
+  let estimate: bigint | null = null;
   try {
-    const units = await relay.estimateGas({ account: from, to: call.address, data });
-    gas = toHex((units * 12n) / 10n);
+    estimate = await relay.estimateGas({ account: from, to: call.address, data });
   } catch {
-    gas = undefined;
+    estimate = null;
   }
 
   // A complete legacy transaction. The wallet then only has to sign and
   // broadcast — it doesn't stop to ask its own node for gas or a nonce.
   // Those extra calls are what leave the confirm screen up after Sign.
   const nonce = await relay.getTransactionCount({ address: from, blockTag: "pending" });
-  let gasPrice: `0x${string}` | undefined;
-  try {
-    gasPrice = toHex((await relay.getGasPrice()) * 12n / 10n);
-  } catch {
-    gasPrice = undefined;
-  }
+  const planned = plannedGas(estimate, await relay.getGasPrice().catch(() => null), call.gasCap);
+  const gas = planned.gas != null ? toHex(planned.gas) : undefined;
+  const gasPrice = planned.gasPrice != null ? toHex(planned.gasPrice) : undefined;
   const tx: Record<string, string> = {
     from,
     to: call.address,

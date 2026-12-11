@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePublicClient } from "wagmi";
-import { erc20Abi, parseUnits, type Address, type Hex } from "viem";
+import { encodeFunctionData, erc20Abi, formatEther, parseUnits, type Address, type Hex } from "viem";
+import { plannedGas } from "@/lib/wallet/send-contract";
 import { useAuth } from "@/hooks/use-auth";
 import { useUnifiedWriteContract } from "@/hooks/use-unified-write-contract";
 import { CELO_MAINNET_ID } from "@/lib/constant";
@@ -86,6 +87,15 @@ async function api<T>(url: string, init?: RequestInit): Promise<{ ok: boolean; s
     return { ok: false, status: 0, body: { error: "You seem to be offline. Check your connection and try again." } as T & { error: string } };
   }
 }
+
+/**
+ * Cash outs use 1.0–1.22M gas (GoodCash router, Dec 2026). The estimate comes back
+ * ~2.9M, and the wallet won't send unless it holds limit × price, so cap it.
+ */
+const CASH_OUT_GAS_CAP = 1_600_000n;
+const celoText = (wei: bigint) => (Math.ceil(Number(formatEther(wei)) * 100) / 100).toFixed(2);
+const needGasMessage = (need: bigint, have: bigint) =>
+  `You need about ${celoText(need)} CELO for the network fee to cash out, and this wallet has ${celoText(have)}. Add a little CELO to your wallet, then try again. Your G$ is still here.`;
 
 const isRejected = (e: unknown) => {
   const msg = e instanceof Error ? e.message : String(e ?? "");
@@ -206,13 +216,32 @@ export function useCashOut() {
       abi: TRANSFER_AND_CALL_ABI,
       functionName: "transferAndCall" as const,
       args: [GOODCASH_ROUTER, check.call.amountWei, check.call.data] as const,
+      gasCap: CASH_OUT_GAS_CAP,
     };
+    // What the wallet must hold for the network fee, the same way sendContract sets it.
+    let gasNeed = 0n;
+    let celoHave = 0n;
     try {
       const bal = await publicClient.readContract({ address: G_TOKEN as Address, abi: erc20Abi, functionName: "balanceOf", args: [wallet] });
       if (bal < amountWei) { setPhase({ kind: "error", message: "That's more G$ than you have. Lower the amount and try again." }); return; }
-      await publicClient.simulateContract({ ...params, account: wallet });
+      const { gasCap: _cap, ...call } = params;
+      await publicClient.simulateContract({ ...call, account: wallet });
+      const data = encodeFunctionData({ abi: call.abi, functionName: call.functionName, args: call.args });
+      const [estimate, price, celo] = await Promise.all([
+        publicClient.estimateGas({ account: wallet, to: G_TOKEN as Address, data }).catch(() => null),
+        publicClient.getGasPrice().catch(() => null),
+        publicClient.getBalance({ address: wallet }),
+      ]);
+      const planned = plannedGas(estimate, price, CASH_OUT_GAS_CAP);
+      gasNeed = planned.gas != null && planned.gasPrice != null ? planned.gas * planned.gasPrice : 0n;
+      celoHave = celo;
     } catch {
       setPhase({ kind: "error", message: "This cash out wouldn't go through right now. Nothing was sent. Please try again." });
+      return;
+    }
+
+    if (gasNeed > 0n && celoHave < gasNeed) {
+      setPhase({ kind: "error", message: needGasMessage(gasNeed, celoHave), code: "need_gas" });
       return;
     }
 
@@ -226,7 +255,12 @@ export function useCashOut() {
     }
     if (!hash) {
       if (isRejected(sendErr)) { setPhase({ kind: "idle" }); return; } // closed the wallet: nothing sent
-      if (isInsufficientGasError(sendErr)) { setPhase({ kind: "idle" }); return; } // the no-gas helper opened
+      // The wallet refused for the fee: say so, with the amount, instead of "didn't go through".
+      if (isInsufficientGasError(sendErr) || /not enough celo/i.test(sendErr instanceof Error ? sendErr.message : "")) {
+        const celo = await publicClient.getBalance({ address: wallet }).catch(() => celoHave);
+        setPhase({ kind: "error", message: needGasMessage(gasNeed || celo + 1n, celo), code: "need_gas" });
+        return;
+      }
       // Unclear whether it went out. Look for it before saying anything.
       write(ACTIVE_KEY(wallet), cashOut.id);
       setPhase({ kind: "checking", id: cashOut.id });

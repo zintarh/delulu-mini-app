@@ -18,6 +18,8 @@ type WriteContractParams = {
   abi: Abi | readonly unknown[];
   functionName: string;
   args?: readonly unknown[];
+  /** Most gas the call may take (see lib/wallet/send-contract.ts). */
+  gasCap?: bigint;
 };
 
 /**
@@ -109,8 +111,10 @@ export function useUnifiedWriteContract() {
               .catch(() => {});
             txHash = await signDirect(injected, params);
           } else {
+            const { gasCap, ...call } = params;
             txHash = await wagmiWriteAsync({
-              ...(params as Parameters<typeof wagmiWriteAsync>[0]),
+              ...(call as Parameters<typeof wagmiWriteAsync>[0]),
+              ...(gasCap != null ? { gas: gasCap } : {}),
               chainId: celo.id,
             });
           }
