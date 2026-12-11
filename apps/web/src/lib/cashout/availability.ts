@@ -2,19 +2,19 @@
 // their bank right now? Shared by the wallet card ("≈ ₦…") and the cash-out
 // sheet. Asked once per page view; every caller shares the answer.
 
-import { RATE_QUOTE_G, isNigeria, nairaPerGFromQuote } from "@/lib/cashout/goodcash";
+import { RATE_QUOTE_G, nairaPerGFromQuote } from "@/lib/cashout/goodcash";
 
 export interface CashOutInfo {
   /** Cash out is switched on and GoodCash answers. */
   enabled: boolean;
-  /** Visitor's connection is in Nigeria, or the device runs on Lagos time. */
+  /**
+   * Always true since 11 Dec 2026: cash out is open wherever the player is (GoodCash
+   * only needs a Nigerian bank account, not a Nigerian connection). Kept so callers
+   * didn't change; the location check was ours, not GoodCash's.
+   */
   inNigeria: boolean;
   /** Naira per G$ after GoodCash's fees; null if unknown. */
   nairaPerG: number | null;
-}
-
-function deviceTimeZone(): string {
-  try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch { return ""; }
 }
 
 let probe: Promise<{ enabled: boolean; inNigeria: boolean }> | null = null;
@@ -27,13 +27,13 @@ export function peekCashOutInfo(): CashOutInfo | null {
   return known ? { ...known, nairaPerG: knownRate } : null;
 }
 
-/** Is cash out on, and is this visitor in Nigeria? Fast (no rate). Never rejects. */
+/** Is cash out on? Fast (no rate). Never rejects. */
 export function getCashOutAvailability(): Promise<{ enabled: boolean; inNigeria: boolean }> {
   if (known) return Promise.resolve(known);
   probe ??= fetch("/api/cashout/setup?probe=1")
     .then((r) => r.json() as Promise<{ enabled?: boolean; country?: string | null }>)
-    .then((d) => (known = { enabled: !!d.enabled, inNigeria: isNigeria(d.country, deviceTimeZone()) }))
-    .catch(() => { probe = null; return { enabled: false, inNigeria: isNigeria(null, deviceTimeZone()) }; });
+    .then((d) => (known = { enabled: !!d.enabled, inNigeria: true }))
+    .catch(() => { probe = null; return { enabled: false, inNigeria: true }; });
   return probe;
 }
 

@@ -302,7 +302,7 @@ export default function RewardsPage() {
   const showUnverified = claimReady && !isWhitelisted && !isGdLoading && gdDisplay <= 0;
 
   const balancesLoaded = !isGdLoading && !isCusdLoading && !isUsdtLoading && !isCeloLoading;
-  // Cash out to a Nigerian bank: only where it's on, for players in Nigeria holding G$.
+  // Cash out to a Nigerian bank: wherever it's on, for anyone holding G$ (no location check since 11 Dec).
   const canCashOut = cashOut.enabled && cashOut.inNigeria && gdBalanceNum != null && gdDisplay >= 1;
   const hasSendableBalance =
     gdDisplay > 0 || cusdDisplay > 0 || usdtDisplay > 0 || celoDisplay > 0;
@@ -515,7 +515,7 @@ export default function RewardsPage() {
                 {canCashOut ? (
                   <GameButton variant="green" size="sm" full className="mt-2" onClick={() => setCashOutOpen(true)}>
                     <Landmark className="h-4 w-4" strokeWidth={2.2} />
-                    Cash out to bank
+                    Cash out to a Nigerian bank
                   </GameButton>
                 ) : null}
               </GameCard>

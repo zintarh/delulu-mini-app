@@ -294,7 +294,7 @@ export function NavbarProfileMenu({
                         setCashOutOpen(true);
                       }}
                     >
-                      Cash out to bank
+                      Cash out to a Nigerian bank
                     </MenuAction>
                   ) : null}
                   <MenuAction href="/support" className="px-1" onClick={close}>
