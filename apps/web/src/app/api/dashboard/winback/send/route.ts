@@ -86,7 +86,7 @@ export async function POST(request: NextRequest) {
 
   const appUrl = normalizeMarketingAppUrl(process.env.NEXT_PUBLIC_URL ?? "https://www.staydelulu.xyz");
   const from = process.env.RESEND_FROM_EMAIL?.trim() || "Lulu from Delulu <onboarding@resend.dev>";
-  const resend = new Resend(emailApiKey());
+  const resend = new Resend(emailApiKey(), { announcement: true }); // sent by hand: an announcement
   const render = (p: OutreachPerson) => {
     const v = mergeFor(p);
     const filled = {

@@ -9,7 +9,7 @@ import {
 } from "@/lib/marketing-email-template";
 import { Mailer as Resend, emailApiKey } from "@/lib/email/mailer";
 
-const resend = new Resend(emailApiKey());
+const resend = new Resend(emailApiKey(), { announcement: true }); // sent by hand: an announcement
 
 async function requirePlatformAdminSession() {
   const session = await readAdminSession();

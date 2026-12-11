@@ -119,7 +119,7 @@ export async function GET(req: NextRequest) {
 </body>
 </html>`;
 
-  const resend = new Resend(resendKey);
+  const resend = new Resend(resendKey, { announcement: true }); // guarded manual test
   const { data, error } = await resend.emails.send({
     from: "Stay Delulu <reminders@staydelulu.xyz>",
     to,

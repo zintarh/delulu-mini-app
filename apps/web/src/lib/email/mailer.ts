@@ -78,7 +78,18 @@ async function sendResend(key: string, m: MailMessage): Promise<SendResult> {
   return { data: data ? { id: data.id } : null, error: error ? { name: error.name, message: error.message } : null };
 }
 
-export async function sendEmail(input: MailMessage): Promise<SendResult> {
+/**
+ * Only announcements go out (11 Dec 2026): emails sent by hand from the dashboard
+ * (Broadcast, Send email, Win-back) and the guarded test route. Anything else — a
+ * reminder, nudge, welcome, reward notice, friend invite, alert — is skipped here,
+ * quietly, so the flow that triggered it carries on. AUTOMATED_EMAILS_ON reopens it.
+ */
+let skippedLogged = 0;
+export async function sendEmail(input: MailMessage, opts: { announcement?: boolean } = {}): Promise<SendResult> {
+  if (!opts.announcement && !AUTOMATED_EMAILS_ON) {
+    if (skippedLogged++ < 3) console.info("[email] skipped (only announcements are sent):", input.subject.slice(0, 80));
+    return { data: { id: "skipped" }, error: null };
+  }
   const m = input.html ? { ...input, html: tagAppLinks(input.html) } : input;
   const brevo = process.env.BREVO_API_KEY?.trim();
   const resend = process.env.RESEND_API_KEY?.trim();
@@ -91,18 +102,24 @@ export async function sendEmail(input: MailMessage): Promise<SendResult> {
   return sendResend(resend!, m);
 }
 
-/** Drop-in for `new Resend(key)`: the key is ignored, the providers come from env. */
+/**
+ * Drop-in for `new Resend(key)`: the key is ignored, the providers come from env.
+ * Pass { announcement: true } only from the screens that send announcements by hand.
+ */
 export class Mailer {
+  private announcement: boolean;
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  constructor(_key?: string) {}
-  emails = { send: (m: MailMessage) => sendEmail(m) };
+  constructor(_key?: string, opts: { announcement?: boolean } = {}) {
+    this.announcement = !!opts.announcement;
+  }
+  emails = { send: (m: MailMessage) => sendEmail(m, { announcement: this.announcement }) };
   batch = {
     /** Sends one by one (5 at a time); fails as a whole only if nothing went out. */
     send: async (ms: MailMessage[]) => {
       const out: { id: string }[] = [];
       let firstError: MailError | null = null;
       for (let i = 0; i < ms.length; i += 5) {
-        const rs = await Promise.all(ms.slice(i, i + 5).map(sendEmail));
+        const rs = await Promise.all(ms.slice(i, i + 5).map((m) => sendEmail(m, { announcement: this.announcement })));
         for (const r of rs) {
           out.push({ id: r.data?.id ?? "" });
           if (r.error && !firstError) firstError = r.error;
