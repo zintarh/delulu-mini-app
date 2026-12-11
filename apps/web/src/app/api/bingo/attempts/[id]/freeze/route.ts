@@ -12,7 +12,8 @@ import { isServerVerified } from "@/lib/bingo/server-verify";
 import { resolveCommitmentSuccessAsKeeper } from "@/lib/celo/forfeit-keeper";
 import { REWARD_VAULT_ABI } from "@/lib/abi/reward-vault";
 import { CELO_MAINNET_ID, getRewardVaultAddress } from "@/lib/constant";
-import { FREEZE_PRICE_RISE_AT, STREAK_FREEZE_BASE_G, freezePrice, freezeRef } from "@/lib/bingo/freeze";
+import { FREEZE_PERCENT_RULE_AT, FREEZE_PRICE_RISE_AT, freezePrice, freezeRef, legacyFreezePrice, maxFreezes } from "@/lib/bingo/freeze";
+import { loadBoosts } from "@/lib/bingo/boost-server";
 import { loadVersion, logBingoEvent } from "@/lib/bingo/cycles";
 
 export const dynamic = "force-dynamic";
@@ -30,7 +31,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   if (!admin) return err("Something went wrong on our side.", 500);
   const check = await freezable(admin, id, wallet);
   if ("error" in check) return NextResponse.json({ available: false, reason: check.error });
-  return NextResponse.json({ available: true, price: freezePrice(check.slot + 1), ref: check.ref, day: check.slot + 1, signDay: check.signDay, commitmentId: check.onChainId });
+  return NextResponse.json({ available: true, price: check.price, nth: check.nth, max: check.max, ref: check.ref, day: check.slot + 1, signDay: check.signDay, commitmentId: check.onChainId });
 }
 
 /**
@@ -60,7 +61,8 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const vault = getRewardVaultAddress(CELO_MAINNET_ID).toLowerCase();
   // Paid before the rising price went live → the old flat price.
   const paidAt = Number((await client.getBlock({ blockNumber: receipt.blockNumber })).timestamp) * 1000;
-  const price = paidAt < FREEZE_PRICE_RISE_AT ? STREAK_FREEZE_BASE_G : freezePrice(check.slot + 1);
+  // Paid under an older price rule (a retry of an earlier payment) → that rule's price.
+  const price = paidAt < FREEZE_PRICE_RISE_AT ? 500 : paidAt < FREEZE_PERCENT_RULE_AT ? legacyFreezePrice(check.slot + 1) : check.price;
   const paid = receipt.logs.some((log) => {
     if (log.address.toLowerCase() !== vault) return false;
     try {
@@ -119,10 +121,16 @@ async function freezable(admin: Admin, attemptId: string, wallet: string, opts: 
   if (slot == null) return { error: "This card has ended." } as const;
   if (slot === 0) return { error: "You can't freeze day 1." } as const;
   const { data: squares } = await admin.from("bingo_squares").select("square_index, status, proof_url").eq("attempt_id", attemptId);
-  if ((squares ?? []).some((s) => String(s.proof_url ?? "").startsWith("freeze:"))) return { error: "You've used this card's freeze." } as const;
+  const { data: campaign } = await admin.from("bingo_campaigns").select("duration_days").eq("id", attempt.campaign_id).maybeSingle();
+  const max = maxFreezes(Number(campaign?.duration_days ?? 7));
+  const used = (squares ?? []).filter((s) => String(s.proof_url ?? "").startsWith("freeze:") && s.square_index !== slot).length;
+  if (used >= max) return { error: max === 1 ? "You've used this card's freeze." : `You've used all ${max} freezes on this card.` } as const;
   if ((squares ?? []).some((s) => s.square_index === slot && s.status === "filled")) return { error: "Today is already done." } as const;
   const outcome = await readPeriodOutcome(onChainId, slot);
   // 0 = Pending. After the player signs the day themselves it's 1 (kept): still freezable.
   if (outcome !== 0 && !(opts.afterSign && !server && outcome === 1)) return { error: "Today is already settled." } as const;
-  return { onChainId, slot, ref: freezeRef(onChainId, slot), campaignId: String(attempt.campaign_id), signDay: !server } as const;
+  // Price: a share of the stake, top-ups included (lib/bingo/freeze.ts).
+  const stake = Number(attempt.stake_amount ?? 0) + (await loadBoosts(admin, attemptId)).reduce((t, b) => t + b.amount, 0);
+  const nth = used + 1;
+  return { onChainId, slot, ref: freezeRef(onChainId, slot), campaignId: String(attempt.campaign_id), signDay: !server, nth, max, price: freezePrice(stake, nth) } as const;
 }

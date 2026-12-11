@@ -11,13 +11,13 @@ import { useResolveForfeitCommitmentSuccess } from "@/hooks/use-create-forfeit-c
 import { fmtG } from "@/lib/bingo/format";
 
 /**
- * Can't post today? Pay a streak freeze into the reward pot (on-chain) and
- * today's day is kept — once per card, never on day 1, no photo reward. The
- * price rises with the day (lib/bingo/freeze.ts). Sits right under "Add
+ * Can't post today? Pay a streak freeze into the Delulu pot (on-chain) and
+ * today's day is kept — up to 3 per 7-day card (2%, 5%, 10% of the stake, at
+ * least 500 G$), never on day 1, no photo reward (lib/bingo/freeze.ts). Sits right under "Add
  * today's photo" with one line on what it does; checks the wallet first.
  */
 export function StreakFreezeButton({ attemptId, onFrozen }: { attemptId: string; onFrozen: () => void | Promise<void> }) {
-  const [offer, setOffer] = useState<{ price: number; ref: `0x${string}`; day: number; signDay: boolean; commitmentId: number } | null>(null);
+  const [offer, setOffer] = useState<{ price: number; ref: `0x${string}`; day: number; signDay: boolean; commitmentId: number; nth: number; max: number } | null>(null);
   const [paidTx, setPaidTx] = useState<`0x${string}` | null>(null);
   const [signedTx, setSignedTx] = useState<`0x${string}` | null>(null);
   const [busy, setBusy] = useState(false);
@@ -31,7 +31,7 @@ export function StreakFreezeButton({ attemptId, onFrozen }: { attemptId: string;
     let cancelled = false;
     fetch(`/api/bingo/attempts/${attemptId}/freeze`)
       .then((r) => r.json())
-      .then((j) => { if (!cancelled) setOffer(j.available ? { price: j.price, ref: j.ref, day: j.day, signDay: !!j.signDay, commitmentId: Number(j.commitmentId) } : null); })
+      .then((j) => { if (!cancelled) setOffer(j.available ? { price: j.price, ref: j.ref, day: j.day, signDay: !!j.signDay, commitmentId: Number(j.commitmentId), nth: Number(j.nth ?? 1), max: Number(j.max ?? 1) } : null); })
       .catch(() => {});
     return () => { cancelled = true; };
   }, [attemptId]);
@@ -74,7 +74,8 @@ export function StreakFreezeButton({ attemptId, onFrozen }: { attemptId: string;
         <div className="min-w-0">
           <p className="m-0 text-[15px] font-extrabold leading-tight">Can&apos;t post today?</p>
           <p className="m-0 mt-0.5 text-[12px] font-semibold leading-snug text-muted-foreground">
-            Freeze day {offer.day} and your card stays alive. Once per card · no cashback that day.
+            Freeze day {offer.day} and your card stays alive.{" "}
+            {offer.max > 1 ? `Freeze ${offer.nth} of ${offer.max}` : "Once per card"} · no cashback that day.
           </p>
         </div>
       </div>
