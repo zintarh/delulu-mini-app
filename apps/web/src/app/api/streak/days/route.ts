@@ -5,7 +5,7 @@ export const dynamic = "force-dynamic";
 
 /**
  * Lagos days (YYYY-MM-DD) on which this wallet had an accepted proof — any
- * goal, Bingo card or not. The streak reads this, not the goals feed (which
+ * goal, Bingo card or not — or froze a Bingo day. The streak reads this, not the goals feed (which
  * hides goals that belong to a Bingo card, so their proofs never counted).
  */
 export async function GET(req: Request) {
@@ -23,6 +23,20 @@ export async function GET(req: Request) {
     .order("created_at", { ascending: false })
     .limit(2000);
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-  const days = [...new Set((data ?? []).map((r) => new Date(Date.parse(String(r.created_at)) + 3_600_000).toISOString().slice(0, 10)))];
+  // A frozen day (paid streak freeze, lib/bingo/freeze.ts) keeps the streak too: the card kept it.
+  const { data: frozen } = await admin
+    .from("bingo_squares")
+    .select("filled_at, bingo_attempts!inner(wallet)")
+    .eq("bingo_attempts.wallet", address)
+    .like("proof_url", "freeze:%")
+    .gte("filled_at", since)
+    .limit(500);
+  const lagosDay = (iso: string) => new Date(Date.parse(iso) + 3_600_000).toISOString().slice(0, 10);
+  const days = [
+    ...new Set([
+      ...(data ?? []).map((r) => lagosDay(String(r.created_at))),
+      ...(frozen ?? []).filter((r) => r.filled_at).map((r) => lagosDay(String(r.filled_at))),
+    ]),
+  ];
   return NextResponse.json({ days }, { headers: { "Cache-Control": "private, max-age=30" } });
 }
