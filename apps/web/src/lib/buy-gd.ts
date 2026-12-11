@@ -5,8 +5,8 @@ import { celoTransport } from "@/lib/celo/transport";
 
 /**
  * Swap inside Delulu: Uniswap V3 on Celo, signed with the in-app wallet.
- * Routes: CELO → USDT, USDT → G$ or CELO, G$ → USDT. CELO never goes
- * straight to G$ — that pool is thin.
+ * Any of CELO, USDT, G$ into another. G$ ↔ CELO always goes through USDT in
+ * the same transaction — the direct G$/CELO pool is thin and loses value.
  * The Uniswap website is not used — email wallets cannot connect to it.
  */
 
@@ -17,9 +17,14 @@ export const UNISWAP_V3 = {
   quoter: "0x82825d0554fA07f7FC52Ab63c961F330fdEFa8E8" as Address,
 } as const;
 
-/** Leave this much CELO for gas when they tap Max. */
-export const BUY_GD_GAS_RESERVE = 0.01;
-export const BUY_GD_GAS_RESERVE_WEI = parseUnits("0.01", 18);
+/**
+ * Leave this much CELO for gas when they tap Max. An approve + swap is ~400k
+ * gas; at Celo's 200 gwei that's ~0.08 CELO, so 0.01 left Max swaps failing.
+ */
+export const BUY_GD_GAS_RESERVE = 0.1;
+export const BUY_GD_GAS_RESERVE_WEI = parseUnits("0.1", 18);
+/** Gas budget for approve + swap, used with the live gas price. */
+const SWAP_GAS_BUDGET = 500_000n;
 
 /** 5% under the quote — G$ pools are thin; 1% reverted as "Too little received". */
 export const BUY_GD_SLIPPAGE_BPS = 500;
@@ -52,9 +57,16 @@ export const BUY_GD_TOKENS: readonly BuyGdToken[] = [
   { id: "gd", symbol: "G$", address: GD, decimals: 18 },
 ];
 
-/** What each pay token can swap into. USDT is the hub. */
+/** What each pay token can swap into. */
 export function swapTargets(from: BuyGdTokenId): BuyGdTokenId[] {
-  return from === "usdt" ? ["gd", "celo"] : ["usdt"];
+  if (from === "celo") return ["gd", "usdt"];
+  if (from === "gd") return ["usdt", "celo"];
+  return ["gd", "celo"];
+}
+
+/** G$ ↔ CELO: routed through USDT in one swap (never the thin direct pool). */
+export function swapGoesThroughUsdt(from: BuyGdTokenId, to: BuyGdTokenId): boolean {
+  return (from === "celo" && to === "gd") || (from === "gd" && to === "celo");
 }
 
 export const SWAP_ROUTER_ABI = parseAbi([
@@ -115,6 +127,56 @@ function candidateRoutes(token: BuyGdToken): { path: Hex; direct: boolean; fee: 
   );
 }
 
+const ERC20_READ_ABI = parseAbi([
+  "function balanceOf(address owner) view returns (uint256)",
+  "function allowance(address owner, address spender) view returns (uint256)",
+]);
+
+/** CELO to keep back for gas at today's gas price (never under the fixed reserve). */
+export function celoGasReserveWei(gasPrice?: bigint | null): bigint {
+  const live = (gasPrice ?? 0n) * SWAP_GAS_BUDGET;
+  return live > BUY_GD_GAS_RESERVE_WEI ? live : BUY_GD_GAS_RESERVE_WEI;
+}
+
+export type PayState = { balance: bigint; allowance: bigint; gasPrice: bigint };
+
+/** What the chain says right now — not the cached balance or allowance in the UI. */
+export async function readPayState(token: BuyGdToken, owner: Address): Promise<PayState> {
+  const [balance, allowance, gasPrice] = await Promise.all([
+    token.id === "celo"
+      ? reader.getBalance({ address: owner })
+      : reader.readContract({ address: token.address, abi: ERC20_READ_ABI, functionName: "balanceOf", args: [owner] }),
+    reader.readContract({
+      address: token.address,
+      abi: ERC20_READ_ABI,
+      functionName: "allowance",
+      args: [owner, UNISWAP_V3.swapRouter],
+    }),
+    reader.getGasPrice(),
+  ]);
+  return { balance, allowance, gasPrice };
+}
+
+/**
+ * After an approval, nodes can lag a block or two; a swap estimated on one
+ * that hasn't seen it fails with STF. Wait until the allowance shows.
+ */
+export async function waitForSwapAllowance(token: BuyGdToken, owner: Address, needed: bigint, tries = 12): Promise<boolean> {
+  for (let i = 0; i < tries; i++) {
+    const now = await reader
+      .readContract({ address: token.address, abi: ERC20_READ_ABI, functionName: "allowance", args: [owner, UNISWAP_V3.swapRouter] })
+      .catch(() => 0n);
+    if (now >= needed) return true;
+    await new Promise((res) => setTimeout(res, 1500));
+  }
+  return false;
+}
+
+/** Uniswap's "couldn't pull the token" codes — allowance lag as often as a short balance. */
+export function isPullFailure(raw: string): boolean {
+  return /\bstf\b|\bst2c\b|\btf\b|exceeds allowance|insufficient allowance/i.test(raw ?? "");
+}
+
 export function minAmountOut(quoted: bigint, slippageBps = BUY_GD_SLIPPAGE_BPS): bigint {
   if (quoted <= 0n) return 0n;
   return (quoted * BigInt(10_000 - slippageBps)) / 10_000n;
@@ -125,10 +187,10 @@ export function spendableBalance(token: BuyGdToken, balance: number): number {
   return Math.max(0, balance - BUY_GD_GAS_RESERVE);
 }
 
-export function spendableWei(token: BuyGdToken, balance: bigint): bigint {
+export function spendableWei(token: BuyGdToken, balance: bigint, reserveWei: bigint = BUY_GD_GAS_RESERVE_WEI): bigint {
   if (balance <= 0n) return 0n;
   if (!token.reserveForGas) return balance;
-  return balance > BUY_GD_GAS_RESERVE_WEI ? balance - BUY_GD_GAS_RESERVE_WEI : 0n;
+  return balance > reserveWei ? balance - reserveWei : 0n;
 }
 
 export type BuyGdQuote = {
@@ -216,8 +278,28 @@ export async function quoteGdToUsdt(amountIn: bigint): Promise<BuyGdQuote> {
   return quoteBestRoute([...direct, ...hops], amountIn, "Couldn't get a USDT price for that amount. Try a smaller amount.");
 }
 
+/** CELO → USDT → cUSD → G$ in one transaction. */
+export async function quoteCeloToGd(amountIn: bigint): Promise<BuyGdQuote> {
+  if (amountIn <= 0n) throw new Error("Enter an amount.");
+  const routes = V3_FEES.flatMap((f1) =>
+    V3_FEES.map((f2) => ({ path: packV3Path([CELO_TOKEN, USDT, CUSD, GD], [f1, f2, GD_FEE]), direct: false, fee: f1 })),
+  );
+  return quoteBestRoute(routes, amountIn, "Couldn't get a G$ price for that amount. Try a smaller amount.");
+}
+
+/** G$ → cUSD → USDT → CELO in one transaction. */
+export async function quoteGdToCelo(amountIn: bigint): Promise<BuyGdQuote> {
+  if (amountIn <= 0n) throw new Error("Enter an amount.");
+  const routes = V3_FEES.flatMap((f1) =>
+    V3_FEES.map((f2) => ({ path: packV3Path([GD, CUSD, USDT, CELO_TOKEN], [GD_FEE, f1, f2]), direct: false, fee: f2 })),
+  );
+  return quoteBestRoute(routes, amountIn, "Couldn't get a CELO price for that amount. Try a smaller amount.");
+}
+
 /** Quote any supported pair. */
 export function quoteSwap(from: BuyGdTokenId, to: BuyGdTokenId, amountIn: bigint): Promise<BuyGdQuote> {
+  if (from === "celo" && to === "gd") return quoteCeloToGd(amountIn);
+  if (from === "gd" && to === "celo") return quoteGdToCelo(amountIn);
   if (from === "celo" && to === "usdt") return quoteCeloToUsdt(amountIn);
   if (from === "gd" && to === "usdt") return quoteGdToUsdt(amountIn);
   if (from === "usdt" && to === "celo") return quoteUsdtToCelo(amountIn);
@@ -278,11 +360,12 @@ export function explainBuyGdError(raw: string): string {
   if (/allowance|approve the token|needs to approve|approve that token/.test(m) && !/cancel/.test(m)) {
     return "This wallet needs to approve that token once. Tap Swap again and confirm the approval.";
   }
-  if (
-    /not enough of that token|exceeds balance|transfer amount exceeds|insufficient (balance|input)/.test(m) ||
-    /\bstf\b|\bst2c\b|\btf\b|\biia\b/.test(m)
-  ) {
+  if (/not enough of that token|exceeds balance|transfer amount exceeds balance|insufficient balance/.test(m)) {
     return "Not enough of that token in this wallet. Pick a token you hold, or enter a smaller amount.";
+  }
+  if (/\bstf\b|\bst2c\b|\btf\b|\biia\b|insufficient input|exceeds allowance|insufficient allowance/.test(m)) {
+    // Usually the approval hadn't reached Celo yet — not a short balance.
+    return "Celo hadn't caught up with your approval yet. Nothing was taken — tap Swap again.";
   }
   if (/too little received|too much requested|price moved|slippage/.test(m)) {
     return "The price moved while you were swapping. Try a smaller amount.";

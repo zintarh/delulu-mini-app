@@ -16,8 +16,13 @@ import {
   type BuyGdQuote,
   type BuyGdTokenId,
   buyGdToken,
+  celoGasReserveWei,
   explainBuyGdError,
+  isPullFailure,
   minAmountOut,
+  readPayState,
+  swapGoesThroughUsdt,
+  waitForSwapAllowance,
   quoteSwap,
   spendableBalance,
   spendableWei,
@@ -252,27 +257,63 @@ export function BuyGdSheet({
       return;
     }
     setFormError(null);
+    const owner = address as `0x${string}`;
+    const amountIn = weiIn > spendableWeiVal ? spendableWeiVal : weiIn;
     try {
-      if (approval.needsApproval(amount)) {
+      // Ask the chain, not the cached UI: is the balance really there, and is
+      // the router already approved for this much?
+      const live = await readPayState(token, owner).catch(() => null);
+      if (live) {
+        const reserve = token.reserveForGas ? celoGasReserveWei(live.gasPrice) : 0n;
+        const usable = live.balance > reserve ? live.balance - reserve : 0n;
+        if (amountIn > usable) {
+          const max = Number(formatUnits(usable, token.decimals)) || 0;
+          const text =
+            usable > 0n
+              ? `You can swap up to ${fmt(token.id, max)} ${token.symbol} right now. Tap Max.`
+              : missingPayTokenMessage(token, balances.of) ?? `You don't have enough ${token.symbol} in this wallet.`;
+          setFormError(text);
+          void balances.refetchAll();
+          return;
+        }
+      }
+      if (!live || live.allowance < amountIn) {
         setStep("approving");
         await approval.approve(amount);
+        // Don't send the swap until Celo shows the approval (else Uniswap says STF).
+        await waitForSwapAllowance(token, owner, amountIn);
       }
       setStep("swapping");
       const minOut = minAmountOut(quote.amountOut);
       const call = swapBuyGdArgs({
         token,
-        amountIn: weiIn > spendableWeiVal ? spendableWeiVal : weiIn,
+        amountIn,
         minOut,
-        recipient: address as `0x${string}`,
+        recipient: owner,
         path: quote.path,
         direct: quote.direct,
       });
-      const hash = await writeContractAsync({
-        address: UNISWAP_V3.swapRouter,
-        abi: SWAP_ROUTER_ABI,
-        functionName: call.functionName,
-        args: call.args,
-      });
+      let hash: `0x${string}` | undefined;
+      for (let attempt = 0; ; attempt++) {
+        try {
+          hash = await writeContractAsync({
+            address: UNISWAP_V3.swapRouter,
+            abi: SWAP_ROUTER_ABI,
+            functionName: call.functionName,
+            args: call.args,
+          });
+          break;
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : String(err);
+          // A node that hasn't seen the approval yet rejects the estimate with STF.
+          // Nothing was sent — give Celo a moment and try again.
+          if (attempt < 3 && isPullFailure(msg) && !/reject|denied|cancel/i.test(msg)) {
+            await new Promise((res) => setTimeout(res, 2500));
+            continue;
+          }
+          throw err;
+        }
+      }
       await waitForMined(hash, "The swap didn't go through. Nothing was taken — try again.");
       const received = outAmount;
       setRaw("");
@@ -289,6 +330,7 @@ export function BuyGdSheet({
       showAppToast(`Swapped to about ${fmt(outId, received)} ${outToken.symbol}. It's in your wallet.`);
       await balances.refetchAll();
     } catch (e) {
+      console.error("[swap] failed", e);
       const mapped = explainBuyGdError(e instanceof Error ? e.message : String(e));
       const text = /not enough of that token/i.test(mapped)
         ? missingPayTokenMessage(token, balances.of) ?? mapped
@@ -381,9 +423,9 @@ export function BuyGdSheet({
             You have {fmt(token.id, balance)} {token.symbol} in this wallet
             {token.reserveForGas ? ` · keep ${BUY_GAS} CELO for gas` : ""}
           </p>
-          {tokenId === "celo" ? (
-            <p className="m-0 rounded-2xl bg-orange/15 px-3 py-2 text-center text-[12px] font-bold text-orange">
-              CELO goes to USDT first. Its G$ pool is thin — you&apos;d lose value going straight to G$.
+          {swapGoesThroughUsdt(tokenId, outId) ? (
+            <p className="m-0 rounded-2xl bg-yellow-soft px-3 py-2 text-center text-[12px] font-bold text-ink">
+              Goes through USDT in one swap — the direct G$/CELO pool is thin and loses value.
             </p>
           ) : null}
           <div>
@@ -475,7 +517,7 @@ export function BuyGdSheet({
   );
 }
 
-const BUY_GAS = "0.01";
+const BUY_GAS = "0.1";
 
 function missingPayTokenMessage(token: ReturnType<typeof buyGdToken>, of: (id: BuyGdTokenId) => number): string | null {
   if (spendableBalance(token, of(token.id)) > 0) return null;
