@@ -37,6 +37,25 @@ import { cn } from "@/lib/utils";
 
 type SwapTab = "swap" | "out";
 
+/**
+ * Admin → Swaps. Fire-and-forget; never blocks or breaks the swap. A "swap"
+ * is checked on Celo by the server, so retry briefly if its node lags.
+ */
+function trackSwap(event: Record<string, unknown>) {
+  const send = async (tries: number): Promise<void> => {
+    const res = await fetch("/api/wallet/swap-events", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(event),
+      keepalive: true,
+    }).catch(() => null);
+    if (res?.ok || tries <= 1 || event.kind !== "swap") return;
+    await new Promise((r) => setTimeout(r, 4000));
+    return send(tries - 1);
+  };
+  void send(3);
+}
+
 const k = (n: number) =>
   n >= 1_000_000 ? `${(n / 1_000_000).toFixed(n % 1_000_000 ? 2 : 0)}M` : n >= 10_000 ? `${(n / 1000).toFixed(n % 1000 ? 1 : 0)}k` : Math.floor(n).toLocaleString("en-US");
 
@@ -167,6 +186,7 @@ export function BuyGdSheet({
       setAwaitingUsdt(false);
       return;
     }
+    if (address) trackSwap({ kind: "open" });
     if (initialPay) {
       setTokenId(initialPay);
       setGetId(initialGet && swapTargets(initialPay).includes(initialGet) ? initialGet : swapTargets(initialPay)[0]);
@@ -178,6 +198,8 @@ export function BuyGdSheet({
     setStep("idle");
     setGot(null);
     setTab("swap");
+    // Only on open: address is read once, not a reason to re-run.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, initialPay, initialGet]);
 
   useEffect(() => {
@@ -272,6 +294,7 @@ export function BuyGdSheet({
               ? `You can swap up to ${fmt(token.id, max)} ${token.symbol} right now. Tap Max.`
               : missingPayTokenMessage(token, balances.of) ?? `You don't have enough ${token.symbol} in this wallet.`;
           setFormError(text);
+          trackSwap({ kind: "fail", from: tokenId, to: outId, amountIn: amount, error: text });
           void balances.refetchAll();
           return;
         }
@@ -315,6 +338,7 @@ export function BuyGdSheet({
       }
       await waitForMined(hash, "The swap didn't go through. Nothing was taken — try again.");
       const received = outAmount;
+      trackSwap({ kind: "swap", from: tokenId, to: outId, amountIn: amount, amountOut: received, txHash: hash });
       setRaw("");
       setQuote(null);
       if (outId === "usdt") {
@@ -330,12 +354,21 @@ export function BuyGdSheet({
       await balances.refetchAll();
     } catch (e) {
       console.error("[swap] failed", e);
-      const mapped = explainBuyGdError(e instanceof Error ? e.message : String(e));
+      const rawMsg = e instanceof Error ? e.message : String(e);
+      const mapped = explainBuyGdError(rawMsg);
       const text = /not enough of that token/i.test(mapped)
         ? missingPayTokenMessage(token, balances.of) ?? mapped
         : mapped;
       // Shown inline only — a toast would cover the Swap button they tap next.
       setFormError(text);
+      // What they saw, plus the raw cause so Admin → Swaps can tell real bugs apart.
+      trackSwap({
+        kind: "fail",
+        from: tokenId,
+        to: outId,
+        amountIn: amount,
+        error: mapped === rawMsg ? text : `${text} · ${rawMsg.replace(/\s+/g, " ").slice(0, 140)}`,
+      });
       setStep("idle");
     }
   };

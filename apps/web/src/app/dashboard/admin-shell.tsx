@@ -18,7 +18,7 @@ import {
   Bell,
   Building2,
   Flame,
-  Coins, CalendarRange, Landmark, PieChart, Link2, Repeat } from "lucide-react";
+  Coins, CalendarRange, Landmark, PieChart, Link2, Repeat, ArrowLeftRight } from "lucide-react";
 import { cn, formatAddress } from "@/lib/utils";
 import { isPlatformAdminRole, type GlobalRole } from "@/lib/dashboard/authorize-types";
 import { DashboardToastProvider } from "@/components/dashboard/dashboard-toast";
@@ -95,6 +95,7 @@ function pageTitle(pathname: string): string {
   }
   if (pathname.startsWith(`${BASE}/season`)) return "Season";
   if (pathname.startsWith(`${BASE}/cashouts`)) return "Cash outs";
+  if (pathname.startsWith(`${BASE}/swaps`)) return "Swaps";
   if (pathname.startsWith(`${BASE}/movement`)) return "G$ Movement";
   if (pathname.startsWith(`${BASE}/ecosystem`)) return "Ecosystem";
   if (pathname.startsWith(`${BASE}/partners`)) return "Partner links";
@@ -260,6 +261,13 @@ export function AdminShell({
                 label="Cash outs"
                 href={`${BASE}/cashouts`}
                 active={pathname.startsWith(`${BASE}/cashouts`)}
+                onNavigate={closeMobile}
+              />
+              <NavItem
+                icon={ArrowLeftRight}
+                label="Swaps"
+                href={`${BASE}/swaps`}
+                active={pathname.startsWith(`${BASE}/swaps`)}
                 onNavigate={closeMobile}
               />
               <NavItem
