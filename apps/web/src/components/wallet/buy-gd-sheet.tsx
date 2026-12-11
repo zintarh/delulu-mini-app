@@ -433,17 +433,18 @@ export function BuyGdSheet({
               />
             </div>
           </div>
-          {swapGoesThroughUsdt(tokenId, outId) ? (
-            <div className="rounded-2xl bg-yellow-soft px-3 py-2 text-center">
-              <p className="m-0 text-[13px] font-extrabold text-ink">
-                {token.symbol} → USDT → {outToken.symbol}
-              </p>
-              <p className="m-0 mt-0.5 text-[12px] font-semibold text-ink/80">
-                Why USDT first? Very little {token.symbol} and {outToken.symbol} trade directly, so a straight swap
-                gives you much less. Going through USDT gets you more — still one tap.
-              </p>
-            </div>
-          ) : null}
+          {/* Always say why — players asked why everything goes through USDT. */}
+          <div className="rounded-2xl bg-yellow-soft px-3 py-2 text-center">
+            <p className="m-0 text-[13px] font-extrabold text-ink">
+              {swapGoesThroughUsdt(tokenId, outId)
+                ? `${token.symbol} → USDT → ${outToken.symbol} · one tap`
+                : `${token.symbol} → ${outToken.symbol}`}
+            </p>
+            <p className="m-0 mt-0.5 text-[12px] font-semibold text-ink/80">
+              Why USDT? Very little G$ and CELO trade with each other directly, so swapping straight between them
+              gives you much less. Every swap goes through USDT, which gets you more.
+            </p>
+          </div>
           <div>
             <label htmlFor="swap-amount" className="label-mono text-[10px] text-muted-foreground">
               You spend
