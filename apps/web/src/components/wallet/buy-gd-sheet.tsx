@@ -423,11 +423,6 @@ export function BuyGdSheet({
             You have {fmt(token.id, balance)} {token.symbol} in this wallet
             {token.reserveForGas ? ` · keep ${BUY_GAS} CELO for gas` : ""}
           </p>
-          {swapGoesThroughUsdt(tokenId, outId) ? (
-            <p className="m-0 rounded-2xl bg-yellow-soft px-3 py-2 text-center text-[12px] font-bold text-ink">
-              Goes through USDT in one swap — the direct G$/CELO pool is thin and loses value.
-            </p>
-          ) : null}
           <div>
             <span className="label-mono text-[10px] text-muted-foreground">You get</span>
             <div className="mt-1">
@@ -439,6 +434,17 @@ export function BuyGdSheet({
               />
             </div>
           </div>
+          {swapGoesThroughUsdt(tokenId, outId) ? (
+            <div className="rounded-2xl bg-yellow-soft px-3 py-2 text-center">
+              <p className="m-0 text-[13px] font-extrabold text-ink">
+                {token.symbol} → USDT → {outToken.symbol}
+              </p>
+              <p className="m-0 mt-0.5 text-[12px] font-semibold text-ink/80">
+                Why USDT first? Very little {token.symbol} and {outToken.symbol} trade directly, so a straight swap
+                gives you much less. Going through USDT gets you more — still one tap.
+              </p>
+            </div>
+          ) : null}
           <label className="block">
             <span className="label-mono text-[10px] text-muted-foreground">You spend</span>
             <input
