@@ -100,6 +100,16 @@ export default function RewardsPage() {
   const { address, isConnected, isReady } = useAuth();
   const [sendOpen, setSendOpen] = useState(false);
   const [buyGdOpen, setBuyGdOpen] = useState(false);
+  // ?swap=gas (Home's "Need gas?" banner, the announcement push): open Swap as G$ → CELO.
+  const [swapPreset, setSwapPreset] = useState<{ pay: "gd"; get: "celo" } | null>(null);
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("swap") !== "gas") return;
+    setSwapPreset({ pay: "gd", get: "celo" });
+    setBuyGdOpen(true);
+    const url = new URL(window.location.href);
+    url.searchParams.delete("swap");
+    window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
+  }, []);
   const [cashOutOpen, setCashOutOpen] = useState(false);
   const cashOut = useCashOutInfo();
   const [copied, setCopied] = useState(false);
@@ -627,7 +637,12 @@ export default function RewardsPage() {
 
       <BuyGdSheet
         open={buyGdOpen}
-        onOpenChange={setBuyGdOpen}
+        onOpenChange={(o) => {
+          setBuyGdOpen(o);
+          if (!o) setSwapPreset(null);
+        }}
+        initialPay={swapPreset?.pay}
+        initialGet={swapPreset?.get}
         onSend={() => {
           setBuyGdOpen(false);
           setSendOpen(true);

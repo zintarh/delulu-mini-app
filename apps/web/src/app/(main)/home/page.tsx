@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import { HomeDashboard } from "@/components/home-dashboard";
-import { CashOutBanner } from "@/components/home/cash-out-banner";
+import { GasSwapBanner } from "@/components/home/gas-swap-banner";
 import { MainPage } from "@/components/main-app-header";
 import { useAuth } from "@/hooks/use-auth";
 import { useNavigateToCreate } from "@/hooks/use-navigate-to-create";
@@ -39,7 +39,7 @@ export default function HomePage() {
     // Same warm wash as Explore; min-h-full so it reaches the bottom on short feeds.
     <MainPage className="bg-wash min-h-full">
       <div className="mx-auto w-full max-w-3xl xl:max-w-3xl lg:pt-6">
-        <CashOutBanner />
+        <GasSwapBanner />
         <HomeDashboard onCreateClick={() => void navigateToCreate()} />
       </div>
     </MainPage>
