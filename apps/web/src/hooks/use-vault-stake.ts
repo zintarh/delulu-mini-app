@@ -16,6 +16,8 @@ const VAULT = (() => {
   }
 })();
 const G = GOODDOLLAR_ADDRESSES.mainnet as `0x${string}`;
+/** G$ (a SuperToken) refusing the pull: "SuperToken: transfer amount exceeds allowance", or our friendly copy of it. */
+const ALLOWANCE_ERROR = /exceeds allowance|insufficient allowance|approval hasn't gone through/i;
 
 /**
  * The transaction was sent (G$ may already have left the wallet) but its
@@ -74,11 +76,15 @@ export function useVaultStake() {
   const { writeContractAsync } = useUnifiedWriteContract();
   const owner = useAuth().address;
 
-  /** Approve the vault for `amountWei` G$ — skipped when an earlier approval already covers it (one signature fewer). */
+  /**
+   * Approve the vault for `amountWei` G$ — skipped when an earlier approval already covers it
+   * (one signature fewer). `force` approves anyway: the allowance we read is for the signed-in
+   * address, and the wallet that actually signs can differ or a node can lag behind it.
+   */
   const ensureAllowance = useCallback(
-    async (amountWei: bigint) => {
+    async (amountWei: bigint, force = false) => {
       if (!VAULT || !publicClient) throw new Error("Not available right now.");
-      if (owner) {
+      if (owner && !force) {
         const allowance = await publicClient
           .readContract({ address: G, abi: erc20Abi, functionName: "allowance", args: [owner, VAULT] })
           .catch(() => 0n);
@@ -117,31 +123,52 @@ export function useVaultStake() {
     [publicClient, writeContractAsync],
   );
 
+  /**
+   * Send a vault call that pulls `amountWei` G$. If G$ says "exceeds allowance" (checked before
+   * anything is sent): wait once for a lagging node, then approve again from the wallet that is
+   * actually signing, then retry. Never surface "approval hasn't gone through" on the first try.
+   */
+  const sendPullingG = useCallback(
+    async (amountWei: bigint, call: Parameters<typeof writeContractAsync>[0]): Promise<`0x${string}`> => {
+      await ensureAllowance(amountWei);
+      for (let attempt = 0; ; attempt++) {
+        try {
+          return await writeContractAsync(call);
+        } catch (e) {
+          const msg = e instanceof Error ? e.message : String(e);
+          if (attempt >= 3 || !ALLOWANCE_ERROR.test(msg)) throw e;
+          console.warn("[vault] allowance not seen yet — retrying", attempt + 1, msg);
+          if (attempt === 1) await ensureAllowance(amountWei, true);
+          else await new Promise((r) => setTimeout(r, 2500));
+        }
+      }
+    },
+    [ensureAllowance, writeContractAsync],
+  );
+
   /** Pay G$ from the wallet into the pot for something in the app (approve + purchase). */
   const purchaseAndWait = useCallback(
     async (amountWei: bigint, kind: `0x${string}`, ref: `0x${string}`): Promise<`0x${string}`> => {
       if (!VAULT) throw new Error("Not available right now.");
-      await ensureAllowance(amountWei);
-      const hash = await writeContractAsync({ address: VAULT, abi: REWARD_VAULT_ABI, functionName: "purchase", args: [G, amountWei, kind, ref] });
+      const hash = await sendPullingG(amountWei, { address: VAULT, abi: REWARD_VAULT_ABI, functionName: "purchase", args: [G, amountWei, kind, ref] });
       const receipt = await publicClient!.waitForTransactionReceipt({ hash, timeout: 120_000 });
       if (receipt.status !== "success") throw new Error("Payment didn't go through. Nothing was taken — try again.");
       return hash;
     },
-    [ensureAllowance, publicClient, writeContractAsync],
+    [sendPullingG, publicClient],
   );
 
   /** Cheer another player with G$ (approve only if needed, then cheer — signed by the player's own wallet); they get it minus the pot's cut. */
   const cheerAndWait = useCallback(
     async (to: `0x${string}`, amountWei: bigint, ref: `0x${string}`): Promise<`0x${string}`> => {
       if (!VAULT) throw new Error("Cheers aren't available right now.");
-      await ensureAllowance(amountWei);
-      const hash = await writeContractAsync({ address: VAULT, abi: REWARD_VAULT_ABI, functionName: "cheer", args: [to, G, amountWei, ref] });
+      const hash = await sendPullingG(amountWei, { address: VAULT, abi: REWARD_VAULT_ABI, functionName: "cheer", args: [to, G, amountWei, ref] });
       const receipt = await publicClient!.waitForTransactionReceipt({ hash, timeout: 120_000 }).catch(() => null);
       if (!receipt) throw new SentUnconfirmedError(hash);
       if (receipt.status !== "success") throw new Error("The cheer didn't go through. Nothing was taken — try again.");
       return hash;
     },
-    [ensureAllowance, publicClient, writeContractAsync],
+    [sendPullingG, publicClient],
   );
 
   return { stakeFromVaultAndWait, purchaseAndWait, cheerAndWait };
