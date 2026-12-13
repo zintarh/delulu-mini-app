@@ -20,6 +20,7 @@ type SupabaseAdmin = NonNullable<ReturnType<typeof getSupabaseAdmin>>;
  */
 export function payoutCeiling(dedupeKey: string): number | null {
   if (dedupeKey.startsWith("active-pot:")) return ACTIVE_POT.maxShareG;
+  if (dedupeKey.startsWith("week-two:")) return 3_000;
   return null;
 }
 export function overCeiling(dedupeKey: string, amount: number): boolean {

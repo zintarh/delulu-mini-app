@@ -1,6 +1,7 @@
 "use client";
 
 import { HeldCashbackBanner } from "@/components/home/held-cashback-banner";
+import { WeekTwoCard } from "@/components/home/week-two-card";
 import { HomeFeed } from "@/components/home/home-feed";
 import { useEffect, useState } from "react";
 import { HomeGuestSkeleton, HomeSignedInSkeleton } from "@/components/delulu-skeleton";
@@ -101,6 +102,7 @@ export function HomeDashboard({ className }: HomeDashboardProps) {
         {address ? (
           <>
             <HeldCashbackBanner address={address as `0x${string}`} />
+            <WeekTwoCard address={address} />
             {/* Balance and the daily claim live in the right column on wide screens. */}
             <HomeWalletStrip className="xl:hidden" />
             <div id="forfeit-day-card" className="flex flex-col gap-5">
