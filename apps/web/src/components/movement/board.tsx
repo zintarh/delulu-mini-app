@@ -14,8 +14,7 @@ import { STREAK_HOT } from "@/lib/movement/score";
 import { cn } from "@/lib/utils";
 
 const PAGE = 10;
-const HOME = 8;
-const SCORE = "w-14 shrink-0 text-right";
+const HOME = 5;
 
 function fmtAmount(n: number) {
   if (n <= 0) return "0";
@@ -72,17 +71,6 @@ function Move({ n }: { n: number | null }) {
   );
 }
 
-/** Home board cells: right-aligned numbers, short enough for the side panel. */
-const COL = "label-mono shrink-0 text-right text-[11px] font-semibold tabular-nums";
-
-/** 55,986 → 56k; 1,250,000 → 1.3M. */
-function short(n: number): string {
-  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1).replace(/\.0$/, "")}M`;
-  if (n >= 10_000) return `${Math.round(n / 1_000)}k`;
-  if (n >= 1_000) return `${(n / 1_000).toFixed(1).replace(/\.0$/, "")}k`;
-  return String(Math.round(n));
-}
-
 function Row({
   row,
   isMe,
@@ -99,62 +87,44 @@ function Row({
   return (
     <div
       className={cn(
-        "flex items-center rounded-2xl py-2",
-        compact ? "gap-2 px-2" : "gap-3 px-3",
+        "flex items-center rounded-2xl",
+        compact ? "gap-2.5 px-2 py-2" : "gap-3 px-3 py-3",
         isMe && "border-2 border-yellow-line bg-yellow-soft shadow-edge-yellow-line",
       )}
       aria-label={`${row.rank}. ${name}. Score ${row.score.total} out of 100. ${parts}.`}
       title={`Top ups ${row.score.topUps} + Points ${row.score.points} + Flame ${row.score.flame} = ${row.score.total}`}
     >
-      <span className="flex w-[30px] shrink-0 flex-col items-center gap-1">
-        <RankBadge rank={row.rank} />
-        <Move n={row.move} />
+      <RankBadge rank={row.rank} />
+      <span className="shrink-0">
+        <UserAvatar address={row.wallet} username={row.username} pfpUrl={pfp} size={compact ? 30 : 40} />
       </span>
-      <span title={name} className="shrink-0">
-        <UserAvatar address={row.wallet} username={row.username} pfpUrl={pfp} size={compact ? 32 : 38} />
-      </span>
-      {compact ? (
-        <span className="ml-auto flex items-center">
-          <span className={cn(COL, "w-12")}>{short(row.topUpG)}</span>
-          <span className={cn(COL, "w-11")}>{short(row.points)}</span>
-          <span className={cn(COL, "inline-flex w-9 items-center justify-end gap-0.5")}>
-            <Flame size={12} lit={row.flame >= STREAK_HOT} />
-            {row.flame}
-          </span>
+      <span className="flex min-w-0 flex-1 flex-col gap-1">
+        <span className="flex min-w-0 items-center gap-1.5">
+          <span className={cn("truncate font-bold", compact ? "text-[14px]" : "text-[15px]")}>{name}</span>
+          {compact ? null : <Move n={row.move} />}
         </span>
-      ) : (
-        <span className="flex min-w-0 flex-1 flex-col">
-          <span className="truncate font-bold">{name}</span>
-          <span className="label-mono flex flex-wrap items-center gap-x-2 text-[10px] font-semibold tabular-nums text-muted-foreground">
-            <span>⬆ {fmtAmount(row.topUpG)} G$</span>
-            <span>★ {fmtAmount(row.points)} pts</span>
+        {compact ? null : (
+          <span className="flex items-center gap-x-2.5 whitespace-nowrap text-[12px] font-semibold tabular-nums text-muted-foreground">
+            <span title="G$ topped up">⬆ {fmtAmount(row.topUpG)} G$</span>
+            <span>{fmtAmount(row.points)} pts</span>
             <span className="inline-flex items-center gap-0.5">
-              <Flame size={11} lit={row.flame >= STREAK_HOT} /> {row.flame}
+              <Flame size={12} lit={row.flame >= STREAK_HOT} /> {row.flame}
             </span>
           </span>
-        </span>
-      )}
-      <span className={cn(SCORE, compact && "w-11")}>
-        <span className="font-display text-[18px] font-extrabold tabular-nums leading-none text-ink">{row.score.total.toFixed(1).replace(/\.0$/, "")}</span>
+        )}
+      </span>
+      <span className="shrink-0 text-right font-display text-[18px] font-extrabold tabular-nums leading-none text-ink">
+        {row.score.total.toFixed(1).replace(/\.0$/, "")}
       </span>
     </div>
   );
 }
 
-function Head({ compact }: { compact: boolean }) {
-  const label = "text-[10px] font-extrabold uppercase leading-tight text-muted-foreground";
+function Head() {
   return (
-    <div className={cn("flex items-center", compact ? "gap-2 px-2 pb-0.5" : "gap-3 px-3 pb-1")}>
-      <span className="w-[30px] shrink-0" />
-      <span className={cn("shrink-0", compact ? "w-8" : "w-[38px]")} />
-      {compact ? (
-        <span className="ml-auto flex items-center">
-          <span className={cn(label, "w-12 text-right")}>Top ups</span>
-          <span className={cn(label, "w-11 text-right")}>Points</span>
-          <span className={cn(label, "w-9 text-right")}>Flame</span>
-        </span>
-      ) : <span className={cn("min-w-0 flex-1", label)}>Top ups · Points · Flame</span>}
-      <span className={cn(SCORE, label, compact && "w-11")}>Score</span>
+    <div className="flex items-center justify-between px-3 pb-1 text-[10px] font-extrabold uppercase text-muted-foreground">
+      <span>Player</span>
+      <span>Score</span>
     </div>
   );
 }
@@ -168,9 +138,12 @@ function HowScored({ daysSoFar }: { daysSoFar: number }) {
     { pct: w.flame, name: "Flame", how: `Days in a row you post since Monday${daysSoFar > 0 ? ` (${daysSoFar} so far)` : ""}. Miss none and you get the full ${w.flame}.` },
   ];
   return (
-    <div className="rounded-2xl border-2 border-line bg-white p-3">
-      <p className="m-0 text-[13px] font-extrabold">Your score out of 100</p>
-      <div className="mt-2 grid gap-2 sm:grid-cols-3">
+    <details className="group rounded-2xl border-2 border-line bg-white px-4 py-3">
+      <summary className="flex cursor-pointer list-none items-center justify-between text-[14px] font-extrabold [&::-webkit-details-marker]:hidden">
+        How the score works
+        <span className="text-muted-foreground transition-transform group-open:rotate-180" aria-hidden>⌄</span>
+      </summary>
+      <div className="mt-3 grid gap-2 sm:grid-cols-3">
         {parts.map((p) => (
           <div key={p.name} className="rounded-xl bg-yellow-soft px-3 py-2">
             <p className="m-0 text-[13px] font-extrabold">
@@ -180,7 +153,7 @@ function HowScored({ daysSoFar }: { daysSoFar: number }) {
           </div>
         ))}
       </div>
-    </div>
+    </details>
   );
 }
 
@@ -212,7 +185,7 @@ export function MovementBoard({ compact = false }: { compact?: boolean }) {
         <p className={cn("m-0 min-w-0 font-black tracking-tight", compact ? "text-[18px]" : "text-xl")}>{MOVEMENT.name}</p>
         <div className="shrink-0 text-right">
           <p className="m-0 text-[11px] font-bold uppercase tracking-widest text-yellow">{clockLine}</p>
-          <p className="m-0 mt-1 text-[13px] font-semibold text-white/85">{dates.range}</p>
+          {compact ? null : <p className="m-0 mt-1 text-[13px] font-semibold text-white/85">{dates.range}</p>}
         </div>
       </header>
 
@@ -242,13 +215,13 @@ export function MovementBoard({ compact = false }: { compact?: boolean }) {
         </div>
       ) : (
         <div>
-          <Head compact={compact} />
+          {compact ? null : <Head />}
           {empty ? (
             <p className="m-0 py-6 text-center text-sm font-semibold text-muted-foreground">
               Nobody on the board yet. Keep today on a Bingo card to get on it first.
             </p>
           ) : (
-            <div className="flex flex-col gap-1">
+            <div className={cn("flex flex-col", compact ? "gap-0.5" : "gap-1 rounded-[22px] bg-white p-1.5")}>
               {shown.map((row) => (
                 <Row key={row.wallet} row={row} isMe={row.wallet === meWallet} pfp={pfps[row.wallet]} compact={compact} />
               ))}
@@ -265,17 +238,13 @@ export function MovementBoard({ compact = false }: { compact?: boolean }) {
             >
               <span className="w-[30px] shrink-0 text-center font-display text-[16px] font-extrabold text-muted-foreground">—</span>
               <span title="You" className="shrink-0">
-                <UserAvatar address={meWallet} pfpUrl={pfps[meWallet]} size={compact ? 32 : 38} />
+                <UserAvatar address={meWallet} pfpUrl={pfps[meWallet]} size={compact ? 30 : 40} />
               </span>
-              {compact ? null : (
-                <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="truncate font-bold">You</span>
-                  <span className="text-[10px] font-semibold text-muted-foreground">Keep today or top up to get on the board</span>
-                </span>
-              )}
-              <span className={cn(SCORE, compact && "ml-auto w-11")}>
-                <span className="font-display text-[18px] font-extrabold leading-none text-muted-foreground">0</span>
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className="truncate font-bold">You</span>
+                {compact ? null : <span className="text-[12px] font-semibold text-muted-foreground">Keep today or top up to get on the board</span>}
               </span>
+              <span className="shrink-0 font-display text-[18px] font-extrabold leading-none text-muted-foreground">0</span>
             </div>
           ) : null}
         </div>
