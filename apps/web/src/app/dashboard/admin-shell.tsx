@@ -95,6 +95,7 @@ function pageTitle(pathname: string): string {
   }
   if (pathname.startsWith(`${BASE}/season`)) return "Season";
   if (pathname.startsWith(`${BASE}/cashouts`)) return "Cash outs";
+  if (pathname.startsWith(`${BASE}/bank-details`)) return "Bank details";
   if (pathname.startsWith(`${BASE}/swaps`)) return "Swaps";
   if (pathname.startsWith(`${BASE}/movement`)) return "G$ Movement";
   if (pathname.startsWith(`${BASE}/ecosystem`)) return "Ecosystem";
@@ -261,6 +262,13 @@ export function AdminShell({
                 label="Cash outs"
                 href={`${BASE}/cashouts`}
                 active={pathname.startsWith(`${BASE}/cashouts`)}
+                onNavigate={closeMobile}
+              />
+              <NavItem
+                icon={Landmark}
+                label="Bank details"
+                href={`${BASE}/bank-details`}
+                active={pathname.startsWith(`${BASE}/bank-details`)}
                 onNavigate={closeMobile}
               />
               <NavItem
