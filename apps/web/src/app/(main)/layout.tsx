@@ -97,17 +97,6 @@ const AppIntro = dynamic(
   () => import("@/components/app-intro").then((m) => m.AppIntro),
   { ssr: false },
 );
-const OnboardingGiftModal = dynamic(
-  () =>
-    import("@/components/onboarding-gift-modal").then(
-      (m) => m.OnboardingGiftModal,
-    ),
-  { ssr: false },
-);
-const MovementWelcome = dynamic(
-  () => import("@/components/movement/welcome").then((m) => m.MovementWelcome),
-  { ssr: false },
-);
 
 const NotificationsPanel = dynamic(
   () =>
@@ -263,10 +252,8 @@ function MainLayoutShell({ children }: { children: React.ReactNode }) {
           <VotePrompt />
           <InstallPromptGate />
           <RewardsClaimBanner />
-          {/* First-run intro goes first; the gift and email modals wait for it. */}
+          {/* First-run intro. The welcome gift and G$ Movement popups are off for now (Dec 2026). */}
           <AppIntro />
-          <OnboardingGiftModal />
-          <MovementWelcome />
 
           {/* relative: on desktop the HUD pins to this column, not the window */}
           <div className="relative flex flex-1 min-h-0 min-w-0 flex-col overflow-hidden transition-[flex] duration-300 ease-out">
