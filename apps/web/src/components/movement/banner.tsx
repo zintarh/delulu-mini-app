@@ -4,7 +4,7 @@ import { MOVEMENT } from "@/lib/movement/config";
 import Link from "next/link";
 import { useAuth } from "@/hooks/use-auth";
 import { useMovement } from "@/hooks/use-movement";
-import { movementCountdown, movementPhase } from "@/lib/movement/config";
+import { movementCountdown, movementPhase, movementWeightsLabel } from "@/lib/movement/config";
 import { cn } from "@/lib/utils";
 
 const place = (rank: number | null | undefined) => (rank == null ? "—" : `#${rank}`);
@@ -21,9 +21,9 @@ export function MovementBanner({ className }: { className?: string }) {
   const when = phase === "before" ? `Starts in ${clock.label}` : `Ends in ${clock.label}`;
   const me = data?.points?.me;
   const line = !address
-    ? "Points for every day you keep · top up to earn more"
+    ? movementWeightsLabel()
     : me
-      ? `${place(me.rank)} · ${me.points.toLocaleString("en-US")} points`
+      ? `${place(me.rank)} · score ${me.score.total} / 100`
       : "Keep today on a card to get on the board";
 
   return (

@@ -15,8 +15,7 @@ import { cn } from "@/lib/utils";
 
 const PAGE = 10;
 const HOME = 8;
-const COL = "w-[4.75rem] shrink-0 text-center";
-const STREAK = "w-11 shrink-0 text-center";
+const SCORE = "w-14 shrink-0 text-right";
 
 function fmtAmount(n: number) {
   if (n <= 0) return "0";
@@ -55,20 +54,6 @@ function RankBadge({ rank }: { rank: number }) {
   );
 }
 
-function Score({ n }: { n: number }) {
-  return <span className="label-mono text-[11px] font-semibold tabular-nums text-ink">{fmtAmount(n)}</span>;
-}
-
-function StreakMark({ n }: { n: number }) {
-  const hot = n >= STREAK_HOT;
-  return (
-    <span className="inline-flex items-center justify-center gap-0.5" title={n > 0 ? `${n} day streak` : "No streak yet"}>
-      <Flame size={14} lit={hot} />
-      <span className="label-mono text-[11px] font-semibold tabular-nums text-ink">{n > 0 ? n : 0}</span>
-    </span>
-  );
-}
-
 function Row({
   row,
   isMe,
@@ -81,6 +66,7 @@ function Row({
   compact: boolean;
 }) {
   const name = displayName(row, isMe);
+  const parts = `Top ups ${fmtAmount(row.topUpG)} G$ · Points ${fmtAmount(row.points)} · Flame ${row.flame}`;
   return (
     <div
       className={cn(
@@ -88,27 +74,32 @@ function Row({
         compact ? "gap-2 px-2" : "gap-3 px-3",
         isMe && "border-2 border-yellow-line bg-yellow-soft shadow-edge-yellow-line",
       )}
-      aria-label={`${row.rank}. ${name}. ${row.points.toLocaleString("en-US")} points. Topped up ${fmtAmount(row.topUpG)} G$. ${row.flame} day flame.`}
+      aria-label={`${row.rank}. ${name}. Score ${row.score.total} out of 100. ${parts}.`}
+      title={`Top ups ${row.score.topUps} + Points ${row.score.points} + Flame ${row.score.flame} = ${row.score.total}`}
     >
       <RankBadge rank={row.rank} />
       <span title={name} className="shrink-0">
         <UserAvatar address={row.wallet} username={row.username} pfpUrl={pfp} size={compact ? 32 : 38} />
       </span>
-      {compact ? null : (
-        <span className="flex min-w-0 flex-1 items-center gap-1">
+      {compact ? (
+        <span className="ml-auto inline-flex items-center gap-0.5">
+          <Flame size={14} lit={row.flame >= STREAK_HOT} />
+          <span className="label-mono text-[11px] font-semibold tabular-nums">{row.flame}</span>
+        </span>
+      ) : (
+        <span className="flex min-w-0 flex-1 flex-col">
           <span className="truncate font-bold">{name}</span>
+          <span className="label-mono flex flex-wrap items-center gap-x-2 text-[10px] font-semibold tabular-nums text-muted-foreground">
+            <span>⬆ {fmtAmount(row.topUpG)} G$</span>
+            <span>★ {fmtAmount(row.points)} pts</span>
+            <span className="inline-flex items-center gap-0.5">
+              <Flame size={11} lit={row.flame >= STREAK_HOT} /> {row.flame}
+            </span>
+          </span>
         </span>
       )}
-      <span className={cn(COL, compact && "ml-auto")}>
-        <span className="label-mono text-[12px] font-extrabold tabular-nums text-ink">{fmtAmount(row.points)}</span>
-      </span>
-      {compact ? null : (
-        <span className={COL}>
-          <Score n={row.topUpG} />
-        </span>
-      )}
-      <span className={STREAK}>
-        <StreakMark n={row.flame} />
+      <span className={cn(SCORE, compact && "w-11")}>
+        <span className="font-display text-[18px] font-extrabold tabular-nums leading-none text-ink">{row.score.total.toFixed(1).replace(/\.0$/, "")}</span>
       </span>
     </div>
   );
@@ -120,10 +111,33 @@ function Head({ compact }: { compact: boolean }) {
     <div className={cn("flex items-center", compact ? "gap-2 px-2 pb-0.5" : "gap-3 px-3 pb-1")}>
       <span className="w-[30px] shrink-0" />
       <span className={cn("shrink-0", compact ? "w-8" : "w-[38px]")} />
-      {compact ? null : <span className="min-w-0 flex-1" />}
-      <span className={cn(COL, label, compact && "ml-auto")}>Points</span>
-      {compact ? null : <span className={cn(COL, label)}>Top ups</span>}
-      <span className={cn(STREAK, label)}>Flame</span>
+      {compact ? <span className={cn("ml-auto", label)}>Flame</span> : <span className={cn("min-w-0 flex-1", label)}>Top ups · Points · Flame</span>}
+      <span className={cn(SCORE, label, compact && "w-11")}>Score</span>
+    </div>
+  );
+}
+
+/** What the score is made of, in plain words. */
+function HowScored({ daysSoFar }: { daysSoFar: number }) {
+  const w = MOVEMENT.weights;
+  const parts = [
+    { pct: w.topUps, name: "Top ups", how: "G$ you top up on your cards this round. Most topped up gets the full " + w.topUps + "." },
+    { pct: w.points, name: "Points", how: "Every day you keep earns points — a bigger stake earns more. Most points gets the full " + w.points + "." },
+    { pct: w.flame, name: "Flame", how: `Days in a row you post since Monday${daysSoFar > 0 ? ` (${daysSoFar} so far)` : ""}. Miss none and you get the full ${w.flame}.` },
+  ];
+  return (
+    <div className="rounded-2xl border-2 border-line bg-white p-3">
+      <p className="m-0 text-[13px] font-extrabold">Your score out of 100</p>
+      <div className="mt-2 grid gap-2 sm:grid-cols-3">
+        {parts.map((p) => (
+          <div key={p.name} className="rounded-xl bg-yellow-soft px-3 py-2">
+            <p className="m-0 text-[13px] font-extrabold">
+              <span className="font-display text-[18px]">{p.pct}%</span> {p.name}
+            </p>
+            <p className="m-0 mt-0.5 text-[11px] font-semibold leading-snug text-muted-foreground">{p.how}</p>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
@@ -170,8 +184,9 @@ export function MovementBoard({ compact = false }: { compact?: boolean }) {
               Join a Bingo
             </Link>
           </div>
+          <HowScored daysSoFar={data?.points?.daysSoFar ?? 0} />
           <p className="m-0 text-[12px] font-semibold text-muted-foreground">
-            Every day you keep earns points: the bigger your stake, the more. Top up your card to raise it, and the more days you keep, the faster your points grow. Keep your flame lit — miss a day and it resets. Prizes are paid by hand when it ends. Nobody is paid more than ${MOVEMENT.capUsd}.
+            Prizes are paid by hand when it ends. Nobody is paid more than ${MOVEMENT.capUsd}.
           </p>
         </div>
       )}
@@ -213,17 +228,14 @@ export function MovementBoard({ compact = false }: { compact?: boolean }) {
               <span title="You" className="shrink-0">
                 <UserAvatar address={meWallet} pfpUrl={pfps[meWallet]} size={compact ? 32 : 38} />
               </span>
-              {compact ? null : <span className="min-w-0 flex-1 truncate font-bold">You</span>}
-              <span className={cn(COL, compact && "ml-auto")}>
-                <Score n={0} />
-              </span>
               {compact ? null : (
-                <span className={COL}>
-                  <Score n={0} />
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="truncate font-bold">You</span>
+                  <span className="text-[10px] font-semibold text-muted-foreground">Keep today or top up to get on the board</span>
                 </span>
               )}
-              <span className={STREAK}>
-                <StreakMark n={0} />
+              <span className={cn(SCORE, compact && "ml-auto w-11")}>
+                <span className="font-display text-[18px] font-extrabold leading-none text-muted-foreground">0</span>
               </span>
             </div>
           ) : null}

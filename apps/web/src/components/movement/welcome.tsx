@@ -69,22 +69,15 @@ export function MovementWelcome() {
         <p className="label-mono m-0 text-[11px] text-muted-foreground">{dates.range}</p>
         <p className="m-0 max-w-[78%] font-display text-[28px] font-extrabold uppercase leading-none">{MOVEMENT.name}</p>
         <p className="m-0 max-w-[90%] text-[13px] font-semibold leading-snug text-muted-foreground">
-          Rank by points: every day you keep earns them, and a bigger stake earns more. Come back every day so your flame stays lit. Prizes are paid by hand when it ends.
+          You rank by a score out of 100, made of three parts: top ups {MOVEMENT.weights.topUps}%, points {MOVEMENT.weights.points}% and flame {MOVEMENT.weights.flame}%.
         </p>
 
         <ol className="m-0 flex list-none flex-col gap-2 p-0">
           <li className="rounded-2xl border-2 border-line bg-white px-3 py-2.5">
-            <p className="label-mono m-0 text-[10px] text-muted-foreground">01 · Keep your days</p>
-            <p className="m-0 mt-0.5 text-[14px] font-extrabold leading-snug">Post your photo every day</p>
-            <p className="m-0 mt-0.5 text-[12px] font-semibold leading-snug text-muted-foreground">
-              Every day you keep earns points. The more days in a row, the faster they grow.
-            </p>
-          </li>
-          <li className="rounded-2xl border-2 border-line bg-white px-3 py-2.5">
-            <p className="label-mono m-0 text-[10px] text-muted-foreground">02 · Top up</p>
+            <p className="label-mono m-0 text-[10px] text-muted-foreground">01 · Top ups · {MOVEMENT.weights.topUps}%</p>
             <p className="m-0 mt-0.5 text-[14px] font-extrabold leading-snug">Top up a card you joined</p>
             <p className="m-0 mt-0.5 text-[12px] font-semibold leading-snug text-muted-foreground">
-              A bigger stake earns more points every day you keep. Top up {min} or more.
+              The G$ you top up this round. Whoever tops up most gets the full {MOVEMENT.weights.topUps}. Top up {min} or more.
             </p>
             <p className="m-0 mt-1.5 flex flex-wrap items-center gap-1.5 text-[12px] font-extrabold">
               {[MOVEMENT.minG, 1_000, 2_500].map((n) => (
@@ -94,11 +87,25 @@ export function MovementWelcome() {
               ))}
             </p>
           </li>
+          <li className="rounded-2xl border-2 border-line bg-white px-3 py-2.5">
+            <p className="label-mono m-0 text-[10px] text-muted-foreground">02 · Points · {MOVEMENT.weights.points}%</p>
+            <p className="m-0 mt-0.5 text-[14px] font-extrabold leading-snug">Keep your days</p>
+            <p className="m-0 mt-0.5 text-[12px] font-semibold leading-snug text-muted-foreground">
+              Every day you keep earns points, and a bigger stake earns more. Most points gets the full {MOVEMENT.weights.points}.
+            </p>
+          </li>
+          <li className="rounded-2xl border-2 border-line bg-white px-3 py-2.5">
+            <p className="label-mono m-0 text-[10px] text-muted-foreground">03 · Flame · {MOVEMENT.weights.flame}%</p>
+            <p className="m-0 mt-0.5 text-[14px] font-extrabold leading-snug">Post every day since Monday</p>
+            <p className="m-0 mt-0.5 text-[12px] font-semibold leading-snug text-muted-foreground">
+              Days in a row this round. Miss none and you get the full {MOVEMENT.weights.flame}. Miss one and it starts again.
+            </p>
+          </li>
           <li className="rounded-2xl border-2 border-ink bg-ink px-3 py-2.5 text-white">
-            <p className="label-mono m-0 text-[10px] text-yellow">03 · The prizes</p>
+            <p className="label-mono m-0 text-[10px] text-yellow">04 · The prizes</p>
             <p className="m-0 mt-0.5 text-[14px] font-extrabold leading-snug">Paid when {MOVEMENT.name} ends</p>
             <p className="m-0 mt-0.5 text-[12px] font-semibold leading-snug text-white/80">
-              Paid by hand from how you rank — showing up every day counts most. Nobody is paid more than ${capUsd}.
+              Paid by hand from your score. Nobody is paid more than ${capUsd}.
             </p>
           </li>
         </ol>

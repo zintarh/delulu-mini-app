@@ -6,7 +6,7 @@ import { Camera } from "lucide-react";
 import { CheckDot, Coin, Flame, GameButton, Lulu } from "@/components/ds";
 import { useAuth } from "@/hooks/use-auth";
 import { ACTIVE_POT } from "@/lib/pool/tickets";
-import { MOVEMENT, movementIsContest } from "@/lib/movement/config";
+import { MOVEMENT, movementIsContest, movementWeightsLabel } from "@/lib/movement/config";
 import { hasStoredAuthSession } from "@/lib/auth-session-hint";
 import { buildSignInUrl, persistSignInRedirect } from "@/lib/auth-redirect";
 import { hasSeenIntro, markIntroDone, markIntroShowing } from "@/lib/app-intro";
@@ -97,7 +97,7 @@ const SLIDES: { title: string; body: string; art: ReactNode; learnMore?: boolean
   {
     title: "Earn it.",
     body: movementIsContest()
-      ? `${MOVEMENT.name} is on. Every day you keep earns points, and a bigger stake earns more — top up to climb. Prizes are paid by hand when it ends. Nobody more than $${MOVEMENT.capUsd}.`
+      ? `${MOVEMENT.name} is on. You rank by a score out of 100: ${movementWeightsLabel()}. Prizes are paid by hand when it ends. Nobody more than $${MOVEMENT.capUsd}.`
       : "Show up all 7 days and share $100, worth 1,000,000 G$. Cash your G$ to a Naira bank account on the app.",
     art: <EarnItArt />,
     learnMore: true,

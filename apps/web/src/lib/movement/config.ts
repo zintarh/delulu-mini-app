@@ -11,6 +11,11 @@ export const MOVEMENT = {
   dailyBoostCap: 5,
   /** Round 2 ranks by points from kept days; cheers are a gift, they no longer rank. */
   cheersRank: false,
+  /**
+   * Round 2 score out of 100: top-ups 50%, points 25%, flame 25%
+   * (lib/movement/round-score.ts). The board ranks by it and shows each part.
+   */
+  weights: { topUps: 50, points: 25, flame: 25 },
   /** Payout ceiling per player. Nobody more than $5. */
   capUsd: 5,
 } as const;
@@ -100,4 +105,10 @@ export function movementCountdown(nowMs = Date.now()): { label: string; ms: numb
   const mins = totalMin - days * 60 * 24 - hours * 60;
   const label = days > 0 ? `${days}d ${hours}h` : hours > 0 ? `${hours}h ${mins}m` : `${mins}m`;
   return { label, ms };
+}
+
+/** "Top ups 50% · Points 25% · Flame 25%" — shown wherever the rules are. */
+export function movementWeightsLabel() {
+  const w = MOVEMENT.weights;
+  return `Top ups ${w.topUps}% · Points ${w.points}% · Flame ${w.flame}%`;
 }

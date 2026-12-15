@@ -4,7 +4,7 @@ import Link from "next/link";
 import { ChevronRight, Gift, Sprout, TrendingUp } from "lucide-react";
 import { LOW_STAKE_POINTS, NEWCOMER_WINDOW_DAYS, POINTS_PER_STAKE_DIVISOR, REGULAR_MIN_STAKE, seasonPointsForStake } from "@/lib/season/rules";
 import { CONSISTENCY_BOOST_PER_DAY } from "@/lib/leaderboard/windows";
-import { MOVEMENT, movementIsContest } from "@/lib/movement/config";
+import { MOVEMENT, movementIsContest, movementWeightsLabel } from "@/lib/movement/config";
 import { cn } from "@/lib/utils";
 
 /**
@@ -26,7 +26,7 @@ export function RankUpLink({ className, onNavigate }: { className?: string; onNa
         <span className="block text-[14px] font-extrabold leading-tight">{contest ? `How to rank on ${MOVEMENT.name}` : "How to rank higher"}</span>
         <span className="block text-[11px] font-bold text-[#5c4a0a]">
           {contest
-            ? "Keep your days · top up to earn more points"
+            ? movementWeightsLabel()
             : "Points, stakes and what changes after your first week"}
         </span>
       </span>
@@ -45,18 +45,18 @@ export function RankUpSection({ className }: { className?: string }) {
       <section id="rank" className={cn("scroll-mt-20", className)} aria-label={`How to rank on ${MOVEMENT.name}`}>
         <h2 className="m-0 mb-1 text-[20px] font-extrabold tracking-[-0.015em]">How to rank on {MOVEMENT.name}</h2>
         <p className="m-0 mb-3 text-[13px] font-semibold leading-snug text-muted-foreground">
-          {MOVEMENT.name} ranks by points from every day you keep since it started. A bigger stake earns more, and every day kept adds {BOOST}% on top. Keep your flame lit — miss a day and it resets.
+          {MOVEMENT.name} ranks by a score out of 100. Top ups count {MOVEMENT.weights.topUps}%: the G$ you top up this round, against whoever tops up most. Points count {MOVEMENT.weights.points}%: every day you keep earns points, a bigger stake earns more, and every day kept adds {BOOST}% on top. Your flame counts {MOVEMENT.weights.flame}%: days in a row since the round began — miss none for the full {MOVEMENT.weights.flame}.
         </p>
         <div className="grid gap-2 sm:grid-cols-2">
           <div className="rounded-[20px] border-2 border-ink bg-white p-3.5 shadow-[0_3px_0_#000]">
-            <p className="label-mono m-0 text-[10px] text-muted-foreground">Keep your days</p>
+            <p className="label-mono m-0 text-[10px] text-muted-foreground">Points · {MOVEMENT.weights.points}% · Flame · {MOVEMENT.weights.flame}%</p>
             <p className="m-0 mt-0.5 text-[14px] font-extrabold leading-snug">Post your photo every day</p>
             <p className="m-0 mt-1 text-[13px] font-bold leading-snug">
               A 10,000 G$ stake earns {pts(10_000)} points a day kept.
             </p>
           </div>
           <div className="rounded-[20px] border-2 border-ink bg-yellow-soft p-3.5 shadow-[0_3px_0_#000]">
-            <p className="label-mono m-0 text-[10px] text-muted-foreground">Top up</p>
+            <p className="label-mono m-0 text-[10px] text-muted-foreground">Top ups · {MOVEMENT.weights.topUps}%</p>
             <p className="m-0 mt-0.5 text-[14px] font-extrabold leading-snug">Raise your stake</p>
             <p className="m-0 mt-1 text-[13px] font-bold leading-snug">
               Every day you keep after a top-up earns more points.

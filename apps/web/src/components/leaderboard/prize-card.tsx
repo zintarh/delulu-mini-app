@@ -11,6 +11,7 @@ import {
   movementCountdown,
   movementDates,
   movementIsContest,
+  movementWeightsLabel,
 } from "@/lib/movement/config";
 import { ACTIVE_POT } from "@/lib/pool/tickets";
 import { cn } from "@/lib/utils";
@@ -49,7 +50,7 @@ export function LeaderboardPrizeCard({ className }: { className?: string }) {
               {MOVEMENT.name}
             </span>
             <span className="block truncate text-[11px] font-semibold text-white/70">
-              Points for every day you keep · top up to earn more · paid by hand · nobody more than ${cap} · {dates.range} · ends in {clock.label}
+              Score: {movementWeightsLabel()} · paid by hand · nobody more than ${cap} · {dates.range} · ends in {clock.label}
             </span>
           </>
         ) : (
