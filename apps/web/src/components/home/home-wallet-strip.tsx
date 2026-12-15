@@ -3,7 +3,7 @@
 import { useMemo } from "react";
 import Link from "next/link";
 import { MovementAfterClaim, useMovementAfterClaim } from "@/components/movement/after-claim";
-import { movementMinLabel, movementPhase } from "@/lib/movement/config";
+import { movementPhase } from "@/lib/movement/config";
 import { formatUnits } from "viem";
 import { Gift, Loader2, ShieldCheck } from "lucide-react";
 import { Coin } from "@/components/ds";
@@ -92,7 +92,7 @@ export function HomeWalletStrip({ className }: { className?: string }) {
       </div>
       {weekLive ? (
         <Link href="/movement" className="mt-2 block text-[12px] font-bold text-ink no-underline">
-          This week: a {movementMinLabel()} top-up or cheer ranks. Claim does not.
+          G$ Movement: keep your days and top up to climb. Claim does not count.
         </Link>
       ) : null}
       <MovementAfterClaim open={afterClaim.open} onOpenChange={afterClaim.setOpen} />

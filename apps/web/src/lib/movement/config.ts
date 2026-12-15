@@ -1,15 +1,17 @@
-/** G$ Movement Week. Lagos time (UTC+1). Change the dates here for the next week. */
+/** G$ Movement. Lagos time (UTC+1). Change the dates here for the next round. */
 
 export const MOVEMENT = {
-  name: "G$ Movement Week",
-  /** Saturday 5 Dec 2026, 00:00 Lagos. The week started today. */
-  startMs: Date.parse("2026-12-05T00:00:00+01:00"),
-  /** Saturday 12 Dec 2026, 00:00 Lagos. Seven days, including today. */
-  endMs: Date.parse("2026-12-12T00:00:00+01:00"),
+  name: "G$ Movement",
+  /** Round 2: two weeks from Monday 14 Dec 2026 00:00 Lagos. Ranked by points, top-ups and flame (points-board.ts). Round 1 was 5–11 Dec. */
+  startMs: Date.parse("2026-12-14T00:00:00+01:00"),
+  /** Monday 28 Dec 2026, 00:00 Lagos. */
+  endMs: Date.parse("2026-12-28T00:00:00+01:00"),
   minG: 500,
   /** Eligible boosts that count toward rank, per card, per Lagos day. */
   dailyBoostCap: 5,
-  /** This week's payout ceiling. Nobody more than $5. */
+  /** Round 2 ranks by points from kept days; cheers are a gift, they no longer rank. */
+  cheersRank: false,
+  /** Payout ceiling per player. Nobody more than $5. */
   capUsd: 5,
 } as const;
 
@@ -35,29 +37,24 @@ export function movementCheerNextCopy() {
  * cap is the first five of a minimum of 500 G$ today, on each card.
  */
 export function movementBoostAgainCopy() {
-  return `You can top up every card you've joined. First ${MOVEMENT.dailyBoostCap} today on each card of a ${movementMinLabel()} rank.`;
+  return "Your stake is higher, so every day you keep earns more points. You can top up every card you've joined.";
 }
 
 /** After a ranking top-up: how many of today's 5 on this card are still open. */
 export function movementBoostRankedCopy(remainingToday: number) {
-  if (remainingToday <= 0) {
-    return `That's today's ${MOVEMENT.dailyBoostCap} ranking top-ups on this card. You can still top up — it stays on your stake, it just won't add more on the leaderboard today.`;
-  }
-  const left = remainingToday === 1 ? "1 ranking top-up left" : `${remainingToday} ranking top-ups left`;
-  return `${left} on this card today. You can still top up.`;
+  void remainingToday;
+  return movementBoostAgainCopy();
 }
 
 /** After a top-up that did not rank because this card already used today's 5. */
 export function movementBoostCappedCopy() {
-  return `This top-up is on your card, but it won't add more on the leaderboard today — this card already used its ${MOVEMENT.dailyBoostCap} ranking top-ups. You can still top up this card, or any other card you've joined.`;
+  return movementBoostAgainCopy();
 }
 
 /** Amount sheet: how many ranking top-ups this card still has today. */
 export function movementBoostFormCopy(remainingToday: number, balanceLabel: string) {
-  if (remainingToday <= 0) {
-    return `This card already used today's ${MOVEMENT.dailyBoostCap} ranking top-ups. You can still top up — it stays on your stake, it just won't add more on the leaderboard today. You have ${balanceLabel} G$.`;
-  }
-  return `A ${movementMinLabel()} ranks on Daily Boosts. ${remainingToday} of ${MOVEMENT.dailyBoostCap} ranking top-ups left on this card today. You can top up every card you've joined. You have ${balanceLabel} G$.`;
+  void remainingToday;
+  return `A bigger stake earns more points every day you keep. You can top up every card you've joined. You have ${balanceLabel} G$.`;
 }
 
 export type MovementPhase = "before" | "live" | "after";

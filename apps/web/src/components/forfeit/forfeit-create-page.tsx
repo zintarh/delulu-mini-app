@@ -27,7 +27,7 @@ import { BuyGdButton } from "@/components/wallet/buy-gd-sheet";
 import { Chip, HoldToSign, OptionTile, Segmented, gameButtonClass } from "@/components/ds";
 import { APP_HOME } from "@/components/main-nav-config";
 import { StakeTicketsHint, TicketChip } from "@/components/pot/stake-tickets";
-import { movementIsContest, movementMinLabel } from "@/lib/movement/config";
+import { movementIsContest } from "@/lib/movement/config";
 import { cn } from "@/lib/utils";
 import { buildSignInUrl, persistSignInRedirect } from "@/lib/auth-redirect";
 import { ResponsiveSheet } from "@/components/ui/responsive-sheet";
@@ -1731,7 +1731,7 @@ export function ForfeitCreatePage() {
           <p className="mb-3 flex items-center gap-1.5 text-[13px] font-extrabold text-ink" style={MANROPE}>
             <TrendingUp className="h-4 w-4 shrink-0" strokeWidth={2.6} />
             {movementIsContest()
-              ? `This week's board ranks by a ${movementMinLabel()} top-up or cheer — not this stake`
+              ? `A bigger stake earns more points every day you keep on the G$ Movement board`
               : "Higher stake, higher you climb on the leaderboard"}
           </p>
 

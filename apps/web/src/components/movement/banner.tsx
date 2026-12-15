@@ -1,5 +1,6 @@
 "use client";
 
+import { MOVEMENT } from "@/lib/movement/config";
 import Link from "next/link";
 import { useAuth } from "@/hooks/use-auth";
 import { useMovement } from "@/hooks/use-movement";
@@ -18,20 +19,20 @@ export function MovementBanner({ className }: { className?: string }) {
   if (phase === "after") return null;
   const clock = movementCountdown();
   const when = phase === "before" ? `Starts in ${clock.label}` : `Ends in ${clock.label}`;
-  const boosts = data?.me?.boost;
-  const cheers = data?.me?.cheer;
-  const line =
-    !address
-      ? "Daily Boosts and Cheers · minimum of 500 G$"
-      : `Boosts ${place(boosts?.rank)} · Cheers ${place(cheers?.rank)}`;
+  const me = data?.points?.me;
+  const line = !address
+    ? "Points for every day you keep · top up to earn more"
+    : me
+      ? `${place(me.rank)} · ${me.points.toLocaleString("en-US")} points`
+      : "Keep today on a card to get on the board";
 
   return (
     <Link href="/movement" className={cn("flex items-center justify-between gap-3 rounded-2xl bg-ink px-3 py-2.5 text-white no-underline", className)}>
       <span>
-        <span className="block text-[11px] font-bold uppercase tracking-widest text-yellow">{when} · G$ Movement Week</span>
+        <span className="block text-[11px] font-bold uppercase tracking-widest text-yellow">{when} · {MOVEMENT.name}</span>
         <span className="block text-sm font-bold">{line}</span>
       </span>
-      <span className="shrink-0 text-xs font-bold text-yellow">Boards</span>
+      <span className="shrink-0 text-xs font-bold text-yellow">Board</span>
     </Link>
   );
 }

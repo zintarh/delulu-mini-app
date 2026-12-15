@@ -2,7 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { classifyActions, consecutiveStreak, rankCombined, rankBoard, type MovementAction } from "@/lib/movement/score";
 
-const at = (day: number, hour = 12) => Date.parse(`2026-12-${String(day).padStart(2, "0")}T${String(hour).padStart(2, "0")}:00:00+01:00`);
+// Day numbers are written as in round 1 (5 = the first day); round 2 starts 14 Dec, 9 days later.
+const at = (day: number, hour = 12) => Date.parse(`2026-12-${String(day + 9).padStart(2, "0")}T${String(hour).padStart(2, "0")}:00:00+01:00`);
 
 function boost(wallet: string, amount: number, day: number, n = 0, hour = 12, card = "card-1"): MovementAction {
   return { kind: "boost", wallet, counterparty: null, cardId: card, amount, atMs: at(day, hour), tx: `0x${wallet}${card}${day}${n}`, logIndex: n };
@@ -87,15 +88,15 @@ test("overall rank is accumulated G$ from top-ups plus cheers, then times if G$ 
 
 test("streak is days in a row — a one-day dump is 1, a skip puts the flame out", () => {
   const noon = (day: number) => at(day, 12);
-  assert.equal(consecutiveStreak(["2026-12-05"], noon(5)), 1);
-  assert.equal(consecutiveStreak(["2026-12-05", "2026-12-06"], noon(6)), 2);
-  assert.equal(consecutiveStreak(["2026-12-05", "2026-12-06", "2026-12-07"], noon(7)), 3);
+  assert.equal(consecutiveStreak(["2026-12-14"], noon(5)), 1);
+  assert.equal(consecutiveStreak(["2026-12-14", "2026-12-15"], noon(6)), 2);
+  assert.equal(consecutiveStreak(["2026-12-14", "2026-12-15", "2026-12-16"], noon(7)), 3);
   // Missed today, but today is still open: yesterday still counts.
-  assert.equal(consecutiveStreak(["2026-12-05", "2026-12-06"], noon(7)), 2);
+  assert.equal(consecutiveStreak(["2026-12-14", "2026-12-15"], noon(7)), 2);
   // Missed a day in the middle, only today counts.
-  assert.equal(consecutiveStreak(["2026-12-05", "2026-12-07"], noon(7)), 1);
+  assert.equal(consecutiveStreak(["2026-12-14", "2026-12-16"], noon(7)), 1);
   // Week over and they skipped the last day: flame is out.
-  assert.equal(consecutiveStreak(["2026-12-05", "2026-12-06", "2026-12-07", "2026-12-08", "2026-12-09", "2026-12-10"], Date.parse("2026-12-12T00:00:00+01:00")), 0);
+  assert.equal(consecutiveStreak(["2026-12-14", "2026-12-15", "2026-12-16", "2026-12-17", "2026-12-18", "2026-12-19"], Date.parse("2026-12-28T00:00:00+01:00")), 0);
 });
 
 test("board streak counts a ranking boost or cheer that day", () => {

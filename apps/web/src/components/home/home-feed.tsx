@@ -1,5 +1,6 @@
 "use client";
 
+import { MOVEMENT } from "@/lib/movement/config";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { UserAvatar } from "@/components/ui/user-avatar";
@@ -61,7 +62,7 @@ export function HomeFeed({ className }: { className?: string }) {
       <div className="flex items-baseline justify-between">
         <h2 className="m-0 text-[20px] font-bold tracking-[-0.01em]">Today on Delulu</h2>
         <Link href="/leaderboard" className="text-[14px] font-semibold text-muted-foreground no-underline hover:text-ink">
-          G$ Movement Week
+          {MOVEMENT.name}
         </Link>
       </div>
       <div className="home-feed-viewport -mx-5 overflow-hidden">

@@ -49,6 +49,9 @@ export const MOVEMENT_PRIZES: Record<string, MovementPrize> = {
   "0xd574e4705f0b0b799af412c52bc4902f4a04ec2f": { g: 3050, tx: "0xe489bb6c541f8391aa378ee971974097b73997278885903904452f4bee6425a3" },
 };
 
+/** End of the round these prizes are for (round 1). The board shows them only for that round. */
+export const MOVEMENT_PRIZES_END_MS = Date.parse("2026-12-12T00:00:00+01:00");
+
 export const MOVEMENT_PRIZE_TOTAL = Object.values(MOVEMENT_PRIZES).reduce((n, p) => n + p.g, 0);
 export const MOVEMENT_PRIZE_WINNERS = Object.keys(MOVEMENT_PRIZES).length;
 

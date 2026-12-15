@@ -14,7 +14,7 @@ import { useUnifiedWriteContract } from "@/hooks/use-unified-write-contract";
 import { BOOST_ABI } from "@/lib/bingo/boost";
 import { moveMinFor } from "@/lib/bingo/cheers";
 import { useStakeRules } from "@/hooks/use-stake-rules";
-import { MOVEMENT, movementBoostAgainCopy, movementBoostCappedCopy, movementBoostFormCopy, movementBoostRankedCopy, movementMinLabel, movementPhase } from "@/lib/movement/config";
+import { MOVEMENT, movementBoostAgainCopy, movementBoostCappedCopy, movementBoostFormCopy, movementBoostRankedCopy, movementPhase } from "@/lib/movement/config";
 import type { BingoView } from "@/lib/bingo/view";
 import { GOODDOLLAR_ADDRESSES, getForfeitMarketAddress } from "@/lib/constant";
 import { showAppToast, fireConfetti } from "@/lib/celebrate";
@@ -175,7 +175,7 @@ export function BoostCard({
       setStep("done");
       showAppToast(
         ranked
-          ? `Added ${k(amount)} G$ · that counts on Daily Boosts. ${movementBoostRankedCopy(leftAfter)}`
+          ? `Added ${k(amount)} G$ to your stake. ${movementBoostRankedCopy(leftAfter)}`
           : capped
             ? `Added ${k(amount)} G$ to your stake. ${movementBoostCappedCopy()}`
             : `Added ${k(amount)} G$ to your stake. You can top up every card you've joined.`,
@@ -228,7 +228,7 @@ export function BoostCard({
         {step === "done" ? (
           <div className="flex flex-col gap-3 px-5 pt-1">
             <p className="m-0 text-[16px] font-extrabold">
-              {lastRanked ? `Added ${k(lastAdded)} G$ · that counts on Daily Boosts.` : `Added ${k(lastAdded)} G$ to your stake.`}
+              {`Added ${k(lastAdded)} G$ to your stake.`}
             </p>
             <p className="m-0 text-[13px] font-semibold text-muted-foreground">
               {lastCapped
@@ -325,7 +325,7 @@ export function BoostCard({
           ) : amount > 0 && amount < MIN_TOP_UP_G ? (
             <p className="m-0 text-center text-[12px] font-bold text-orange">Top up at least {MIN_TOP_UP_G.toLocaleString("en-US")} G$.</p>
           ) : weekLive && amount > 0 && amount < MOVEMENT.minG ? (
-            <p className="m-0 text-center text-[12px] font-bold text-orange">That tops up your card. A {movementMinLabel()} ranks this week.</p>
+            <p className="m-0 text-center text-[12px] font-bold text-orange">That tops up your card. A bigger stake earns more points every day you keep.</p>
           ) : null}
           {amount > 0 && amount > balance ? (
             <NeedGdBuy need={amount} have={balance} forWhat="for this top-up" />

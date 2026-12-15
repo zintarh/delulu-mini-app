@@ -12,7 +12,7 @@ import type { BingoCardView, BingoView } from "@/lib/bingo/view";
 import { cn } from "@/lib/utils";
 import { bingoTheme, themeCssVars } from "@/lib/bingo/theme";
 import type { CSSProperties } from "react";
-import { movementMinLabel, movementPhase } from "@/lib/movement/config";
+import { movementPhase } from "@/lib/movement/config";
 import { useMovement } from "@/hooks/use-movement";
 import { useAuth } from "@/hooks/use-auth";
 
@@ -129,7 +129,7 @@ export function HomeBingoMini({
       ) : null}
       {weekLive ? (
         <Link href="/movement" className="mt-2 block text-[12px] font-bold text-ink no-underline">
-          This week: Top up a {movementMinLabel()} to rank on Daily Boosts
+          G$ Movement: top up to earn more points every day you keep
           {boostRank != null ? ` · you’re #${boostRank}` : ""}.
         </Link>
       ) : null}

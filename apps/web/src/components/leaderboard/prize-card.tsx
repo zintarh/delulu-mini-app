@@ -11,14 +11,13 @@ import {
   movementCountdown,
   movementDates,
   movementIsContest,
-  movementMinLabel,
 } from "@/lib/movement/config";
 import { ACTIVE_POT } from "@/lib/pool/tickets";
 import { cn } from "@/lib/utils";
 
 /**
  * The weekly pool, shown where a payout is on the player's mind (Rewards,
- * right after a photo). This week that is G$ Movement Week.
+ * right after a photo). During G$ Movement it is the Movement board.
  */
 export function LeaderboardPrizeCard({ className }: { className?: string }) {
   const facts = useEarnFacts();
@@ -47,14 +46,10 @@ export function LeaderboardPrizeCard({ className }: { className?: string }) {
         {contest ? (
           <>
             <span className="block truncate text-[14px] font-extrabold">
-              G$ Movement Week
-              <span className="font-bold text-white/70">
-                {" "}
-                · {ACTIVE_POT.weeklyG.toLocaleString("en-US")} G$
-              </span>
+              {MOVEMENT.name}
             </span>
             <span className="block truncate text-[11px] font-semibold text-white/70">
-              A {movementMinLabel()} top-up or cheer ranks you · paid by hand · nobody more than ${cap} · {dates.range} · ends in {clock.label}
+              Points for every day you keep · top up to earn more · paid by hand · nobody more than ${cap} · {dates.range} · ends in {clock.label}
             </span>
           </>
         ) : (

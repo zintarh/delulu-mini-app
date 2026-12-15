@@ -8,11 +8,9 @@ import { usePfps } from "@/hooks/use-profile-pfp";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { LeaderboardPagination } from "@/components/leaderboard-pagination";
 import { Flame } from "@/components/ds/art";
-import { MOVEMENT, movementCountdown, movementDates, movementMinLabel, movementPhase } from "@/lib/movement/config";
-import type { NamedRow } from "@/lib/movement/report";
+import { MOVEMENT, movementCountdown, movementDates, movementPhase } from "@/lib/movement/config";
+import type { PointsRow } from "@/lib/movement/points-board";
 import { STREAK_HOT } from "@/lib/movement/score";
-import { MOVEMENT_PRIZE_TOTAL, MOVEMENT_PRIZE_WINNERS, movementPrize } from "@/lib/movement/prizes";
-import { ACTIVE_POT } from "@/lib/pool/tickets";
 import { cn } from "@/lib/utils";
 
 const PAGE = 10;
@@ -71,32 +69,18 @@ function StreakMark({ n }: { n: number }) {
   );
 }
 
-/** Prize paid for the week, shown once it has ended. */
-function Won({ wallet }: { wallet: string }) {
-  const prize = movementPrize(wallet);
-  if (!prize) return <span className="label-mono text-[11px] font-semibold text-muted-foreground">—</span>;
-  return (
-    <span className="label-mono text-[11px] font-extrabold tabular-nums text-green-edge" title={`${prize.g.toLocaleString("en-US")} G$ sent to this wallet`}>
-      {fmtAmount(prize.g)}
-    </span>
-  );
-}
-
 function Row({
   row,
   isMe,
   pfp,
   compact,
-  ended,
 }: {
-  row: NamedRow;
+  row: PointsRow;
   isMe: boolean;
   pfp: string | null | undefined;
   compact: boolean;
-  ended: boolean;
 }) {
   const name = displayName(row, isMe);
-  const prize = ended ? movementPrize(row.wallet) : null;
   return (
     <div
       className={cn(
@@ -104,7 +88,7 @@ function Row({
         compact ? "gap-2 px-2" : "gap-3 px-3",
         isMe && "border-2 border-yellow-line bg-yellow-soft shadow-edge-yellow-line",
       )}
-      aria-label={`${row.rank}. ${name}. ${row.streak} day streak. Daily Boosts ${fmtAmount(row.boostG)}, Cheers ${fmtAmount(row.cheerG)}${prize ? `. Won ${prize.g.toLocaleString("en-US")} G$` : ""}`}
+      aria-label={`${row.rank}. ${name}. ${row.points.toLocaleString("en-US")} points. Topped up ${fmtAmount(row.topUpG)} G$. ${row.flame} day flame.`}
     >
       <RankBadge rank={row.rank} />
       <span title={name} className="shrink-0">
@@ -113,60 +97,40 @@ function Row({
       {compact ? null : (
         <span className="flex min-w-0 flex-1 items-center gap-1">
           <span className="truncate font-bold">{name}</span>
-          {row.streak >= STREAK_HOT ? <Flame size={16} lit label="On a streak" /> : null}
         </span>
       )}
-      <span className={cn(STREAK, compact && "ml-auto")}>
-        <StreakMark n={row.streak} />
+      <span className={cn(COL, compact && "ml-auto")}>
+        <span className="label-mono text-[12px] font-extrabold tabular-nums text-ink">{fmtAmount(row.points)}</span>
       </span>
-      {ended && compact ? null : (
-        <>
-          <span className={COL}>
-            <Score n={row.boostG} />
-          </span>
-          <span className={COL}>
-            <Score n={row.cheerG} />
-          </span>
-        </>
-      )}
-      {ended ? (
+      {compact ? null : (
         <span className={COL}>
-          <Won wallet={row.wallet} />
+          <Score n={row.topUpG} />
         </span>
-      ) : null}
+      )}
+      <span className={STREAK}>
+        <StreakMark n={row.flame} />
+      </span>
     </div>
   );
 }
 
-function Head({ compact, ended }: { compact: boolean; ended: boolean }) {
+function Head({ compact }: { compact: boolean }) {
+  const label = "text-[10px] font-extrabold uppercase leading-tight text-muted-foreground";
   return (
     <div className={cn("flex items-center", compact ? "gap-2 px-2 pb-0.5" : "gap-3 px-3 pb-1")}>
       <span className="w-[30px] shrink-0" />
       <span className={cn("shrink-0", compact ? "w-8" : "w-[38px]")} />
       {compact ? null : <span className="min-w-0 flex-1" />}
-      <span className={cn(STREAK, "text-[10px] font-extrabold uppercase leading-tight text-muted-foreground", compact && "ml-auto")}>
-        Streak
-      </span>
-      {ended && compact ? null : (
-        <>
-          <span className={`${COL} text-[10px] font-extrabold uppercase leading-tight text-muted-foreground`}>
-            Daily Boosts
-          </span>
-          <span className={`${COL} text-[10px] font-extrabold uppercase leading-tight text-muted-foreground`}>
-            Cheers
-          </span>
-        </>
-      )}
-      {ended ? (
-        <span className={`${COL} text-[10px] font-extrabold uppercase leading-tight text-green-edge`}>Won G$</span>
-      ) : null}
+      <span className={cn(COL, label, compact && "ml-auto")}>Points</span>
+      {compact ? null : <span className={cn(COL, label)}>Top ups</span>}
+      <span className={cn(STREAK, label)}>Flame</span>
     </div>
   );
 }
 
 /**
- * Rank, name, streak, then Daily Boosts and Cheers as accumulated G$.
- * Rank is G$ (times break a tie). Streak is days in a row of a ranking move.
+ * Round 2 (from 14 Dec 2026): rank by points from kept days this round,
+ * then G$ topped up, then the photo-streak flame. No cheers.
  */
 export function MovementBoard({ compact = false }: { compact?: boolean }) {
   const { address } = useAuth();
@@ -176,55 +140,38 @@ export function MovementBoard({ compact = false }: { compact?: boolean }) {
   const dates = movementDates();
   const clock = movementCountdown();
   const meWallet = address?.toLowerCase() ?? null;
-  const rows = data?.overall ?? [];
-  const min = movementMinLabel();
-  const clockLine = phase === "before" ? `Starts in ${clock.label}` : phase === "live" ? `Ends in ${clock.label}` : "This week has ended";
+  const rows: PointsRow[] = data?.points?.rows ?? [];
+  const total = data?.points?.total ?? rows.length;
+  const clockLine = phase === "before" ? `Starts in ${clock.label}` : phase === "live" ? `Ends in ${clock.label}` : `${MOVEMENT.name} has ended`;
   const shown = compact ? rows.slice(0, HOME) : rows.slice(page * PAGE, page * PAGE + PAGE);
   const pfps = usePfps([...shown.map((r) => r.wallet), ...(meWallet ? [meWallet] : [])]);
-  const meRow = meWallet ? rows.find((r) => r.wallet === meWallet) ?? null : null;
+  const meRow = data?.points?.me ?? null;
   const onPage = !!meWallet && shown.some((r) => r.wallet === meWallet);
   const pinMe = !!meWallet && !!meRow && !onPage;
   const empty = rows.length === 0;
-  const ended = phase === "after";
-  const myPrize = ended ? movementPrize(meWallet) : null;
 
   return (
-    <section className="flex flex-col gap-3" aria-label="G$ Movement Week leaderboard">
+    <section className="flex flex-col gap-3" aria-label={`${MOVEMENT.name} leaderboard`}>
       <header className="flex items-center justify-between gap-4 rounded-[22px] bg-ink px-4 py-3.5 text-white">
-        <p className={cn("m-0 min-w-0 font-black tracking-tight", compact ? "text-[18px]" : "text-xl")}>G$ Movement Week</p>
+        <p className={cn("m-0 min-w-0 font-black tracking-tight", compact ? "text-[18px]" : "text-xl")}>{MOVEMENT.name}</p>
         <div className="shrink-0 text-right">
           <p className="m-0 text-[11px] font-bold uppercase tracking-widest text-yellow">{clockLine}</p>
           <p className="m-0 mt-1 text-[13px] font-semibold text-white/85">{dates.range}</p>
         </div>
       </header>
 
-      {ended ? (
-        <div className="rounded-2xl border-2 border-green-line bg-green-soft px-4 py-3">
-          <p className="m-0 text-[14px] font-extrabold text-ink">
-            {myPrize
-              ? `🎉 You won ${myPrize.g.toLocaleString("en-US")} G$. It's already in your wallet.`
-              : `Prizes paid: ${MOVEMENT_PRIZE_TOTAL.toLocaleString("en-US")} G$ to ${MOVEMENT_PRIZE_WINNERS} players.`}
-          </p>
-          {compact ? null : (
-            <p className="m-0 mt-1 text-[12px] font-semibold text-muted-foreground">
-              Sent straight to each winner&apos;s wallet. Players who showed up every day and put in a good stake won the most.
-            </p>
-          )}
-        </div>
-      ) : null}
-
-      {compact || ended ? null : (
+      {compact ? null : (
         <div className="flex flex-col gap-2">
           <div className="flex flex-wrap gap-2">
             <Link href="/home#top-up" className="rounded-full bg-ink px-4 py-2 text-sm font-bold text-white">
               Top up
             </Link>
             <Link href="/explore" className="rounded-full bg-yellow px-4 py-2 text-sm font-bold text-ink">
-              Cheer someone
+              Join a Bingo
             </Link>
           </div>
           <p className="m-0 text-[12px] font-semibold text-muted-foreground">
-            A {min} top-up or cheer ranks you. First {MOVEMENT.dailyBoostCap} top-ups today on each card. You can cheer as many cards as you want. The board adds up the G$ — a bigger amount ranks higher. Come back every day — miss a day and your streak resets. This week&apos;s {ACTIVE_POT.weeklyG.toLocaleString("en-US")} G$ pot (≈ ${ACTIVE_POT.weeklyUsd}) is paid by hand. Nobody is paid more than ${MOVEMENT.capUsd}.
+            Every day you keep earns points: the bigger your stake, the more. Top up your card to raise it, and the more days you keep, the faster your points grow. Keep your flame lit — miss a day and it resets. Prizes are paid by hand when it ends. Nobody is paid more than ${MOVEMENT.capUsd}.
           </p>
         </div>
       )}
@@ -241,17 +188,17 @@ export function MovementBoard({ compact = false }: { compact?: boolean }) {
         </div>
       ) : (
         <div>
-          <Head compact={compact} ended={ended} />
+          <Head compact={compact} />
           {empty ? (
             <p className="m-0 py-6 text-center text-sm font-semibold text-muted-foreground">
-              Nobody on the board yet. A {min} top-up or cheer puts you first.
+              Nobody on the board yet. Keep today on a Bingo card to get on it first.
             </p>
           ) : (
             <div className="flex flex-col gap-1">
               {shown.map((row) => (
-                <Row key={row.wallet} row={row} isMe={row.wallet === meWallet} pfp={pfps[row.wallet]} compact={compact} ended={ended} />
+                <Row key={row.wallet} row={row} isMe={row.wallet === meWallet} pfp={pfps[row.wallet]} compact={compact} />
               ))}
-              {pinMe && meRow ? <Row row={meRow} isMe pfp={pfps[meWallet!]} compact={compact} ended={ended} /> : null}
+              {pinMe && meRow ? <Row row={meRow} isMe pfp={pfps[meWallet!]} compact={compact} /> : null}
             </div>
           )}
           {!isLoading && meWallet && !meRow ? (
@@ -267,26 +214,23 @@ export function MovementBoard({ compact = false }: { compact?: boolean }) {
                 <UserAvatar address={meWallet} pfpUrl={pfps[meWallet]} size={compact ? 32 : 38} />
               </span>
               {compact ? null : <span className="min-w-0 flex-1 truncate font-bold">You</span>}
-              <span className={cn(STREAK, compact && "ml-auto")}>
+              <span className={cn(COL, compact && "ml-auto")}>
+                <Score n={0} />
+              </span>
+              {compact ? null : (
+                <span className={COL}>
+                  <Score n={0} />
+                </span>
+              )}
+              <span className={STREAK}>
                 <StreakMark n={0} />
               </span>
-              {ended && compact ? null : (
-                <>
-                  <span className={COL}>
-                    <Score n={0} />
-                  </span>
-                  <span className={COL}>
-                    <Score n={0} />
-                  </span>
-                </>
-              )}
-              {ended ? <span className={COL} /> : null}
             </div>
           ) : null}
         </div>
       )}
 
-      {!compact && rows.length > PAGE ? (
+      {!compact && total > PAGE && rows.length > PAGE ? (
         <LeaderboardPagination
           page={page}
           rangeStart={page * PAGE + 1}

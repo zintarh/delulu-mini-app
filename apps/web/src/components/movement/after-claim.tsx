@@ -29,13 +29,13 @@ export function MovementAfterClaim({ open, onOpenChange }: { open: boolean; onOp
     <ResponsiveSheet open={open} onOpenChange={onOpenChange} title="Your G$ is in your wallet">
       <div className="space-y-3 px-1 pb-2">
         <p className="text-sm text-muted-foreground">
-          The claim does not count. Top up a minimum of 500 G$ to rank on Daily Boosts. Cheer a minimum of 500 G$ to rank on Cheers.
+          The claim does not count on G$ Movement. Keep today on your card, and top up your stake to earn more points every day you keep.
         </p>
         <Link href="/home" onClick={() => onOpenChange(false)} className="block rounded-2xl bg-ink px-4 py-3 text-center text-sm font-bold text-white">
           Top up my card
         </Link>
         <Link href="/explore" onClick={() => onOpenChange(false)} className="block rounded-2xl bg-yellow px-4 py-3 text-center text-sm font-bold text-ink">
-          Cheer someone
+          Join a Bingo
         </Link>
         <button type="button" onClick={() => onOpenChange(false)} className="block w-full rounded-2xl bg-secondary px-4 py-3 text-sm font-bold text-ink">
           Keep it in my wallet

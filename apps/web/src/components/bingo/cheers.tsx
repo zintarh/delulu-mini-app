@@ -39,7 +39,7 @@ export function useCheerContest(slug: string) {
 
 /** G$ Movement Week: cheer 500 G$+ to rank on Cheers. No best-card prize. */
 export function CheerContestBanner({ contest, onCheer }: { contest: CheerContest; onCheer?: () => void }) {
-  if (movementPhase() !== "live" || !contest.live) return null;
+  if (!MOVEMENT.cheersRank || movementPhase() !== "live" || !contest.live) return null;
   const dates = movementDates();
   return (
     <div className="relative overflow-hidden rounded-[24px] border-2 border-ink bg-yellow p-4 shadow-[0_4px_0_#000]">
@@ -47,7 +47,7 @@ export function CheerContestBanner({ contest, onCheer }: { contest: CheerContest
         <Lulu size={64} mood="kept" wave />
       </div>
       <p className="label-mono m-0 text-[10px] text-[#5c4a0a]">{dates.range}</p>
-      <p className="m-0 mt-0.5 font-display text-[26px] font-extrabold uppercase leading-none">G$ Movement Week</p>
+      <p className="m-0 mt-0.5 font-display text-[26px] font-extrabold uppercase leading-none">{MOVEMENT.name}</p>
       <p className="m-0 mt-1 max-w-[70%] text-[12px] font-bold leading-snug">
         Cheer a {movementMinLabel()}. You rank on Cheers. They get the G$.
       </p>
@@ -88,7 +88,7 @@ export function CheerPanel({
   const { formatted } = useTokenBalance(GOODDOLLAR_ADDRESSES.mainnet);
   const balance = Number(formatted) || 0;
   const { cheerAndWait } = useVaultStake();
-  const weekLive = movementPhase() === "live";
+  const weekLive = MOVEMENT.cheersRank && movementPhase() === "live";
   // 100 G$ cheers are for new players only; everyone else (and anyone still loading) starts at 500.
   const { rules, loading: rulesLoading } = useStakeRules(address);
   const amounts = cheerAmountsFor(!rulesLoading && rules.tier === "newcomer" ? "newcomer" : "regular");
@@ -174,7 +174,7 @@ export function CheerPanel({
       } else {
         setStep("done");
         void fireConfetti();
-        const ranked = amount >= MOVEMENT.minG && movementPhase() === "live";
+        const ranked = MOVEMENT.cheersRank && amount >= MOVEMENT.minG && movementPhase() === "live";
         showAppToast(
           ranked
             ? `🔥 You cheered ${ownerName} · that counts on Cheers. ${movementCheerAgainCopy()}`
@@ -265,7 +265,7 @@ export function CheerPanel({
             {ngn(a) ? <span className="text-[10px] font-bold opacity-70">≈ {ngn(a)}</span> : null}
             {weekLive ? (
               <span className="mt-0.5 text-[9px] font-extrabold uppercase tracking-wide opacity-80">
-                {a >= MOVEMENT.minG ? "ranks this week" : "won't rank"}
+                {a >= MOVEMENT.minG ? "ranks" : "won't rank"}
               </span>
             ) : null}
           </button>
@@ -300,7 +300,7 @@ const PROMPT_KEY = "delulu:cheer-prompt";
 export function CheerPrompt({ contest, onPick }: { contest: CheerContest | undefined; onPick: () => void }) {
   const { address } = useAuth();
   const [open, setOpen] = useState(false);
-  const weekLive = movementPhase() === "live";
+  const weekLive = MOVEMENT.cheersRank && movementPhase() === "live";
   const show = weekLive && !!address && !!contest?.live && !contest.setupPending && contest.cheeredToday.length === 0;
   useEffect(() => {
     if (!show) return;
@@ -321,7 +321,7 @@ export function CheerPrompt({ contest, onPick }: { contest: CheerContest | undef
       <div className="flex flex-col items-center gap-2 px-5 pb-2 pt-2 text-center">
         <Lulu size={96} mood="kept" wave />
         <p className="label-mono m-0 text-[11px] text-muted-foreground">{dates.range}</p>
-        <p className="m-0 font-display text-[28px] font-extrabold uppercase leading-none">G$ Movement Week</p>
+        <p className="m-0 font-display text-[28px] font-extrabold uppercase leading-none">{MOVEMENT.name}</p>
         <p className="m-0 text-[14px] font-semibold text-muted-foreground">
           Cheer a {movementMinLabel()}. You rank on Cheers. They get the G$.
         </p>

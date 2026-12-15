@@ -1,5 +1,6 @@
 import type { getSupabaseAdmin } from "@/lib/push/supabase";
 import { MOVEMENT, movementPhase, type MovementPhase } from "@/lib/movement/config";
+import { pointsBoard, type PointsBoard } from "@/lib/movement/points-board";
 import { classifyActions, rankBoard, rankCombined, standingFor, type BoardRow, type ClassifiedAction, type MovementAction, type SkipReason } from "@/lib/movement/score";
 
 type Admin = NonNullable<ReturnType<typeof getSupabaseAdmin>>;
@@ -34,6 +35,8 @@ export type MovementView = {
   me: { overall: Standing; boost: Standing; cheer: Standing } | null;
   totals: { moves: number; boosts: number; boostG: number; cheers: number; cheerG: number; senders: number };
   feed?: MovementFeedRow[];
+  /** Round 2 board: points, top-ups, flame (lib/movement/points-board.ts). */
+  points?: PointsBoard;
 };
 
 export function emptyMovementView(wallet: string | null): MovementView {
@@ -122,7 +125,14 @@ async function loadCheers(admin: Admin): Promise<MovementAction[]> {
 }
 
 export async function movementView(admin: Admin, wallet: string | null, opts: { feed?: boolean; syncing?: boolean } = {}): Promise<MovementView> {
-  const [boosts, cheers] = await Promise.all([loadBoosts(admin), loadCheers(admin)]);
+  const [boosts, cheers, points] = await Promise.all([
+    loadBoosts(admin),
+    loadCheers(admin),
+    pointsBoard(admin, wallet).catch((e) => {
+      console.error("[movement] points board", e);
+      return undefined;
+    }),
+  ]);
   const classified = classifyActions([...boosts, ...cheers]);
   const overall = rankCombined(classified);
   const boosters = rankBoard(classified, "boost");
@@ -169,6 +179,7 @@ export async function movementView(admin: Admin, wallet: string | null, opts: { 
       cheerG: of("cheer").reduce((n, a) => n + a.amount, 0),
       senders: senders.size,
     },
+    points,
     feed: opts.feed
       ? feedRows.map((r) => ({
           kind: r.kind,

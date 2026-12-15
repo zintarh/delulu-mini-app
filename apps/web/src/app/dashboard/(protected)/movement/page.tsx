@@ -98,7 +98,7 @@ export default function MovementAdminPage() {
     <DashboardPage>
       <div className="flex items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-extrabold">G$ Movement Week</h1>
+          <h1 className="text-xl font-extrabold">G$ Movement</h1>
           <p className="text-sm text-muted-foreground">Overall rank is accumulated G$ from top-ups plus cheers. The same G$ is broken by who moved more times. Prizes are paid by hand, and nobody is paid more than $5.</p>
         </div>
         <button type="button" onClick={() => void load()} disabled={loading} className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-sm font-semibold hover:bg-muted disabled:opacity-50">

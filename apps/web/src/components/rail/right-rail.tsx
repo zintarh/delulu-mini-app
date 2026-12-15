@@ -22,7 +22,7 @@ import { afterVote } from "@/lib/vote-gate";
 import { cn } from "@/lib/utils";
 import { MovementAfterClaim, useMovementAfterClaim } from "@/components/movement/after-claim";
 import { MovementBoard } from "@/components/movement/board";
-import { MOVEMENT, movementIsContest, movementMinLabel, movementPhase } from "@/lib/movement/config";
+import { MOVEMENT, movementIsContest, movementPhase } from "@/lib/movement/config";
 
 /**
  * The desktop status column (≥1280px), Duolingo-style: what you have and where you
@@ -145,7 +145,7 @@ function ClaimCard() {
       )}
       {weekLive ? (
         <Link href="/movement" className="mt-2 block text-[12px] font-bold text-ink no-underline">
-          This week: a {movementMinLabel()} top-up or cheer ranks. Claim does not.
+          G$ Movement: keep your days and top up to climb. Claim does not count.
         </Link>
       ) : null}
     </Card>
