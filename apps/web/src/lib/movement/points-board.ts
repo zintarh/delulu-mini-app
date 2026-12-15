@@ -4,6 +4,7 @@ import { FIRST_WEEK_BOARD_STAKE } from "@/lib/leaderboard/windows";
 import { FIRST_WEEK_SLUG } from "@/lib/bingo/first-week";
 import { MOVEMENT, lagosDayKey } from "@/lib/movement/config";
 import { roundDaysSoFar, roundFlame, scoreAll, type ScoreParts } from "@/lib/movement/round-score";
+import { nextSnapshot, rankMove, type RankSnapshot } from "@/lib/movement/rank-moves";
 
 type Admin = NonNullable<ReturnType<typeof getSupabaseAdmin>>;
 
@@ -23,6 +24,8 @@ export type PointsRow = {
   daysKept: number;
   flame: number;
   score: ScoreParts;
+  /** Places moved since the Lagos day began: + up (green), − down (red), 0 same, null new today. */
+  move: number | null;
 };
 
 export type PointsBoard = { rows: PointsRow[]; total: number; me: PointsRow | null; daysSoFar: number; weights: typeof MOVEMENT.weights };
@@ -63,6 +66,27 @@ async function roundDays(admin: Admin, startIso: string, endIso: string): Promis
     if (w && r.filled_at) add(w, String(r.filled_at));
   }
   return out;
+}
+
+const SNAPSHOT_KEY = "movement_rank_snapshot";
+
+/** Sets each row's move against the ranks the day began with, and keeps the snapshot current. Never fails the board. */
+async function applyMoves(admin: Admin, rows: PointsRow[], nowMs: number): Promise<void> {
+  try {
+    const ranks: Record<string, number> = {};
+    for (const r of rows) ranks[r.wallet] = r.rank;
+    const { data } = await admin.from("app_settings").select("value").eq("key", SNAPSHOT_KEY).maybeSingle();
+    const prev = (data?.value as RankSnapshot | undefined) ?? null;
+    const { snap, changed } = nextSnapshot(prev, MOVEMENT.startMs, lagosDayKey(nowMs), ranks);
+    for (const r of rows) r.move = rankMove(snap.base, r.wallet, r.rank);
+    if (changed) {
+      await admin
+        .from("app_settings")
+        .upsert({ key: SNAPSHOT_KEY, value: snap, updated_at: new Date(nowMs).toISOString(), updated_by: "movement-board" }, { onConflict: "key" });
+    }
+  } catch (e) {
+    console.error("[movement] rank moves", e instanceof Error ? e.message : e);
+  }
 }
 
 async function ranked(admin: Admin): Promise<{ rows: PointsRow[]; daysSoFar: number }> {
@@ -121,11 +145,13 @@ async function ranked(admin: Admin): Promise<{ rows: PointsRow[]; daysSoFar: num
       daysKept: byWallet.get(w)!.daysKept,
       flame: roundFlame(kept.get(w) ?? new Set(), now),
     }))
+    .map((r) => ({ ...r, move: null as number | null }))
     .filter((r) => r.points > 0 || r.topUpG > 0 || r.flame > 0);
   const out: PointsRow[] = scoreAll(base, daysSoFar).sort(
     (a, b) => b.score.total - a.score.total || b.points - a.points || b.topUpG - a.topUpG || a.wallet.localeCompare(b.wallet),
   );
   out.forEach((r, i) => (r.rank = i + 1));
+  await applyMoves(admin, out, now);
   cache = { at: now, key: MOVEMENT.startMs, ranked: out, daysSoFar };
   return { rows: out, daysSoFar };
 }

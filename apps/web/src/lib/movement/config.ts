@@ -2,10 +2,10 @@
 
 export const MOVEMENT = {
   name: "G$ Movement",
-  /** Round 2: two weeks from Monday 14 Dec 2026 00:00 Lagos. Ranked by points, top-ups and flame (points-board.ts). Round 1 was 5–11 Dec. */
+  /** Round 2: one week from Monday 14 Dec 2026 00:00 Lagos (was two weeks until 15 Dec). Ranked by the score in round-score.ts. Round 1 was 5–11 Dec. */
   startMs: Date.parse("2026-12-14T00:00:00+01:00"),
-  /** Monday 28 Dec 2026, 00:00 Lagos. */
-  endMs: Date.parse("2026-12-28T00:00:00+01:00"),
+  /** Monday 21 Dec 2026, 00:00 Lagos: the last day is Sunday 20 Dec. */
+  endMs: Date.parse("2026-12-21T00:00:00+01:00"),
   minG: 500,
   /** Eligible boosts that count toward rank, per card, per Lagos day. */
   dailyBoostCap: 5,

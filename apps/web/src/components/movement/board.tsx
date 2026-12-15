@@ -54,6 +54,24 @@ function RankBadge({ rank }: { rank: number }) {
   );
 }
 
+/** Green ▲ when they climbed today, red ▼ when they dropped. Nothing when unchanged or new. */
+function Move({ n }: { n: number | null }) {
+  if (n == null || n === 0) return null;
+  const up = n > 0;
+  return (
+    <span
+      className={cn("inline-flex items-center gap-0.5 text-[11px] font-extrabold tabular-nums leading-none", up ? "text-green-edge" : "text-destructive")}
+      title={up ? `Up ${n} today` : `Down ${-n} today`}
+      aria-label={up ? `Up ${n} place${n === 1 ? "" : "s"} today` : `Down ${-n} place${n === -1 ? "" : "s"} today`}
+    >
+      <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
+        <path d={up ? "M5 1 L9.5 8.5 H0.5 Z" : "M5 9 L9.5 1.5 H0.5 Z"} fill="currentColor"></path>
+      </svg>
+      {Math.abs(n)}
+    </span>
+  );
+}
+
 function Row({
   row,
   isMe,
@@ -77,7 +95,10 @@ function Row({
       aria-label={`${row.rank}. ${name}. Score ${row.score.total} out of 100. ${parts}.`}
       title={`Top ups ${row.score.topUps} + Points ${row.score.points} + Flame ${row.score.flame} = ${row.score.total}`}
     >
-      <RankBadge rank={row.rank} />
+      <span className="flex w-[30px] shrink-0 flex-col items-center gap-1">
+        <RankBadge rank={row.rank} />
+        <Move n={row.move} />
+      </span>
       <span title={name} className="shrink-0">
         <UserAvatar address={row.wallet} username={row.username} pfpUrl={pfp} size={compact ? 32 : 38} />
       </span>
