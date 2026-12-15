@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { BankDetailsForm } from "./form";
 
 export const metadata: Metadata = {
@@ -20,11 +19,8 @@ export default function BankDetailsPage() {
           <p className="mt-1.5 mb-6 font-bold text-[#5c5c56]">Takes a minute. No sign-up needed.</p>
           <BankDetailsForm />
         </section>
-        <p className="mt-5 text-center text-sm font-bold">
-          <Link href="/bank-details/entries" className="underline">See who&apos;s on the list</Link>
-        </p>
-        <p className="mt-2 text-center text-xs font-bold text-[#5c4a12]">
-          The public list shows names, banks and the last 4 digits only. Your address and full account number stay private.
+        <p className="mt-5 text-center text-xs font-bold text-[#5c4a12]">
+          Your details are private. Only the Delulu team can see them.
         </p>
       </div>
     </main>

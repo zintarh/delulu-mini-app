@@ -1,7 +1,6 @@
 "use client";
 
 import { useRef, useState } from "react";
-import Link from "next/link";
 import { Turnstile, TURNSTILE_SITE_KEY, type TurnstileHandle } from "@/components/turnstile";
 import { NIGERIAN_BANKS, normalize, validate, type BankDetailsInput, type FieldErrors } from "@/lib/bank-details/rules";
 
@@ -78,12 +77,9 @@ export function BankDetailsForm() {
     return (
       <div className="flex flex-col items-center py-6 text-center">
         <img src="/brand/lulu.svg" alt="" className="h-24 w-24 animate-bounce motion-reduce:animate-none" />
-        <h2 className="mt-4 font-display text-3xl font-black tracking-tight">You&apos;re on the list!</h2>
+        <h2 className="mt-4 font-display text-3xl font-black tracking-tight">All done!</h2>
         <p className="mt-2 max-w-xs font-bold text-[#5c5c56]">Thanks, {normalize(values).fullName.split(" ")[0]}. Your details were saved.</p>
-        <Link href="/bank-details/entries" className="mt-6 rounded-2xl bg-[#161615] px-6 py-3 font-black text-white shadow-[0_4px_0_#f6c324]">
-          See the list
-        </Link>
-        <button type="button" onClick={() => { setValues(EMPTY); setTouched({}); setDone(false); }} className="mt-3 font-bold text-[#5c5c56] underline">
+        <button type="button" onClick={() => { setValues(EMPTY); setTouched({}); setDone(false); }} className="mt-6 font-bold text-[#5c5c56] underline">
           Add another
         </button>
       </div>
