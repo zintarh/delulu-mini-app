@@ -72,6 +72,17 @@ function Move({ n }: { n: number | null }) {
   );
 }
 
+/** Home board cells: right-aligned numbers, short enough for the side panel. */
+const COL = "label-mono shrink-0 text-right text-[11px] font-semibold tabular-nums";
+
+/** 55,986 → 56k; 1,250,000 → 1.3M. */
+function short(n: number): string {
+  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1).replace(/\.0$/, "")}M`;
+  if (n >= 10_000) return `${Math.round(n / 1_000)}k`;
+  if (n >= 1_000) return `${(n / 1_000).toFixed(1).replace(/\.0$/, "")}k`;
+  return String(Math.round(n));
+}
+
 function Row({
   row,
   isMe,
@@ -103,9 +114,13 @@ function Row({
         <UserAvatar address={row.wallet} username={row.username} pfpUrl={pfp} size={compact ? 32 : 38} />
       </span>
       {compact ? (
-        <span className="ml-auto inline-flex items-center gap-0.5">
-          <Flame size={14} lit={row.flame >= STREAK_HOT} />
-          <span className="label-mono text-[11px] font-semibold tabular-nums">{row.flame}</span>
+        <span className="ml-auto flex items-center">
+          <span className={cn(COL, "w-12")}>{short(row.topUpG)}</span>
+          <span className={cn(COL, "w-11")}>{short(row.points)}</span>
+          <span className={cn(COL, "inline-flex w-9 items-center justify-end gap-0.5")}>
+            <Flame size={12} lit={row.flame >= STREAK_HOT} />
+            {row.flame}
+          </span>
         </span>
       ) : (
         <span className="flex min-w-0 flex-1 flex-col">
@@ -132,7 +147,13 @@ function Head({ compact }: { compact: boolean }) {
     <div className={cn("flex items-center", compact ? "gap-2 px-2 pb-0.5" : "gap-3 px-3 pb-1")}>
       <span className="w-[30px] shrink-0" />
       <span className={cn("shrink-0", compact ? "w-8" : "w-[38px]")} />
-      {compact ? <span className={cn("ml-auto", label)}>Flame</span> : <span className={cn("min-w-0 flex-1", label)}>Top ups · Points · Flame</span>}
+      {compact ? (
+        <span className="ml-auto flex items-center">
+          <span className={cn(label, "w-12 text-right")}>Top ups</span>
+          <span className={cn(label, "w-11 text-right")}>Points</span>
+          <span className={cn(label, "w-9 text-right")}>Flame</span>
+        </span>
+      ) : <span className={cn("min-w-0 flex-1", label)}>Top ups · Points · Flame</span>}
       <span className={cn(SCORE, label, compact && "w-11")}>Score</span>
     </div>
   );
