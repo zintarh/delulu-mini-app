@@ -185,9 +185,6 @@ export function MovementBoard({ compact = false }: { compact?: boolean }) {
             </Link>
           </div>
           <HowScored daysSoFar={data?.points?.daysSoFar ?? 0} />
-          <p className="m-0 text-[12px] font-semibold text-muted-foreground">
-            Prizes are paid by hand when it ends. Nobody is paid more than ${MOVEMENT.capUsd}.
-          </p>
         </div>
       )}
 
