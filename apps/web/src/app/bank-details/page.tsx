@@ -22,7 +22,7 @@ export default function BankDetailsPage() {
           </p>
           <BankDetailsForm />
         </section>
-        <p className="mt-5 text-center text-xs text-[#8a8a82]">Your details are private. Only the Delulu team can see them.</p>
+        <p className="mt-5 text-center text-xs text-[#8a8a82]">Your details are private. Only the Delulu team, and people we share a private link with, can see them.</p>
       </div>
     </main>
   );
