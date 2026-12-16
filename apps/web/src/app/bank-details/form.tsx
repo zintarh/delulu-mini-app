@@ -27,7 +27,7 @@ export function BankDetailsForm() {
   const [serverErrors, setServerErrors] = useState<FieldErrors>({});
   const [message, setMessage] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
-  const [done, setDone] = useState(false);
+  const [done, setDone] = useState<"saved" | "updated" | null>(null);
   const [captcha, setCaptcha] = useState<string | null>(null);
   const turnstile = useRef<TurnstileHandle>(null);
 
@@ -63,7 +63,7 @@ export function BankDetailsForm() {
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok) {
-        setDone(true);
+        setDone(data.updated ? "updated" : "saved");
         return;
       }
       setServerErrors(data.errors ?? {});
@@ -82,8 +82,10 @@ export function BankDetailsForm() {
       <div className="flex flex-col items-center py-8 text-center">
         <span className="flex h-14 w-14 items-center justify-center rounded-full bg-[#e8f5ee] text-2xl text-[#157041]" aria-hidden>✓</span>
         <h2 className="mt-4 text-xl font-bold tracking-tight">All done</h2>
-        <p className="mt-1.5 max-w-xs text-[15px] text-[#6b6b64]">Thanks, {normalize(values).fullName.split(" ")[0]}. Your details were saved.</p>
-        <button type="button" onClick={() => { setValues(EMPTY); setTouched({}); setDone(false); }} className="mt-6 text-sm font-semibold text-[#161615] underline underline-offset-4">
+        <p className="mt-1.5 max-w-xs text-[15px] text-[#6b6b64]">
+          Thanks, {normalize(values).fullName.split(" ")[0]}. Your details were {done === "updated" ? "updated" : "saved"}.
+        </p>
+        <button type="button" onClick={() => { setValues(EMPTY); setTouched({}); setDone(null); }} className="mt-6 text-sm font-semibold text-[#161615] underline underline-offset-4">
           Add another
         </button>
       </div>

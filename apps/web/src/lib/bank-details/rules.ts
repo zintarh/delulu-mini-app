@@ -99,6 +99,17 @@ export function validate(v: BankDetailsInput): FieldErrors {
   return e;
 }
 
+/** Same account name, ignoring case and spacing ("ADA  obi" = "Ada Obi"). */
+export function sameAccountName(a: string, b: string): boolean {
+  const n = (v: string) => v.replace(/\s+/g, " ").trim().toLowerCase();
+  return n(a) === n(b);
+}
+
+/** An entry already has a wallet: its own column, or the pre-migration "0x… @name" in address. */
+export function entryHasWallet(row: { wallet_address?: string | null; address?: string | null }): boolean {
+  return !!row.wallet_address || /^0x[0-9a-f]{40} @/.test(row.address ?? "");
+}
+
 /** What the public list shows of an account number: the last 4 digits. */
 export function maskAccount(n: string): string {
   return `••••••${n.slice(-4)}`;

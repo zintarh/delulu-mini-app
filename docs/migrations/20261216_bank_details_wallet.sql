@@ -11,3 +11,7 @@ alter table public.bank_details alter column address drop not null;
 alter table public.bank_details drop constraint if exists bank_details_address_check;
 
 create index if not exists bank_details_wallet_idx on public.bank_details (wallet_address);
+
+-- Self-service update (an entry sent before the wallet field can add its
+-- wallet and username once): when that happened.
+alter table public.bank_details add column if not exists updated_at timestamptz;

@@ -17,7 +17,9 @@ export default function BankDetailsPage() {
         </div>
         <section className="rounded-2xl border border-[#ecece6] bg-white p-6 shadow-[0_1px_2px_rgba(0,0,0,0.04),0_8px_24px_rgba(0,0,0,0.04)] sm:p-8">
           <h1 className="text-2xl font-bold tracking-tight">Bank details</h1>
-          <p className="mt-1 mb-7 text-[15px] text-[#6b6b64]">Takes a minute. No sign-up needed.</p>
+          <p className="mt-1 mb-7 text-[15px] text-[#6b6b64]">
+            Takes a minute. No sign-up needed. Sent it before without your wallet? Fill it in again with the same bank details to update it.
+          </p>
           <BankDetailsForm />
         </section>
         <p className="mt-5 text-center text-xs text-[#8a8a82]">Your details are private. Only the Delulu team can see them.</p>

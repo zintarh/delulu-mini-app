@@ -14,7 +14,7 @@ export async function GET() {
     admin.from("bank_details").select(cols).order("created_at", { ascending: false }).limit(10_000);
   const base = "id, full_name, address, account_number, bank, account_name, created_at";
   // Before the wallet migration runs, username/wallet live in address ("0x… @name").
-  let { data, error: dbError } = await read(`${base}, username, wallet_address`);
+  let { data, error: dbError } = await read(`${base}, username, wallet_address, updated_at`);
   if (dbError && (dbError.code === "42703" || dbError.code === "PGRST204")) ({ data, error: dbError } = await read(base));
   if (dbError) return NextResponse.json({ error: dbError.message }, { status: 500 });
   const entries = ((data ?? []) as unknown as Record<string, string | null>[]).map((r) => {

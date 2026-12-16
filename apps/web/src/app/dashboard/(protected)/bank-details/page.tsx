@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { DashboardPage } from "@/components/dashboard/dashboard-ui";
 import { adminFetch } from "@/components/admin/reward-engine-ui";
 
-type Row = { id: string; full_name: string; username: string | null; wallet_address: string | null; address: string | null; account_number: string; bank: string; account_name: string; created_at: string };
+type Row = { id: string; full_name: string; username: string | null; wallet_address: string | null; address: string | null; account_number: string; bank: string; account_name: string; created_at: string; updated_at?: string | null };
 
 /** Full entries from the public /bank-details form (admins only). */
 export default function BankDetailsAdminPage() {
@@ -57,11 +57,14 @@ export default function BankDetailsAdminPage() {
                 <tr key={r.id} className="border-t">
                   <td className="px-3 py-2 font-semibold">{r.full_name}</td>
                   <td className="px-3 py-2">{r.username ? `@${r.username}` : "—"}</td>
-                  <td className="px-3 py-2 font-mono text-xs" title={r.address ?? undefined}>{r.wallet_address ?? (r.address ? "old form: address" : "—")}</td>
+                  <td className="px-3 py-2 font-mono text-xs" title={r.address ?? undefined}>{r.wallet_address ?? "—"}{r.address ? <span className="block font-sans text-[11px] text-muted-foreground">Address: {r.address}</span> : null}</td>
                   <td className="px-3 py-2">{r.bank}</td>
                   <td className="px-3 py-2 font-mono">{r.account_number}</td>
                   <td className="px-3 py-2">{r.account_name}</td>
-                  <td className="px-3 py-2 whitespace-nowrap text-muted-foreground">{new Date(r.created_at).toLocaleString()}</td>
+                  <td className="px-3 py-2 whitespace-nowrap text-muted-foreground">
+                    {new Date(r.created_at).toLocaleString()}
+                    {r.updated_at ? <span className="block text-xs">Updated {new Date(r.updated_at).toLocaleString()}</span> : null}
+                  </td>
                 </tr>
               ))}
               {rows.length === 0 ? <tr><td colSpan={7} className="px-3 py-6 text-center text-muted-foreground">No entries yet.</td></tr> : null}

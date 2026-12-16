@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { maskAccount, normalize, validate } from "./rules";
+import { maskAccount, normalize, validate, sameAccountName, entryHasWallet } from "./rules";
 
 const good = {
   fullName: "Ada  Obi ",
@@ -40,6 +40,17 @@ test("names need letters and two words", () => {
 
 test("bank must come from the list", () => {
   assert.match(validate(normalize({ ...good, bank: "My Bank" })).bank!, /list/);
+});
+
+test("account names match ignoring case and spacing", () => {
+  assert.equal(sameAccountName("ADA  obi", " Ada Obi"), true);
+  assert.equal(sameAccountName("Ada Obi", "Ada Obii"), false);
+});
+
+test("an entry has a wallet from its column or the old address form", () => {
+  assert.equal(entryHasWallet({ wallet_address: "0x" + "a".repeat(40) }), true);
+  assert.equal(entryHasWallet({ address: "0x" + "a".repeat(40) + " @ada" }), true);
+  assert.equal(entryHasWallet({ address: "12 Allen Avenue, Ikeja" }), false);
 });
 
 test("wallet and username are tidied and checked", () => {
