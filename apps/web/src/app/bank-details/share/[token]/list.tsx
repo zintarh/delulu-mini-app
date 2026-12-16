@@ -13,6 +13,8 @@ export type ShareRow = {
   accountName: string;
   at: string;
   paidAt: string | null;
+  /** Voted for Delulu on Flow State. null = no wallet, or the check failed. */
+  voted: boolean | null;
 };
 
 type Filter = "all" | "unpaid" | "paid";
@@ -41,6 +43,16 @@ function CopyNumber({ value }: { value: string }) {
         {done ? <Check className="h-3.5 w-3.5 text-[#157041]" /> : <Copy className="h-3.5 w-3.5" />}
       </button>
     </span>
+  );
+}
+
+function Voted({ r }: { r: ShareRow }) {
+  if (!r.wallet) return <span className="text-xs text-[#a8a8a0]">No wallet</span>;
+  if (r.voted === null) return <span className="text-xs text-[#a8a8a0]">Couldn&apos;t check</span>;
+  return r.voted ? (
+    <span className="whitespace-nowrap rounded-md bg-[#e8f5ee] px-2 py-0.5 text-xs font-semibold text-[#157041]">✓ Voted</span>
+  ) : (
+    <span className="whitespace-nowrap rounded-md bg-[#fdf0f0] px-2 py-0.5 text-xs font-semibold text-[#a12f2f]">Not voted</span>
   );
 }
 
@@ -92,8 +104,8 @@ export function ShareList({ token, initial }: { token: string; initial: ShareRow
   async function copyCsv() {
     const cell = (v: string) => `"${v.replace(/"/g, '""')}"`;
     const csv = [
-      ["Name", "Username", "Bank", "Account number", "Account name", "Wallet", "Date", "Paid"],
-      ...shown.map((r) => [r.name, r.username, r.bank, r.account, r.accountName, r.wallet, r.at, r.paidAt ?? ""]),
+      ["Name", "Username", "Bank", "Account number", "Account name", "Wallet", "Voted for Delulu", "Date", "Paid"],
+      ...shown.map((r) => [r.name, r.username, r.bank, r.account, r.accountName, r.wallet, r.voted === null ? "" : r.voted ? "yes" : "no", r.at, r.paidAt ?? ""]),
     ]
       .map((line) => line.map(cell).join(","))
       .join("\n");
@@ -172,6 +184,7 @@ export function ShareList({ token, initial }: { token: string; initial: ShareRow
                 <div className="mt-1.5 flex flex-wrap items-center gap-x-1.5 text-sm">{r.bank} · <CopyNumber value={r.account} /></div>
                 <div className="text-sm text-[#6b6b64]">{r.accountName}</div>
                 <div className="mt-0.5 break-all font-mono text-xs text-[#6b6b64]">{r.wallet || "No wallet yet"}</div>
+                <div className="mt-1.5"><Voted r={r} /></div>
                 <div className="mt-1 text-xs text-[#8a8a82]">{date(r.at)}</div>
               </li>
             ))}
@@ -180,7 +193,7 @@ export function ShareList({ token, initial }: { token: string; initial: ShareRow
             <table className="w-full text-left text-sm">
               <thead>
                 <tr className="border-b border-[#ecece6] text-xs uppercase tracking-wide text-[#8a8a82]">
-                  {["Name", "Username", "Bank", "Account number", "Account name", "Wallet", "Date", ""].map((h, i) => <th key={i} className="px-3 py-2.5 font-semibold">{h}</th>)}
+                  {["Name", "Username", "Bank", "Account number", "Account name", "Wallet", "Voted", "Date", ""].map((h, i) => <th key={i} className="px-3 py-2.5 font-semibold">{h}</th>)}
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#f0f0eb]">
@@ -192,6 +205,7 @@ export function ShareList({ token, initial }: { token: string; initial: ShareRow
                     <td className="whitespace-nowrap px-3 py-3"><CopyNumber value={r.account} /></td>
                     <td className="px-3 py-3">{r.accountName}</td>
                     <td className="px-3 py-3 font-mono text-xs text-[#6b6b64]">{r.wallet || "No wallet yet"}</td>
+                    <td className="px-3 py-3"><Voted r={r} /></td>
                     <td className="whitespace-nowrap px-3 py-3 text-[#8a8a82]">{date(r.at)}</td>
                     <td className="px-3 py-3 text-right"><PaidButton r={r} /></td>
                   </tr>

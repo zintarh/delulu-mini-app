@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getSupabaseAdmin } from "@/lib/push/supabase";
 import { isShareToken, readPaid } from "@/lib/bank-details/share";
+import { deluluVotes } from "@/lib/bank-details/voted";
 import { ShareList, type ShareRow } from "./list";
 
 export const dynamic = "force-dynamic";
@@ -36,8 +37,12 @@ export default async function SharePage({ params }: { params: Promise<{ token: s
       accountName: String(r.account_name),
       at: String(r.updated_at ?? r.created_at),
       paidAt: paid[String(r.id)] ?? null,
+      voted: null,
     };
   });
+  // Checked live on the Flow State council each time the page loads.
+  const votes = await deluluVotes(rows.map((r) => r.wallet).filter(Boolean));
+  for (const r of rows) r.voted = r.wallet ? (votes.get(r.wallet.toLowerCase()) ?? null) : null;
 
   return (
     <main className="h-dvh overflow-y-auto bg-[#f7f7f5] px-4 py-10 font-body text-[#161615] sm:py-14">
