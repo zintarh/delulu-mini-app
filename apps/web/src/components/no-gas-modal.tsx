@@ -102,7 +102,8 @@ export function NoGasModal({ open, reason, onClose, onClaimed }: NoGasModalProps
 
   return (
     <Modal open={open} onOpenChange={(v) => !v && onClose()}>
-      <ModalContent className="max-w-sm overflow-hidden p-0">
+      {/* Above the vote popup (z-230): a vote that runs out of gas opens this on top of it. */}
+      <ModalContent className="z-[250] max-w-sm overflow-hidden p-0" overlayClassName="z-[245]">
         <div className="space-y-5 px-6 pb-6 pt-6">
           <ModalHeader className="p-0">
             <div className="mb-2 flex items-center gap-2.5">

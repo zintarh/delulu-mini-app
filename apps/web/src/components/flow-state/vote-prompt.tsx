@@ -16,7 +16,8 @@ import { registerVoteGate } from "@/lib/vote-gate";
 /**
  * The Flow State vote, as a pop-up. Anyone who hasn't voted sees it when the
  * app opens, and again when they come back to it. An action waits on the same
- * screen: voting lets the action continue, "Not now" cancels it.
+ * screen: voting or "Not now" both let it continue (Dec 2026: cancelling the
+ * claim or join taught people to tap "Not now" without reading).
  */
 export function VotePrompt() {
   const { address } = useAuth();
@@ -116,9 +117,9 @@ function VotePromptInner() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, voted, gate]);
 
-  // Closing without voting drops the action that was waiting. Browsing can continue.
+  // Closing without voting lets the waiting action carry on. The ask comes back next visit.
   const dismiss = () => {
-    if (gate) settle(false);
+    if (gate) settle(true);
     else setOpen(false);
   };
   const voteCount = Number(vote.votingPower);
@@ -166,7 +167,7 @@ function VotePromptInner() {
                   ? `All ${voteCount} of your votes are on Delulu. See you next round.`
                   : "Thank you for supporting Delulu."
                 : vote.status === "verify"
-                  ? "A quick face check gives you votes. Then one tap."
+                  ? "This wallet isn't face-verified, so it has no votes. Verify it, or sign in with the wallet you verified on GoodDollar."
                   : vote.again
                     ? "You voted last round, thank you. This is a new round with fresh votes. Add them to Delulu."
                     : `Please support Delulu so we can keep going. Give us your ${votesToGive} votes.`}
@@ -182,7 +183,7 @@ function VotePromptInner() {
             ) : (
               <button
                 type="button"
-                disabled={!!vote.busy}
+                disabled={!!vote.busy || vote.waitingGas}
                 onClick={() => {
                   if (vote.status === "verify") {
                     faceCheck?.start();
@@ -194,7 +195,7 @@ function VotePromptInner() {
                 }}
                 className="press-edge mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-yellow text-[15px] font-extrabold uppercase text-ink shadow-[0_3px_0_#b38f00] disabled:opacity-70"
               >
-                {vote.busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+                {vote.busy || vote.waitingGas ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
                 {vote.status === "verify" ? "Verify my face" : vote.again ? `Add my ${votesToGive} votes` : `Give your ${votesToGive} votes`}
               </button>
             )}

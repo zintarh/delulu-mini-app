@@ -71,6 +71,8 @@ export function useFlowVote() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const running = useRef(false);
+  /** Out of gas mid-vote: the fee we need (wei). The vote sends itself once the wallet can pay it. */
+  const [waitingGas, setWaitingGas] = useState<bigint | null>(null);
   const owner = useRef(address);
   owner.current = address;
   // Every step re-checks the signed-in wallet, so nothing carries across an account switch.
@@ -108,6 +110,7 @@ export function useFlowVote() {
     setSnapshot(null);
     setCanCast(null);
     setPending(null);
+    setWaitingGas(null);
     setError("");
     setNotice("");
     if (!address) return;
@@ -230,7 +233,8 @@ export function useFlowVote() {
       } catch (err) {
         if (isUserRejected(err)) setNotice("Cancelled — no vote was sent.");
         else if (isNoGas(err)) {
-          setError("Your wallet needs a little CELO for the network fee.");
+          setNotice("Getting you a little CELO for the fee. Your vote will send by itself.");
+          setWaitingGas((w) => w ?? 10n ** 16n); // 0.01 CELO when the wallet couldn't tell us the fee
           triggerNoGas({ force: true });
         } else setError(err instanceof Error && err.message.length < 200 ? err.message : "Something went wrong. Try again.");
       } finally {
@@ -293,10 +297,14 @@ export function useFlowVote() {
         await client.simulateContract({ account: a, address: FLOW_COUNCIL, abi: FLOW_ABI, functionName: "vote", args: [votes] });
         const data = encodeFunctionData({ abi: FLOW_ABI, functionName: "vote", args: [votes] });
         const [gas, gasPrice, balance] = await Promise.all([client.estimateGas({ account: a, to: FLOW_COUNCIL, data }), client.getGasPrice(), client.getBalance({ address: a })]);
-        if (balance < (gas * gasPrice * 12n) / 10n) {
+        const fee = (gas * gasPrice * 12n) / 10n;
+        if (balance < fee) {
+          setWaitingGas(fee);
           triggerNoGas({ force: true });
-          throw new Error("Your wallet needs a little CELO for the network fee.");
+          setNotice("Getting you a little CELO for the fee. Your vote will send by itself.");
+          return;
         }
+        setWaitingGas(null);
         assertOwner(a);
         const hash = await writeContractAsync({ address: FLOW_COUNCIL, abi: FLOW_ABI, functionName: "vote", args: [votes] });
         const record: Pending = { hash, amount: votes[0].amount.toString(), at: Date.now() };
@@ -311,6 +319,38 @@ export function useFlowVote() {
       }),
     [run, client, pending, finishReceipt, readSnapshot, assertOwner, sign, writeContractAsync, triggerNoGas],
   );
+
+  // Out of gas: watch the balance (the silent top-up or the gas popup fills it)
+  // and send the vote as soon as the fee fits. Gives up after 3 minutes; the
+  // button still works after that.
+  const resume = useRef(voteAll);
+  resume.current = voteAll;
+  useEffect(() => {
+    if (waitingGas == null || !address || !client) return;
+    let stopped = false;
+    const startedAt = Date.now();
+    const tick = async () => {
+      if (stopped) return;
+      if (Date.now() - startedAt > 3 * 60_000) {
+        setWaitingGas(null);
+        setNotice("Still no CELO for the fee. Tap Vote once your wallet has some.");
+        return;
+      }
+      const balance = await client.getBalance({ address }).catch(() => 0n);
+      if (stopped) return;
+      if (balance >= waitingGas && !running.current) {
+        setWaitingGas(null);
+        void resume.current();
+        return;
+      }
+      window.setTimeout(tick, 3000);
+    };
+    const t = window.setTimeout(tick, 3000);
+    return () => {
+      stopped = true;
+      window.clearTimeout(t);
+    };
+  }, [waitingGas, address, client]);
 
   const allocation = snapshot ? flowAllocation(snapshot) : null;
   // A raised budget (the next epoch's 20 or 30) leaves the old amount on
@@ -339,6 +379,8 @@ export function useFlowVote() {
     /** True only after the council accepts this wallet's vote. null while that check is in flight. */
     canCast,
     pending,
+    /** Waiting for gas; the vote sends itself when it lands. */
+    waitingGas: waitingGas != null,
     busy,
     error,
     notice,
