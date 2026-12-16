@@ -68,7 +68,14 @@ export function ShareList({ token, initial }: { token: string; initial: ShareRow
 
   const counts = useMemo(() => {
     const paid = rows.filter((r) => r.paidAt).length;
-    return { all: rows.length, paid, unpaid: rows.length - paid };
+    return {
+      all: rows.length,
+      paid,
+      unpaid: rows.length - paid,
+      voted: rows.filter((r) => r.voted === true).length,
+      notVoted: rows.filter((r) => r.voted === false).length,
+      noWallet: rows.filter((r) => !r.wallet).length,
+    };
   }, [rows]);
 
   const shown = useMemo(() => {
@@ -134,6 +141,18 @@ export function ShareList({ token, initial }: { token: string; initial: ShareRow
 
   return (
     <div>
+      <div className="mb-4 grid grid-cols-3 gap-2">
+        {[
+          { label: "Voted for Delulu", n: counts.voted, tone: "bg-[#e8f5ee] text-[#157041]" },
+          { label: "Not voted", n: counts.notVoted, tone: "bg-[#fdf0f0] text-[#a12f2f]" },
+          { label: "No wallet yet", n: counts.noWallet, tone: "bg-[#f2f2ee] text-[#6b6b64]" },
+        ].map((c) => (
+          <div key={c.label} className={`rounded-xl px-3 py-2.5 ${c.tone}`}>
+            <div className="text-2xl font-bold tabular-nums leading-none">{c.n}</div>
+            <div className="mt-1 text-xs font-semibold">{c.label}</div>
+          </div>
+        ))}
+      </div>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="inline-flex rounded-xl bg-[#f2f2ee] p-1" role="tablist" aria-label="Filter">
           {(["all", "unpaid", "paid"] as const).map((f) => (
