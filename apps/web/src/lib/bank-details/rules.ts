@@ -39,7 +39,8 @@ export const NIGERIAN_BANKS = [
 
 export type BankDetailsInput = {
   fullName: string;
-  address: string;
+  username: string;
+  walletAddress: string;
   accountNumber: string;
   bank: string;
   accountName: string;
@@ -54,7 +55,8 @@ const tidy = (v: unknown) => (typeof v === "string" ? v.replace(/\s+/g, " ").tri
 export function normalize(raw: Partial<Record<keyof BankDetailsInput, unknown>>): BankDetailsInput {
   return {
     fullName: tidy(raw.fullName),
-    address: tidy(raw.address),
+    username: tidy(raw.username).replace(/^@+/, ""),
+    walletAddress: typeof raw.walletAddress === "string" ? raw.walletAddress.trim().toLowerCase() : "",
     accountNumber: typeof raw.accountNumber === "string" ? raw.accountNumber.replace(/[\s-]/g, "") : "",
     bank: tidy(raw.bank),
     accountName: tidy(raw.accountName),
@@ -76,10 +78,13 @@ export function validate(v: BankDetailsInput): FieldErrors {
   const n = nameError(v.fullName, "your full name");
   if (n) e.fullName = n;
 
-  if (!v.address) e.address = "Enter your address.";
-  else if (v.address.length < 10) e.address = "Add your street, city and state.";
-  else if (v.address.length > 200) e.address = "Address is too long.";
-  else if (!/[\p{L}]/u.test(v.address)) e.address = "Enter a real address.";
+  if (!v.username) e.username = "Enter your Delulu username.";
+  else if (v.username.length < 2 || v.username.length > 30) e.username = "Usernames are 2 to 30 characters.";
+  else if (!/^[A-Za-z0-9_.]+$/.test(v.username)) e.username = "Letters, numbers, _ and . only.";
+
+  if (!v.walletAddress) e.walletAddress = "Enter your wallet address.";
+  else if (!/^0x[0-9a-f]{40}$/.test(v.walletAddress)) e.walletAddress = "A wallet address starts with 0x and has 42 characters.";
+  else if (/^0x0{40}$/.test(v.walletAddress)) e.walletAddress = "Enter your own wallet address.";
 
   if (!v.accountNumber) e.accountNumber = "Enter your account number.";
   else if (!/^\d+$/.test(v.accountNumber)) e.accountNumber = "Use numbers only.";

@@ -10,11 +10,21 @@ export async function GET() {
   if (error) return error;
   const admin = getSupabaseAdmin();
   if (!admin) return NextResponse.json({ error: "DB unavailable" }, { status: 500 });
-  const { data, error: dbError } = await admin
-    .from("bank_details")
-    .select("id, full_name, address, account_number, bank, account_name, created_at")
-    .order("created_at", { ascending: false })
-    .limit(10_000);
+  const read = (cols: string) =>
+    admin.from("bank_details").select(cols).order("created_at", { ascending: false }).limit(10_000);
+  const base = "id, full_name, address, account_number, bank, account_name, created_at";
+  // Before the wallet migration runs, username/wallet live in address ("0x… @name").
+  let { data, error: dbError } = await read(`${base}, username, wallet_address`);
+  if (dbError && (dbError.code === "42703" || dbError.code === "PGRST204")) ({ data, error: dbError } = await read(base));
   if (dbError) return NextResponse.json({ error: dbError.message }, { status: 500 });
-  return NextResponse.json({ entries: data ?? [] });
+  const entries = ((data ?? []) as unknown as Record<string, string | null>[]).map((r) => {
+    const legacy = /^(0x[0-9a-f]{40}) @(\S+)$/.exec(r.address ?? "");
+    return {
+      ...r,
+      wallet_address: r.wallet_address ?? legacy?.[1] ?? null,
+      username: r.username ?? legacy?.[2] ?? null,
+      address: legacy ? null : r.address,
+    };
+  });
+  return NextResponse.json({ entries });
 }

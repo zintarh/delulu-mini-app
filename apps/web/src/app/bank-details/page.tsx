@@ -3,25 +3,24 @@ import { BankDetailsForm } from "./form";
 
 export const metadata: Metadata = {
   title: "Add your bank details · Delulu",
-  description: "Send your name, address and bank account so we can pay you.",
+  description: "Send your bank account and wallet so we can pay you.",
+  robots: { index: false, follow: false },
 };
 
 export default function BankDetailsPage() {
   return (
-    <main className="min-h-dvh bg-[#f6c324] px-4 py-8 font-body text-[#161615] sm:py-12">
-      <div className="mx-auto max-w-md">
-        <div className="mb-5 flex items-center justify-center gap-2.5">
-          <img src="/brand/lulu.svg" alt="" className="h-11 w-11 rounded-2xl border-[3px] border-[#161615] bg-white" />
-          <span className="font-display text-2xl font-black tracking-tight">delulu</span>
+    <main className="min-h-dvh bg-[#f7f7f5] px-4 py-10 font-body text-[#161615] sm:py-16">
+      <div className="mx-auto max-w-[440px]">
+        <div className="mb-8 flex items-center justify-center gap-2">
+          <img src="/brand/lulu.svg" alt="" className="h-8 w-8" />
+          <span className="text-lg font-bold tracking-tight">delulu</span>
         </div>
-        <section className="rounded-[28px] border-[3px] border-[#161615] bg-white p-5 shadow-[0_6px_0_#161615] sm:p-7">
-          <h1 className="font-display text-3xl font-black leading-tight tracking-tight">Add your bank details</h1>
-          <p className="mt-1.5 mb-6 font-bold text-[#5c5c56]">Takes a minute. No sign-up needed.</p>
+        <section className="rounded-2xl border border-[#ecece6] bg-white p-6 shadow-[0_1px_2px_rgba(0,0,0,0.04),0_8px_24px_rgba(0,0,0,0.04)] sm:p-8">
+          <h1 className="text-2xl font-bold tracking-tight">Bank details</h1>
+          <p className="mt-1 mb-7 text-[15px] text-[#6b6b64]">Takes a minute. No sign-up needed.</p>
           <BankDetailsForm />
         </section>
-        <p className="mt-5 text-center text-xs font-bold text-[#5c4a12]">
-          Your details are private. Only the Delulu team can see them.
-        </p>
+        <p className="mt-5 text-center text-xs text-[#8a8a82]">Your details are private. Only the Delulu team can see them.</p>
       </div>
     </main>
   );

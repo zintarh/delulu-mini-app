@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 /** Entries one network (IPv4 /24, IPv6 /48) can add in a day. */
 const PER_SUBNET_PER_DAY = 10;
 
-/** POST /api/bank-details { fullName, address, accountNumber, bank, accountName, captchaToken } */
+/** POST /api/bank-details { fullName, username, walletAddress, accountNumber, bank, accountName, captchaToken } */
 export async function POST(req: NextRequest) {
   const admin = getSupabaseAdmin();
   if (!admin) return NextResponse.json({ error: "Not available right now." }, { status: 503 });
@@ -42,14 +42,19 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  const { error } = await admin.from("bank_details").insert({
+  const row = {
     full_name: input.fullName,
-    address: input.address,
     account_number: input.accountNumber,
     bank: input.bank,
     account_name: input.accountName,
     ip_subnet: subnet,
-  });
+  };
+  let { error } = await admin.from("bank_details").insert({ ...row, username: input.username, wallet_address: input.walletAddress });
+  // Until docs/migrations/20261216_bank_details_wallet.sql runs there are no
+  // username/wallet columns: keep both in the old address column instead.
+  if (error && (error.code === "PGRST204" || error.code === "42703")) {
+    ({ error } = await admin.from("bank_details").insert({ ...row, address: `${input.walletAddress} @${input.username}` }));
+  }
   if (error) {
     if (error.code === "23505") {
       return NextResponse.json({ error: "This account is already on the list.", errors: { accountNumber: "Already submitted for this bank." } }, { status: 409 });

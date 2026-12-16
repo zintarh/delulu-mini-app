@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { DashboardPage } from "@/components/dashboard/dashboard-ui";
 import { adminFetch } from "@/components/admin/reward-engine-ui";
 
-type Row = { id: string; full_name: string; address: string; account_number: string; bank: string; account_name: string; created_at: string };
+type Row = { id: string; full_name: string; username: string | null; wallet_address: string | null; address: string | null; account_number: string; bank: string; account_name: string; created_at: string };
 
 /** Full entries from the public /bank-details form (admins only). */
 export default function BankDetailsAdminPage() {
@@ -21,7 +21,7 @@ export default function BankDetailsAdminPage() {
   const copyCsv = async () => {
     if (!rows) return;
     const cell = (v: string) => `"${v.replace(/"/g, '""')}"`;
-    const csv = [["Name", "Address", "Bank", "Account number", "Account name", "Added"], ...rows.map((r) => [r.full_name, r.address, r.bank, r.account_number, r.account_name, r.created_at])]
+    const csv = [["Name", "Username", "Wallet", "Bank", "Account number", "Account name", "Address (old form)", "Added"], ...rows.map((r) => [r.full_name, r.username ?? "", r.wallet_address ?? "", r.bank, r.account_number, r.account_name, r.address ?? "", r.created_at])]
       .map((line) => line.map(cell).join(","))
       .join("\n");
     try {
@@ -50,20 +50,21 @@ export default function BankDetailsAdminPage() {
         <div className="mt-4 overflow-x-auto rounded-xl border">
           <table className="w-full text-left text-sm">
             <thead className="bg-muted/50">
-              <tr>{["Name", "Address", "Bank", "Account number", "Account name", "Added"].map((h) => <th key={h} className="px-3 py-2 font-bold">{h}</th>)}</tr>
+              <tr>{["Name", "Username", "Wallet", "Bank", "Account number", "Account name", "Added"].map((h) => <th key={h} className="px-3 py-2 font-bold">{h}</th>)}</tr>
             </thead>
             <tbody>
               {rows.map((r) => (
                 <tr key={r.id} className="border-t">
                   <td className="px-3 py-2 font-semibold">{r.full_name}</td>
-                  <td className="px-3 py-2">{r.address}</td>
+                  <td className="px-3 py-2">{r.username ? `@${r.username}` : "—"}</td>
+                  <td className="px-3 py-2 font-mono text-xs" title={r.address ?? undefined}>{r.wallet_address ?? (r.address ? "old form: address" : "—")}</td>
                   <td className="px-3 py-2">{r.bank}</td>
                   <td className="px-3 py-2 font-mono">{r.account_number}</td>
                   <td className="px-3 py-2">{r.account_name}</td>
                   <td className="px-3 py-2 whitespace-nowrap text-muted-foreground">{new Date(r.created_at).toLocaleString()}</td>
                 </tr>
               ))}
-              {rows.length === 0 ? <tr><td colSpan={6} className="px-3 py-6 text-center text-muted-foreground">No entries yet.</td></tr> : null}
+              {rows.length === 0 ? <tr><td colSpan={7} className="px-3 py-6 text-center text-muted-foreground">No entries yet.</td></tr> : null}
             </tbody>
           </table>
         </div>

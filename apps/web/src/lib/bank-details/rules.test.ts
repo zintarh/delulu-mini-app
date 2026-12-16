@@ -4,7 +4,8 @@ import { maskAccount, normalize, validate } from "./rules";
 
 const good = {
   fullName: "Ada  Obi ",
-  address: "12 Allen Avenue, Ikeja, Lagos",
+  username: "@ada_obi",
+  walletAddress: " 0x9D8A7A866AF0EEE89B45ABBB4F1BC9C3698B33E4 ",
   accountNumber: "0123 456-789",
   bank: "Zenith Bank",
   accountName: "Ada Obi",
@@ -19,7 +20,7 @@ test("a complete entry is valid after tidying", () => {
 
 test("every empty field has its own message", () => {
   const e = validate(normalize({}));
-  assert.deepEqual(Object.keys(e).sort(), ["accountName", "accountNumber", "address", "bank", "fullName"]);
+  assert.deepEqual(Object.keys(e).sort(), ["accountName", "accountNumber", "bank", "fullName", "username", "walletAddress"]);
 });
 
 test("account number must be 10 real digits", () => {
@@ -41,9 +42,13 @@ test("bank must come from the list", () => {
   assert.match(validate(normalize({ ...good, bank: "My Bank" })).bank!, /list/);
 });
 
-test("address needs some detail", () => {
-  assert.match(validate(normalize({ ...good, address: "Lagos" })).address!, /street/);
-  assert.match(validate(normalize({ ...good, address: "1234567890123" })).address!, /real/);
+test("wallet and username are tidied and checked", () => {
+  const v = normalize(good);
+  assert.equal(v.username, "ada_obi");
+  assert.equal(v.walletAddress, "0x9d8a7a866af0eee89b45abbb4f1bc9c3698b33e4");
+  assert.match(validate(normalize({ ...good, walletAddress: "0x123" })).walletAddress!, /42 characters/);
+  assert.match(validate(normalize({ ...good, walletAddress: "0x" + "0".repeat(40) })).walletAddress!, /own/);
+  assert.match(validate(normalize({ ...good, username: "ada obi" })).username!, /Letters/);
 });
 
 test("public list shows only the last 4 digits", () => {
