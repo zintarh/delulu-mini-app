@@ -9,7 +9,7 @@ export const metadata: Metadata = {
 
 export default function BankDetailsPage() {
   return (
-    <main className="min-h-dvh bg-[#f7f7f5] px-4 py-10 font-body text-[#161615] sm:py-16">
+    <main className="h-dvh overflow-y-auto bg-[#f7f7f5] px-4 py-10 font-body text-[#161615] sm:py-16">
       <div className="mx-auto max-w-[440px]">
         <div className="mb-8 flex items-center justify-center gap-2">
           <img src="/brand/lulu.svg" alt="" className="h-8 w-8" />
