@@ -223,7 +223,7 @@ function VoteHere() {
         </p>
         <p className="m-0 mt-1.5 text-[13px] font-semibold text-white/75">
           {voted
-            ? "Thank you — your votes stream rewards to Delulu all round."
+            ? "Thank you!"
             : vote.status === "verify"
               ? "Your face check gives you votes. It takes a minute."
               : vote.status === "full"
