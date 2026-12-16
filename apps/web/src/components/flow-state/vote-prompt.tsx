@@ -15,9 +15,11 @@ import { registerVoteGate } from "@/lib/vote-gate";
 
 /**
  * The Flow State vote, as a pop-up. Anyone who hasn't voted sees it when the
- * app opens, and again when they come back to it. An action waits on the same
- * screen: voting or "Not now" both let it continue (Dec 2026: cancelling the
- * claim or join taught people to tap "Not now" without reading).
+ * app opens, and again when they come back to it. It can't be closed until
+ * they vote (Dec 2026). Two ways out, so no one is locked out of the app:
+ * "Verify my face" for a wallet with no votes, and "Close" once a vote has
+ * failed for a reason they can't fix here. An action waiting on the popup
+ * continues after the vote, or after "Close".
  */
 export function VotePrompt() {
   const { address } = useAuth();
@@ -117,7 +119,8 @@ function VotePromptInner() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, voted, gate]);
 
-  // Closing without voting lets the waiting action carry on. The ask comes back next visit.
+  // Locked until they vote. A failed vote (not gas, which retries by itself) unlocks "Close".
+  const canClose = !!vote.error && !vote.waitingGas && !vote.busy;
   const dismiss = () => {
     if (gate) settle(true);
     else setOpen(false);
@@ -139,10 +142,12 @@ function VotePromptInner() {
           setOpen(false);
           return;
         }
-        dismiss();
+        // Escape, tapping outside, swiping down: ignored until they vote.
+        if (canClose) dismiss();
       }}
       title="Vote for Delulu"
       hideTitleVisually
+      showClose={voted || canClose}
       overlayClassName="z-[220]"
       sheetClassName="z-[230] rounded-t-3xl pb-10"
       modalClassName="z-[230] max-w-md"
@@ -201,9 +206,9 @@ function VotePromptInner() {
             )}
           </div>
         </div>
-        {voted ? null : (
+        {voted || !canClose ? null : (
           <button type="button" onClick={dismiss} className="mt-2 h-10 w-full text-[13px] font-bold text-muted-foreground">
-            Not now
+            Close
           </button>
         )}
       </div>

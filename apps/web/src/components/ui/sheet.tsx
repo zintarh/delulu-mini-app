@@ -55,12 +55,14 @@ interface SheetContentProps
   extends React.ComponentPropsWithoutRef<typeof SheetPrimitive.Content>,
     VariantProps<typeof sheetVariants> {
   overlayClassName?: string
+  /** false hides the corner X (a sheet that must not be closed yet). */
+  showClose?: boolean
 }
 
 const SheetContent = React.forwardRef<
   React.ElementRef<typeof SheetPrimitive.Content>,
   SheetContentProps
->(({ side = "right", className, children, overlayClassName, ...props }, ref) => (
+>(({ side = "right", className, children, overlayClassName, showClose = true, ...props }, ref) => (
   <SheetPortal>
     <SheetOverlay className={overlayClassName} />
     <SheetPrimitive.Content
@@ -69,10 +71,10 @@ const SheetContent = React.forwardRef<
       {...props}
     >
       {children}
-      <SheetPrimitive.Close className="absolute right-4 top-4 z-[100] rounded-full w-8 h-8 flex items-center justify-center bg-secondary hover:bg-secondary/80 text-foreground transition-colors">
+      {showClose ? <SheetPrimitive.Close className="absolute right-4 top-4 z-[100] rounded-full w-8 h-8 flex items-center justify-center bg-secondary hover:bg-secondary/80 text-foreground transition-colors">
         <X className="h-4 w-4" />
         <span className="sr-only">Close</span>
-      </SheetPrimitive.Close>
+      </SheetPrimitive.Close> : null}
     </SheetPrimitive.Content>
   </SheetPortal>
 ))

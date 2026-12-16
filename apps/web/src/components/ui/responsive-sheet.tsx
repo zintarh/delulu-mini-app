@@ -77,6 +77,7 @@ export function ResponsiveSheet({
           side="bottom"
           onInteractOutside={keepOpenOnToast}
           overlayClassName={overlayClassName}
+          showClose={showClose}
           className={cn(bottomSheetShellClassName, sheetClassName, contentClassName)}
         >
           {title && <SheetTitle className="sr-only">{title}</SheetTitle>}

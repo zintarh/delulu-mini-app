@@ -1,7 +1,8 @@
 /**
  * The vote gate: an action calls `afterVote` first. A player who hasn't voted
- * sees the vote screen and the action waits. Voting or "Not now" lets it
- * continue (closing for face check stops it). Everyone who has already voted, or who can't vote in this
+ * sees the vote screen and the action waits. It can't be closed until they
+ * vote; voting, or "Close" after a failed vote, lets it continue (going to
+ * the face check stops it). Everyone who has already voted, or who can't vote in this
  * round, goes straight through.
  *
  * The vote screen (components/flow-state/vote-prompt.tsx) registers the
