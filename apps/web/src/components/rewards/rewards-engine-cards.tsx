@@ -1,6 +1,6 @@
 "use client";
 
-import { CheckCircle2, Clock, RotateCw } from "lucide-react";
+import { CheckCircle2, Clock } from "lucide-react";
 import {
   CheckDot,
   Flame,
@@ -40,15 +40,12 @@ export function RewardStatusPill({
     <span
       className={cn(
         "label-mono inline-flex items-center gap-1 rounded-full px-1.5 py-[2px] text-[9px]",
-        pending ? "bg-yellow-soft text-ink" : "bg-orange-soft text-orange",
+        "bg-yellow-soft text-ink",
       )}
+      title={pending ? undefined : "We're sending it again. Nothing to do — it lands in your wallet automatically."}
     >
-      {pending ? (
-        <Clock className="h-2.5 w-2.5" strokeWidth={2.6} />
-      ) : (
-        <RotateCw className="h-2.5 w-2.5" strokeWidth={2.6} />
-      )}
-      {pending ? "Pending" : "Retrying"}
+      <Clock className="h-2.5 w-2.5" strokeWidth={2.6} />
+      {pending ? "On the way" : "Sending soon"}
     </span>
   );
 }
@@ -134,9 +131,9 @@ export function RewardsEarnedCard({
           </span>
         ) : null}
         {totals.failed > 0 ? (
-          <span className="label-mono inline-flex items-center gap-1 text-[10px] text-orange">
-            <RotateCw className="h-3 w-3" strokeWidth={2.4} />
-            {fmt(totals.failed)} retrying
+          <span className="label-mono inline-flex items-center gap-1 text-[10px] text-ink/70">
+            <Clock className="h-3 w-3" strokeWidth={2.4} />+
+            {fmt(totals.failed)} sending soon, no action needed
           </span>
         ) : null}
       </div>

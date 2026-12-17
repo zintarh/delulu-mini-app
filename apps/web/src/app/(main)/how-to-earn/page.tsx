@@ -169,7 +169,7 @@ export default function HowToEarnPage() {
         <section>
           <h2 className="m-0 mb-3 text-[20px] font-extrabold tracking-[-0.015em]">Ways to earn</h2>
           <div className="flex flex-col gap-2.5">
-            {/* The two rewards everything else hangs off: the weekly pot and 10% cashback. */}
+            {/* The two rewards everything else hangs off: the weekly pot and 5% cashback. */}
             <WayToEarn
               art={<span className="text-[30px] leading-none">🏆</span>}
               title="Weekly pool"
@@ -179,9 +179,9 @@ export default function HowToEarnPage() {
             />
             <WayToEarn
               art={<Trophy size={38} />}
-              title="10% cashback"
+              title="5% cashback"
               sub="On every stake: a little each day you keep, the rest when you finish, plus your stake back."
-              badge="10%"
+              badge="5%"
               href="/explore"
             />
           </div>

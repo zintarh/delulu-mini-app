@@ -61,7 +61,7 @@ export type RewardOutcome =
   /** Proof cashback held until the player tops up this card or cheers someone today (lib/rewards/move-gate.ts). */
   | { result: "locked"; amount: number; payoutStatus: PayoutStatus; unlockBy?: UnlockBy }
   | {
-      result: "daily_limit" | "goal_released" | "same_habit" | "not_reached" | "not_complete" | "no_tier" | "legacy" | "disabled";
+      result: "daily_limit" | "goal_released" | "same_habit" | "not_reached" | "not_complete" | "no_tier" | "legacy" | "disabled" | "weekly_limit";
     }
   /**
    * No free earning slot. `freeOn` is set when every slot is locked by a
@@ -510,7 +510,8 @@ export async function evaluateWeekly(
     rewardDay: start,
     metadata: { streakDays, weekStart: start, weekEnd: end },
   });
-  return pay(admin, reserved.id, amount, reserved.status, deadline);
+  if (reserved.amount <= 0) return { result: "weekly_limit" };
+  return pay(admin, reserved.id, reserved.amount, reserved.status, deadline);
 }
 
 /**
@@ -569,7 +570,7 @@ export async function evaluateStreakMilestones(
       rewardDay: addDays(run.start, tier.minDays - 1),
       metadata: { streakDays: tier.minDays, streakStart: run.start },
     });
-    outcome = await pay(admin, reserved.id, tier.amount, reserved.status, deadline);
+    outcome = reserved.amount <= 0 ? { result: "weekly_limit" } : await pay(admin, reserved.id, reserved.amount, reserved.status, deadline);
   }
   return outcome;
 }
@@ -697,7 +698,8 @@ export async function evaluateCampaignCompletion(
     rewardDay: rewardDayFor(new Date(), config.timezone),
     metadata: { durationDays, milestoneCount, owedMilestones: owed.length, fullAmount, share },
   });
-  return pay(admin, reserved.id, amount, reserved.status, deadline);
+  if (reserved.amount <= 0) return { result: "weekly_limit" };
+  return pay(admin, reserved.id, reserved.amount, reserved.status, deadline);
 }
 
 /** PeriodOutcome.Success in ForfeitMarket.sol. */
@@ -817,7 +819,8 @@ export async function evaluateGoalCompletion(
     rewardDay: rewardDayFor(new Date(), config.timezone),
     metadata: { durationDays, totalPeriods, rewardedProofs, fullAmount, share },
   });
-  return pay(admin, reserved.id, amount, reserved.status, deadline);
+  if (reserved.amount <= 0) return { result: "weekly_limit" };
+  return pay(admin, reserved.id, reserved.amount, reserved.status, deadline);
 }
 
 /**

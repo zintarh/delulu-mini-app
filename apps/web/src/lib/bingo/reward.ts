@@ -78,7 +78,7 @@ async function boostCashbackForGoal(admin: Admin, goalRef: string): Promise<numb
   if (goal?.on_chain_commitment_id == null) return null;
   const { data: attempt } = await admin
     .from("bingo_attempts")
-    .select("id, stake_amount, bingo_campaigns!inner(duration_days)")
+    .select("id, stake_amount, started_at, bingo_campaigns!inner(duration_days)")
     .eq("forfeit_commitment_id", goal.on_chain_commitment_id)
     .maybeSingle();
   if (!attempt || !(Number(attempt.stake_amount) > 0)) return null;
@@ -94,6 +94,7 @@ async function boostCashbackForGoal(admin: Admin, goalRef: string): Promise<numb
     boosts,
     keptSlots: (squares ?? []).map((q) => Number(q.square_index)),
     days: camp.duration_days,
+    startedAt: attempt.started_at as string | null,
   }).cashback;
 }
 

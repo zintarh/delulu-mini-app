@@ -44,7 +44,7 @@ export function HomePotCard({ className }: { className?: string }) {
         <p className="m-0 mb-1.5 text-[12px] font-extrabold">Higher stake = more tickets = bigger share</p>
         <TicketLadder newcomer={stakeRules.tier === "newcomer"} dark />
       </Link>
-        <p className="m-0 mt-2 text-[12px] font-bold text-[#5c4a0a]">Stick with the habit by joining a Bingo. Plus 10% back on the stake. New players are in just for showing up.</p>
+        <p className="m-0 mt-2 text-[12px] font-bold text-[#5c4a0a]">Stick with the habit by joining a Bingo. Plus 5% back on the stake. New players are in just for showing up.</p>
         <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
           <WatchHowItWorks className="text-[13px]" />
           <Link href="/how-it-works" className="text-[13px] font-extrabold text-ink underline decoration-2 underline-offset-2">

@@ -135,7 +135,7 @@ function HeroChips() {
   const chip = "inline-flex h-8 items-center gap-1.5 rounded-full bg-well px-3 text-[13px] font-semibold text-ink";
   return (
     <div className="flex animate-rise flex-wrap gap-2 [animation-delay:.35s]">
-      <span className={chip}><Coin size={16} /> 10% back on every proof</span>
+      <span className={chip}><Coin size={16} /> 5% back on every card</span>
       <span className={chip}><Trophy size={16} /> Stake back when you finish</span>
     </div>
   );
@@ -225,9 +225,9 @@ export function TwoWaysSection() {
         <div className="grid grid-cols-[repeat(auto-fit,minmax(260px,1fr))] gap-6">
           <div data-reveal="right" style={revealDelay(0.08)} className={card}>
             <Coin size={44} />
-            <span className="text-[40px] font-bold leading-none">10%</span>
+            <span className="text-[40px] font-bold leading-none">5%</span>
             <span className="text-[18px] font-bold">Back on every card</span>
-            <span className="text-[15px] leading-snug text-muted-foreground">A share lands on every proof you keep. Finish the card and the rest of the 10% lands with your stake.</span>
+            <span className="text-[15px] leading-snug text-muted-foreground">A share lands on every proof you keep. Finish the card and the rest of the 5% lands with your stake.</span>
           </div>
           <div data-reveal="right" style={revealDelay(0.1)} className={card}>
             <Lulu size={48} mood="kept" />
@@ -336,7 +336,7 @@ export function StoriesSection() {
 /* ---------------------------------------------------------------- FAQ */
 const FAQS: [string, string][] = [
   ["Do I need money to start?", "Claim free G$ every day from GoodDollar after one face check, then play it on a Bingo card."],
-  ["How much can I earn?", "Play a card and you get 10% of your stake back: a share on every proof, the rest when you finish, plus your stake. Show up all 7 days and you also share $100 that week, worth 1,000,000 G$."],
+  ["How much can I earn?", "Play a card and you get 5% of your stake back: a share on every proof, the rest when you finish, plus your stake. Show up all 7 days and you also share $100 that week, worth 1,000,000 G$."],
   ["What happens if I miss a day?", "The card ends and that stake goes to the community pool. You keep everything you've earned so far, and you can start another Bingo."],
   ["How are proofs checked?", "AI checks your proof in seconds. Each day runs midnight to midnight, so you have the whole day to submit it."],
   ["Can I turn it into naira?", "Yes. Cash out G$ to a Nigerian bank with GoodCash. The rate moves with the market."],
@@ -386,7 +386,7 @@ export function FinalCta() {
             Pick a card. Play it.
           </h2>
           <p className="m-0 text-[16px] font-medium leading-snug text-[#5c4a0a]">
-            One proof a day. 10% back on the card, and a share of $100 (1,000,000 G$) when you show up all week.
+            One proof a day. 5% back on the card, and a share of $100 (1,000,000 G$) when you show up all week.
           </p>
           <div>
             <Link href={APP_HOME} className={gameButtonClass({ variant: "ink", size: "lg" })}>

@@ -44,7 +44,7 @@ export function BingoEarnings({ bingo, className }: { bingo: BingoView; classNam
         {rows.every((r) => bingo.tiers.find((t) => t.key === r.key)?.potShare)
           ? `${rows[0].day} G$ a photo for ${days} days · finishers split what others lose · your stake back`
           : rows.every((r) => bingo.tiers.find((t) => t.key === r.key)?.rewardPerSquare != null)
-            ? "10% of your stake back: a little each day, the rest when you finish, plus your stake."
+            ? "5% of your stake back: a little each day, the rest when you finish, plus your stake."
             : `${perDay} G$ a photo for ${days} days, cashback at the end, and your stake back.`}
       </p>
       {rows.length > 1 ? (

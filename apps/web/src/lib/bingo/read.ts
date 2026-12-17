@@ -278,7 +278,7 @@ export async function buildBingoView(
         const [boosts, boosters] = await Promise.all([loadBoosts(admin, mine.id), boostersToday(admin)]);
         const kept = r.card.squares.filter((sq) => sq.state === "filled").map((sq) => sq.index);
         const stake = Number(mine.stake_amount);
-        const sum = boostSummary({ startStake: stake, boosts, keptSlots: kept, days: campaign.duration_days });
+        const sum = boostSummary({ startStake: stake, boosts, keptSlots: kept, days: campaign.duration_days, startedAt: mine.started_at });
         // Top up anytime (ForfeitMarket v5, 26 Nov): before today's photo it counts for
         // today, after it for tomorrow. None once the last day is done (the goal has ended).
         const nextDay = r.today != null && r.todayUsed ? r.today + 1 : r.today;

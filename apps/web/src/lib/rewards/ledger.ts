@@ -29,6 +29,42 @@ export function overCeiling(dedupeKey: string, amount: number): boolean {
 }
 const CEILING_NOTE = "Blocked: over the payout ceiling, never sent";
 
+/**
+ * Most G$ one wallet can be granted in any 7 days (17 Dec 2026), daily proofs
+ * included in the count. A reward that would go over is cut to what's left;
+ * with nothing left it's recorded, never sent, and hidden from the player.
+ * The weekly pool and the week-two program have their own ceilings.
+ */
+export const WEEKLY_WALLET_CAP_G = 2_000;
+export const WEEKLY_CAP_NOTE = "Weekly limit reached — not sent";
+const WEEK_MS = 7 * 86_400_000;
+const outsideWeeklyCap = (dedupeKey: string) => dedupeKey.startsWith("active-pot:") || dedupeKey.startsWith("week-two:");
+
+/** Pure: how much of `amount` fits under the weekly cap, given what the wallet was granted in the last 7 days. */
+export function weeklyCapRoom(amount: number, grantedThisWeek: number, cap = WEEKLY_WALLET_CAP_G): number {
+  return Math.max(0, Math.min(amount, Math.floor(cap - grantedThisWeek)));
+}
+
+/** G$ granted to `wallet` in the last 7 days that is (or will be) paid: not rows that were never sent. */
+async function grantedThisWeek(admin: SupabaseAdmin, wallet: string): Promise<number> {
+  const { data, error } = await admin
+    .from("reward_payouts")
+    .select("amount, status, last_error, dedupe_key, metadata")
+    .eq("wallet", wallet.toLowerCase())
+    .gte("created_at", new Date(Date.now() - WEEK_MS).toISOString())
+    .limit(1000);
+  if (error) throw new Error(`[rewards] weekly cap lookup: ${error.message}`);
+  let total = 0;
+  for (const r of data ?? []) {
+    const meta = (r.metadata ?? {}) as { weeklyCap?: unknown; moveLock?: { expired?: unknown } };
+    if (meta.weeklyCap || meta.moveLock?.expired) continue;
+    if (r.status === "failed" && r.last_error === CEILING_NOTE) continue;
+    if (outsideWeeklyCap(String(r.dedupe_key))) continue;
+    total += Number(r.amount) || 0;
+  }
+  return total;
+}
+
 export type PayoutStatus = "pending" | "processing" | "submitted" | "confirmed" | "failed";
 
 export type RewardPayoutRow = {
@@ -76,17 +112,37 @@ export async function reserveReward(
     sourceProofId?: string | null;
     metadata?: Record<string, unknown>;
   },
-): Promise<{ id: string; status: PayoutStatus; created: boolean }> {
+): Promise<{ id: string; status: PayoutStatus; created: boolean; amount: number }> {
   if (overCeiling(row.dedupeKey, row.amount)) {
     throw new Error(`[rewards] ${row.dedupeKey}: ${row.amount} G$ is over the ceiling (${payoutCeiling(row.dedupeKey)})`);
   }
+
+  // Already reserved: return it as it is (the cap was applied when it was made).
+  const sendable = (r: { amount: unknown; metadata: unknown }) => ((r.metadata as { weeklyCap?: unknown } | null)?.weeklyCap ? 0 : Number(r.amount));
+  const { data: prior } = await admin.from("reward_payouts").select("id, status, amount, metadata").eq("dedupe_key", row.dedupeKey).maybeSingle();
+  if (prior) return { id: prior.id as string, status: prior.status as PayoutStatus, created: false, amount: sendable(prior) };
+
+  let amount = row.amount;
+  let metadata = row.metadata ?? {};
+  let blocked = false;
+  if (!outsideWeeklyCap(row.dedupeKey)) {
+    const room = weeklyCapRoom(row.amount, await grantedThisWeek(admin, row.wallet));
+    if (room <= 0) {
+      blocked = true;
+      metadata = { ...metadata, weeklyCap: true, cappedFrom: row.amount };
+    } else if (room < row.amount) {
+      amount = room;
+      metadata = { ...metadata, cappedFrom: row.amount };
+    }
+  }
+
   const { data: inserted, error } = await admin
     .from("reward_payouts")
     .upsert(
       {
         wallet: row.wallet.toLowerCase(),
         category: row.category,
-        amount: row.amount,
+        amount,
         dedupe_key: row.dedupeKey,
         reward_id: row.rewardId,
         goal_kind: row.goalKind ?? null,
@@ -94,23 +150,24 @@ export async function reserveReward(
         period_key: row.periodKey,
         reward_day: row.rewardDay,
         source_proof_id: row.sourceProofId ?? null,
-        metadata: row.metadata ?? {},
+        metadata,
+        ...(blocked ? { status: "failed", last_error: WEEKLY_CAP_NOTE } : {}),
       },
       { onConflict: "dedupe_key", ignoreDuplicates: true },
     )
     .select("id, status");
   if (error) throw new Error(`[rewards] reserve ${row.dedupeKey}: ${error.message}`);
   if (inserted && inserted.length > 0) {
-    return { id: inserted[0].id as string, status: inserted[0].status as PayoutStatus, created: true };
+    return { id: inserted[0].id as string, status: inserted[0].status as PayoutStatus, created: true, amount: blocked ? 0 : amount };
   }
 
   const { data: existing, error: readError } = await admin
     .from("reward_payouts")
-    .select("id, status")
+    .select("id, status, amount, metadata")
     .eq("dedupe_key", row.dedupeKey)
     .single();
   if (readError || !existing) throw new Error(`[rewards] reserve ${row.dedupeKey}: row vanished`);
-  return { id: existing.id as string, status: existing.status as PayoutStatus, created: false };
+  return { id: existing.id as string, status: existing.status as PayoutStatus, created: false, amount: sendable(existing) };
 }
 
 async function markConfirmed(admin: SupabaseAdmin, id: string, txHash: string | null) {
@@ -188,6 +245,8 @@ export async function processPayout(
   if (before && (before.metadata as { moveLock?: unknown } | null)?.moveLock) {
     return before.status === "failed" ? "failed" : "pending";
   }
+  // Over the wallet's weekly limit: recorded, never sent.
+  if (before && (before.metadata as { weeklyCap?: unknown } | null)?.weeklyCap) return "failed";
   if (before && overCeiling(String(before.dedupe_key), Number(before.amount))) {
     if (before.status !== "confirmed" && before.last_error !== CEILING_NOTE) {
       await admin.from("reward_payouts").update({ status: "failed", locked_at: null, last_error: CEILING_NOTE }).eq("id", payoutId).neq("status", "confirmed");

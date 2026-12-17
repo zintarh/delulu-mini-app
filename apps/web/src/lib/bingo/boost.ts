@@ -26,12 +26,27 @@ export const BOOST_ABI = parseAbi([
   "event CommitmentBoosted(uint256 indexed commitmentId, uint32 indexed periodIndex, address indexed creator, uint256 amount, uint256 newStakeAmount)",
 ]);
 
+/**
+ * Finishing cashback (cut 17 Dec 2026): 5% of the pot, +0.5% per boosted day
+ * kept, at most 8%, and never more than CASHBACK_CAP_G per card. Cards started
+ * before BOOST_RULES_FROM keep the old 10–17%, uncapped, as promised when they joined.
+ */
 export const BOOST = {
   live: process.env.NEXT_PUBLIC_DAILY_BOOST === "1",
-  basePct: 10,
-  stepPct: 1,
-  maxPct: 17,
+  basePct: 5,
+  stepPct: 0.5,
+  maxPct: 8,
 } as const;
+export const BOOST_OLD = { basePct: 10, stepPct: 1, maxPct: 17 } as const;
+export const BOOST_RULES_FROM = "2026-12-17T09:30:00Z";
+export const CASHBACK_CAP_G = 1_000;
+
+/** Whether a card started at `startedAt` is on the old (10–17%, uncapped) cashback. Unknown start → new rules. */
+export function onOldCashback(startedAt: string | null | undefined): boolean {
+  if (!startedAt) return false;
+  const t = Date.parse(startedAt);
+  return Number.isFinite(t) && t < Date.parse(BOOST_RULES_FROM);
+}
 
 /** Smallest top-up the app will send. The contract still accepts 1 wei; this is the product floor. */
 export const MIN_TOP_UP_G = 100;
@@ -53,7 +68,7 @@ export type BoostSummary = {
   /** Cashback % on the counted pot. */
   pct: number;
   cashback: number;
-  /** Every day of the card boosted and kept so far — the "17% club" once the card is done. */
+  /** Every day of the card boosted and kept so far — the top % once the card is done. */
   perfect: boolean;
 };
 
@@ -63,6 +78,8 @@ export function boostSummary(input: {
   boosts: BoostDay[];
   keptSlots: Iterable<number>;
   days: number;
+  /** When the card started: cards from before BOOST_RULES_FROM keep the old rules. */
+  startedAt?: string | null;
 }): BoostSummary {
   const kept = new Set(input.keptSlots);
   const bySlot = new Map<number, number>();
@@ -75,13 +92,16 @@ export function boostSummary(input: {
     countedPot += amount;
     if (kept.has(slot) && amount > 0) boostedKeptDays++;
   }
-  const pct = Math.min(BOOST.maxPct, BOOST.basePct + BOOST.stepPct * boostedKeptDays);
+  const old = onOldCashback(input.startedAt);
+  const rules = old ? BOOST_OLD : BOOST;
+  const pct = Math.min(rules.maxPct, rules.basePct + rules.stepPct * boostedKeptDays);
+  const raw = Math.floor((countedPot * pct) / 100);
   return {
     pot,
     countedPot,
     boostedKeptDays,
     pct,
-    cashback: Math.floor((countedPot * pct) / 100),
+    cashback: old ? raw : Math.min(CASHBACK_CAP_G, raw),
     perfect: input.days > 0 && boostedKeptDays >= input.days,
   };
 }

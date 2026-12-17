@@ -95,6 +95,8 @@ export async function GET(request: NextRequest) {
         .eq("wallet", wallet)
         // Cashback not unlocked by a move that day stayed in the pot: not the player's reward.
         .is("metadata->moveLock->>expired", null)
+        // Over the weekly limit: never sent, not the player's reward.
+        .is("metadata->>weeklyCap", null)
         .order("created_at", { ascending: false })
         .limit(2000),
       admin

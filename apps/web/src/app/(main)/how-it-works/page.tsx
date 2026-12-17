@@ -23,7 +23,7 @@ const CHAPTERS = [
   {
     n: "02",
     title: "Staking is how you play",
-    body: `You put G$ on a 7-day Bingo and post one photo a day. Keep every day and your stake comes back, plus 10%: a little on each day you keep, the rest when you finish. Miss a day and that stake goes to the pool. You can start with ${fmt(STARTER_STAKE)} G$ on one of the four first cards.`,
+    body: `You put G$ on a 7-day Bingo and post one photo a day. Keep every day and your stake comes back, plus 5%: a little on each day you keep, the rest when you finish. Miss a day and that stake goes to the pool. You can start with ${fmt(STARTER_STAKE)} G$ on one of the four first cards.`,
   },
   {
     n: "03",
@@ -73,7 +73,7 @@ export default function HowItWorksPage() {
             A habit with money on it
           </h2>
           <p className="relative m-0 mt-3 max-w-[20rem] text-[14px] font-semibold leading-snug text-white/80">
-            Pick a card. Stake G$. Show up every day. Your stake comes back with 10% on top, and a full week puts you in the ${ACTIVE_POT.weeklyUsd} pool ({fmt(ACTIVE_POT.weeklyG)} G$).
+            Pick a card. Stake G$. Show up every day. Your stake comes back with 5% on top, and a full week puts you in the ${ACTIVE_POT.weeklyUsd} pool ({fmt(ACTIVE_POT.weeklyG)} G$).
           </p>
         </section>
 

@@ -710,7 +710,6 @@ function LedgerRow({ item }: { item: ActivityItem }) {
         className={cn(
           "label-mono shrink-0 text-[13px] font-semibold tracking-[0.06em]",
           tone,
-          item.status === "failed" && "line-through",
         )}
       >
         {amount}

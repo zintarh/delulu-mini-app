@@ -16,7 +16,8 @@ import { checkWalletAlerts } from "@/lib/alerts/wallet-alerts";
 
 /**
  * Rewards Engine upkeep. Hit every 15 minutes by GitHub Actions
- * (.github/workflows/rewards-payouts.yml), daily by Vercel cron as a fallback.
+ * (.github/workflows/rewards-payouts.yml) and every 10 minutes by Vercel cron
+ * (GitHub runs its schedule only a few times a day).
  *
  *  0. pot:       players' missed stakes → the Delulu treasury (revenue; never paid out as rewards)
  *  1. sweep:     reserves weekly/completion rewards a crashed request missed
