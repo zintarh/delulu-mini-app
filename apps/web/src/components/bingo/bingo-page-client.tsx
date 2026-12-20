@@ -17,7 +17,7 @@ import { BingoPlayers } from "@/components/bingo/bingo-players";
 import { PhotoPrivacySwitch } from "@/components/bingo/photo-privacy-switch";
 import { BoostCard } from "@/components/bingo/boost-card";
 import { BingoEarnings, BingoEarningsLine } from "@/components/bingo/bingo-earnings";
-import { CheerContestBanner, CheerPrompt, useCheerContest } from "@/components/bingo/cheers";
+import { CheerContestBanner, useCheerContest } from "@/components/bingo/cheers";
 import { BingoJoinSheet } from "@/components/bingo/bingo-join-sheet";
 import { BingoProofSheet } from "@/components/bingo/bingo-proof-sheet";
 import { StreakFreezeButton } from "@/components/bingo/streak-freeze-button";
@@ -475,7 +475,6 @@ export function BingoPageClient({ slug }: { slug: string }) {
           closesAt={step.untilLabel === "closes" ? (step.until ?? null) : null}
         />
       ) : null}
-      <CheerPrompt contest={cheers.data} onPick={() => document.getElementById("players-list")?.scrollIntoView({ behavior: "smooth" })} />
     </MainPage>
   );
 }
