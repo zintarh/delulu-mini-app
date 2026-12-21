@@ -2,10 +2,13 @@
 
 export const MOVEMENT = {
   name: "G$ Movement",
-  /** Round 2: one week from Monday 14 Dec 2026 00:00 Lagos (was two weeks until 15 Dec). Ranked by the score in round-score.ts. Round 1 was 5–11 Dec. */
+  /** Round 2: from Monday 14 Dec 2026 00:00 Lagos. Ranked by the score in round-score.ts. Round 1 was 5–11 Dec. */
   startMs: Date.parse("2026-12-14T00:00:00+01:00"),
-  /** Monday 21 Dec 2026, 00:00 Lagos: the last day is Sunday 20 Dec. */
-  endMs: Date.parse("2026-12-21T00:00:00+01:00"),
+  /**
+   * Saturday 26 Dec 2026, 00:00 Lagos: the last day is Friday 25 Dec (Christmas).
+   * Extended on 21 Dec from Sunday 20 Dec, so winners are paid by the end of the week.
+   */
+  endMs: Date.parse("2026-12-26T00:00:00+01:00"),
   minG: 500,
   /** Eligible boosts that count toward rank, per card, per Lagos day. */
   dailyBoostCap: 5,
@@ -91,7 +94,8 @@ export function lagosDayBounds(ms = Date.now()) {
 export function movementDates() {
   const opts: Intl.DateTimeFormatOptions = { weekday: "short", day: "numeric", month: "short", timeZone: "Africa/Lagos" };
   const start = new Date(MOVEMENT.startMs).toLocaleDateString("en-GB", opts);
-  const end = new Date(MOVEMENT.endMs).toLocaleDateString("en-GB", opts);
+  // endMs is the first moment after the round: show the last day that counts.
+  const end = new Date(MOVEMENT.endMs - 1).toLocaleDateString("en-GB", opts);
   return { start, end, range: `${start} – ${end}` };
 }
 
