@@ -9,8 +9,6 @@ import { ArrowLeftRight, ChevronRight, Gift, Loader2, ShieldCheck } from "lucide
 import { BuyGdButton } from "@/components/wallet/buy-gd-sheet";
 import { FlowStateCard } from "@/components/home/flow-state-card";
 import { Coin, Flame, Trophy } from "@/components/ds";
-import { UserAvatar } from "@/components/ui/user-avatar";
-import { usePfps } from "@/hooks/use-profile-pfp";
 import { useAuth } from "@/hooks/use-auth";
 import { useUserStreak } from "@/hooks/useUserStreak";
 import { useTokenBalance } from "@/hooks/use-token-balance";
@@ -215,64 +213,6 @@ function PotCard({ address }: { address: string | null }) {
   );
 }
 
-type NearRow = { rank: number; wallet_address: string; username: string | null; points_total: number };
-
-/** The week's top 10, always. */
-function BoardCard({ address }: { address: string | null }) {
-  const { data, isLoading } = useQuery<{ leaderboard: NearRow[]; myEntry: { rank: number } | null }>({
-    queryKey: ["rail-board", address],
-    queryFn: async () => {
-      const q = new URLSearchParams({ window: "week" });
-      if (address) q.set("address", address);
-      const r = await fetch(`/api/leaderboard/global?${q}`);
-      if (!r.ok) throw new Error("board");
-      return r.json();
-    },
-    staleTime: 120_000,
-  });
-  const rows = data?.leaderboard.slice(0, 10) ?? [];
-  const me = address?.toLowerCase();
-  // Real profile photos (initials only for players who never added one).
-  const pfps = usePfps(rows.map((r) => r.wallet_address));
-
-  return (
-    <Card>
-      <CardTitle href="/leaderboard" action="See all">
-        This week&apos;s board
-      </CardTitle>
-      {isLoading ? (
-        <div className="flex flex-col gap-2">
-          {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => (
-            <span key={i} className="h-9 animate-pulse rounded-xl bg-well" />
-          ))}
-        </div>
-      ) : rows.length === 0 ? (
-        <p className="m-0 text-[14px] font-semibold text-muted-foreground">No one has scored this week yet. Be first.</p>
-      ) : (
-        <ol className="m-0 flex list-none flex-col gap-1 p-0">
-          {rows.map((r) => {
-            const mine = r.wallet_address.toLowerCase() === me;
-            return (
-              <li
-                key={r.wallet_address}
-                className={cn("flex items-center gap-2.5 rounded-xl px-2 py-1.5", mine && "bg-yellow-soft")}
-              >
-                <span className="w-7 shrink-0 text-right text-[13px] font-semibold tabular-nums text-muted-foreground">{r.rank}</span>
-                <UserAvatar address={r.wallet_address} username={r.username} pfpUrl={pfps[r.wallet_address.toLowerCase()]} size={32} />
-                <span className="min-w-0 flex-1 truncate text-[14px] font-bold">{mine ? "You" : (r.username ?? `${r.wallet_address.slice(0, 6)}…`)}</span>
-                <span className="shrink-0 text-[13px] font-bold tabular-nums text-muted-foreground">{fmtShort(r.points_total)} pts</span>
-              </li>
-            );
-          })}
-        </ol>
-      )}
-      {address && !data?.myEntry && !isLoading ? (
-        <p className="m-0 mt-2 text-[13px] font-semibold text-muted-foreground">Keep a day this week to get on the board.</p>
-      ) : null}
-    </Card>
-  );
-}
-
 function GuestCard() {
   return (
     <Card>
@@ -308,11 +248,8 @@ export function RightRail() {
       {signedIn && !onMoney ? <ClaimCard /> : null}
       {signedIn ? <FlowStateCard /> : null}
       <PotCard address={signedIn ? address! : null} />
-      {onBoard || pathname.startsWith("/movement") ? null : movementIsContest() ? (
-        <MovementBoard compact />
-      ) : (
-        <BoardCard address={signedIn ? address! : null} />
-      )}
+      {/* Always the Trophy page's board, so Home and /leaderboard never show a different #1. */}
+      {onBoard || pathname.startsWith("/movement") ? null : <MovementBoard compact />}
       <nav aria-label="More" className="mt-auto grid grid-cols-2 gap-x-4 gap-y-1.5 px-1 text-[13px] font-bold text-muted-foreground">
         <Link href="/how-to-earn" className="text-muted-foreground no-underline hover:text-ink">
           How to earn
