@@ -372,7 +372,7 @@ export function useFlowVote() {
     /** They already backed Delulu, and editVoter has since raised their budget. */
     again: !!allocation && allocation.voted && !!snapshot && hasUnallocatedVotes(snapshot),
     /** Delulu's votes from this player, and how many they have in all (0 before claiming). */
-    votes: allocation ? allocation.current + allocation.past : 0n,
+    votes: allocation ? allocation.current : 0n,
     votingPower: snapshot?.votingPower ?? 0n,
     /** Votes this tap gives Delulu: everything free minus what's already on it (10 in a new round). */
     newVotes: allocation ? Number(allocation.maximum > allocation.current ? allocation.maximum - allocation.current : 0n) : 0,

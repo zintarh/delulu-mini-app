@@ -1,7 +1,7 @@
 import { createPublicClient, http, type Address } from "viem";
 import { celo } from "viem/chains";
 import type { getSupabaseAdmin } from "@/lib/push/supabase";
-import { FLOW_ABI, FLOW_COUNCIL, IDENTITY_ABI, IDENTITY_CONTRACT, PAST_RECIPIENTS, PROJECT_RECIPIENT, hasUnallocatedVotes, votedForDelulu, type FlowSnapshot } from "@/lib/flow-state";
+import { FLOW_ABI, FLOW_COUNCIL, IDENTITY_ABI, IDENTITY_CONTRACT, PROJECT_RECIPIENT, hasUnallocatedVotes, votedForDelulu, type FlowSnapshot } from "@/lib/flow-state";
 
 type Admin = NonNullable<ReturnType<typeof getSupabaseAdmin>>;
 
@@ -70,18 +70,15 @@ export async function flowTally(admin: Admin): Promise<FlowTally> {
     wallets.push(...(data ?? []).map((p) => String(p.address)));
     if (!data || data.length < 1000) break;
   }
-  const [states, ...recipients] = await Promise.all([
+  const [states, recipient] = await Promise.all([
     flowVoteStates(wallets),
-    ...[PROJECT_RECIPIENT, ...PAST_RECIPIENTS].map((r) =>
-      client().readContract({ address: FLOW_COUNCIL, abi: FLOW_ABI, functionName: "getRecipient", args: [r] }),
-    ),
+    client().readContract({ address: FLOW_COUNCIL, abi: FLOW_ABI, functionName: "getRecipient", args: [PROJECT_RECIPIENT] }),
   ]);
   const all = [...states.values()];
   const tally: FlowTally = {
     voters: all.filter((s) => s === "voted").length,
     canVote: all.filter((s) => s !== "unverified").length,
-    // Delulu's council votes at its current and earlier addresses.
-    votes: recipients.reduce((sum, r) => sum + Number(r.votes), 0),
+    votes: Number(recipient.votes),
     at: new Date().toISOString(),
   };
   cached = { tally, at: Date.now() };

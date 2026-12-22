@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { PAST_RECIPIENTS, PROJECT_RECIPIENT, ballotIsCastable, buildFlowVote, flowAllocation, flowClaimMessage, hasUnallocatedVotes, shouldAskFlowVote, votedForDelulu, type FlowSnapshot } from "@/lib/flow-state";
+import { PROJECT_RECIPIENT, ballotIsCastable, buildFlowVote, flowAllocation, flowClaimMessage, hasUnallocatedVotes, shouldAskFlowVote, votedForDelulu, type FlowSnapshot } from "@/lib/flow-state";
 
 const other = "0xb2914810724fe2fb871960eb200dea427854b1c7" as const;
 const snap = (over: Partial<FlowSnapshot> = {}): FlowSnapshot => ({ votingPower: 10n, votes: [], maxSpread: 0, verified: true, recipientActive: true, registered: true, ...over });
@@ -37,15 +37,16 @@ test("the ballot only touches Delulu, with every vote not on another project", (
   assert.throws(() => buildFlowVote(snap({ maxSpread: 1, votes: [{ recipient: other, amount: 4n }] }), 6n), /most projects/);
 });
 
-test("votes on Delulu's earlier address count as voted, so nobody is asked again", () => {
-  const old = "0x3B3E5eFe7A6e26bd97C3Aa5498056b39889B361D"; // checksummed, as the chain returns it
-  const a = flowAllocation(snap({ votes: [{ recipient: old as `0x${string}`, amount: 10n }] }));
-  assert.equal(a.voted, true);
-  assert.equal(a.past, 10n);
-  assert.equal(a.current, 0n);
-  assert.equal(votedForDelulu([{ recipient: old, amount: 3n }]), true);
+test("only Delulu's own address counts as voted — ACTION-ORDER and Onward are other teams", () => {
+  // These two were once listed as "earlier Delulu addresses"; on the council they are ACTION-ORDER and Onward.
+  for (const notOurs of ["0x3B3E5eFe7A6e26bd97C3Aa5498056b39889B361D", "0x2C9e818d1C0EeeA201AF0864Cc58C82081cF5627"]) {
+    const a = flowAllocation(snap({ votes: [{ recipient: notOurs as `0x${string}`, amount: 10n }] }));
+    assert.equal(a.voted, false);
+    assert.equal(a.maximum, 0n);
+    assert.equal(votedForDelulu([{ recipient: notOurs, amount: 3n }]), false);
+  }
   assert.equal(votedForDelulu([{ recipient: PROJECT_RECIPIENT.toUpperCase().replace("0X", "0x"), amount: 1n }]), true);
-  assert.equal(votedForDelulu([{ recipient: old, amount: 0n }]), false);
+  assert.equal(votedForDelulu([{ recipient: PROJECT_RECIPIENT, amount: 0n }]), false);
   assert.equal(votedForDelulu([{ recipient: other, amount: 5n }]), false);
   assert.equal(flowAllocation(snap()).voted, false);
 });
@@ -87,11 +88,7 @@ test("the vote ask opens for new players and returning players who still have vo
   assert.equal(shouldAskFlowVote({ status: "vote", pending: true }), false);
 });
 
-test("recipient addresses are stored lowercase (every check lowercases the chain's value)", () => {
+test("Delulu's recipient address is stored lowercase (every check lowercases the chain's value)", () => {
   assert.equal(PROJECT_RECIPIENT, PROJECT_RECIPIENT.toLowerCase());
-  for (const r of PAST_RECIPIENTS) assert.equal(r, r.toLowerCase());
   assert.equal(PROJECT_RECIPIENT, "0x5f3dd795ad9d626f5c0621b339a243220bcbd025");
-  // Voters for the other addresses are still "voted"; the active one is never also "past" (no double count).
-  assert.equal(votedForDelulu([{ recipient: "0x2C9e818d1C0EeeA201AF0864Cc58C82081cF5627", amount: 2n }]), true);
-  assert.ok(!PAST_RECIPIENTS.includes(PROJECT_RECIPIENT));
 });

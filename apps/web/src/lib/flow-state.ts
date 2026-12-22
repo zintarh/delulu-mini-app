@@ -14,14 +14,7 @@ export function setFlowStateLive(on: boolean) {
 
 
 export const PROJECT_RECIPIENT = "0x5f3dd795ad9d626f5c0621b339a243220bcbd025" as Address;
-export const PAST_RECIPIENTS: readonly Address[] = [
-  "0x3b3e5efe7a6e26bd97c3aa5498056b39889b361d",
-  "0x2c9e818d1c0eeea201af0864cc58c82081cf5627",
-];
-export const isDeluluRecipient = (recipient: string) => {
-  const r = recipient.toLowerCase();
-  return r === PROJECT_RECIPIENT || PAST_RECIPIENTS.includes(r as Address);
-};
+export const isDeluluRecipient = (recipient: string) => recipient.toLowerCase() === PROJECT_RECIPIENT;
 
 export const votedForDelulu = (votes: readonly { recipient: string; amount: bigint }[]) =>
 votes.some((v) => v.amount > 0n && isDeluluRecipient(v.recipient));
@@ -64,12 +57,10 @@ export function flowClaimMessage(address: Address, issuedAt: number) {
 /** Delulu's votes now, and the most it can get: everything not given to another project. */
 export function flowAllocation(snapshot: FlowSnapshot) {
   const current = snapshot.votes.find((v) => v.recipient.toLowerCase() === PROJECT_RECIPIENT)?.amount ?? 0n;
-  /** Votes on Delulu at an earlier address. They count as voted; they aren't free to move. */
-  const past = snapshot.votes.filter((v) => PAST_RECIPIENTS.includes(v.recipient.toLowerCase() as Address)).reduce((sum, v) => sum + v.amount, 0n);
   const other = snapshot.votes.filter((v) => v.recipient.toLowerCase() !== PROJECT_RECIPIENT && v.recipient !== zeroAddress);
   const otherTotal = other.reduce((sum, vote) => sum + vote.amount, 0n);
   const maximum = snapshot.votingPower > otherTotal ? snapshot.votingPower - otherTotal : 0n;
-  return { current, past, voted: current + past > 0n, other, otherTotal, maximum };
+  return { current, voted: current > 0n, other, otherTotal, maximum };
 }
 
 /**
