@@ -14,7 +14,8 @@ import { arePhotosPrivate, privatePhotoWallets } from "@/lib/bingo/privacy";
 import {
   CONTEST_MIN_PLAYERS,
   LEADERBOARD_SIZE,
-  moveMinFor,
+  canCheerAgain,
+  sendMinFor,
   cheerRecordWeek,
   lagosDay,
   nextContestStart,
@@ -36,14 +37,14 @@ export class CheerPendingError extends CheerError {}
  * the card owner is credited minus the pot cut). Direct wallet-to-wallet
  * transfers do not count. Rules: face-verified voters, only to card owners
  * whitelisted on GoodDollar right now (9 Dec 2026), not your own card,
- * one cheer per card per day, at least 100 G$, during a contest week or
- * G$ Movement Week.
+ * during a contest week or G$ Movement. One cheer per card per day, except
+ * during G$ Movement, when the same card can be cheered again and again.
  */
 export async function recordCheer(admin: Admin, voter: string, attemptId: string, txHash: `0x${string}`, amount: number) {
   const from = voter.toLowerCase();
   const week = cheerRecordWeek();
   if (!week) throw new CheerError("Cheering opens with the next round.");
-  const minCheer = moveMinFor(stakeTierFor(await loadStakeActivity(admin, from)));
+  const minCheer = sendMinFor(stakeTierFor(await loadStakeActivity(admin, from)));
   if (!(amount >= minCheer)) throw new CheerError(`Cheers start at ${minCheer.toLocaleString("en-US")} G$.`);
 
   const { data: attempt } = await admin.from("bingo_attempts").select("id, wallet, campaign_id").eq("id", attemptId).maybeSingle();
@@ -56,7 +57,9 @@ export async function recordCheer(admin: Admin, voter: string, attemptId: string
   if (!(await isWhitelistedNow(to))) throw new CheerError("This player isn't verified on GoodDollar, so cheers to them don't count.");
 
   const day = lagosDay(Date.now());
-  const { data: dup } = await admin.from("card_cheers").select("id").eq("attempt_id", attemptId).eq("from_wallet", from).eq("lagos_day", day).maybeSingle();
+  const { data: dup } = canCheerAgain()
+    ? { data: null }
+    : await admin.from("card_cheers").select("id").eq("attempt_id", attemptId).eq("from_wallet", from).eq("lagos_day", day).limit(1).maybeSingle();
   if (dup) throw new CheerError("You've cheered this card today. Cheer someone else — you can cheer as many cards as you want.");
 
   // The wallet's hash isn't proof: wait for the receipt and match RewardVault.cheer.
@@ -83,7 +86,12 @@ export async function recordCheer(admin: Admin, voter: string, attemptId: string
     lagos_day: day,
   });
   if (error && !/duplicate|unique/i.test(error.message)) throw error;
-  if (error) return; // already counted (a retry) — already notified too
+  if (error) {
+    // Already counted (a retry) — already notified too. Any other clash must not pass as counted: the G$ was sent.
+    const { data: same } = await admin.from("card_cheers").select("id").eq("tx_hash", txHash.toLowerCase()).maybeSingle();
+    if (same) return;
+    throw new Error(`cheer ${txHash} sent but not recorded: ${error.message} — run docs/migrations/20270101_cheer_again.sql`);
+  }
 
   // A cheer is a move: it unlocks one of the cheerer's held cashbacks today.
   await unlockForMove(admin, from, { kind: "cheer", ref: txHash.toLowerCase(), amount }).catch((e) => console.error("[cheers] unlock failed", e));

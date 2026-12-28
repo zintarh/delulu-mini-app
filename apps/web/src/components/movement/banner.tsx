@@ -19,12 +19,12 @@ export function MovementBanner({ className }: { className?: string }) {
   if (phase === "after") return null;
   const clock = movementCountdown();
   const when = phase === "before" ? `Starts in ${clock.label}` : `Ends in ${clock.label}`;
-  const me = data?.points?.me;
+  const me = data?.board?.me;
   const line = !address
     ? movementWeightsLabel()
     : me
       ? `${place(me.rank)} · score ${me.score.total} / 100`
-      : "Keep today on a card to get on the board";
+      : phase === "before" ? movementWeightsLabel() : "Top up or cheer to get on the board";
 
   return (
     <Link href="/movement" className={cn("flex items-center justify-between gap-3 rounded-2xl bg-ink px-3 py-2.5 text-white no-underline", className)}>

@@ -12,9 +12,9 @@ import { useTokenApproval } from "@/hooks/use-token-approval";
 import { useTokenBalance } from "@/hooks/use-token-balance";
 import { useUnifiedWriteContract } from "@/hooks/use-unified-write-contract";
 import { BOOST_ABI } from "@/lib/bingo/boost";
-import { moveMinFor } from "@/lib/bingo/cheers";
+import { moveMinFor, sendMinFor } from "@/lib/bingo/cheers";
 import { useStakeRules } from "@/hooks/use-stake-rules";
-import { MOVEMENT, movementBoostAgainCopy, movementBoostCappedCopy, movementBoostFormCopy, movementBoostRankedCopy, movementPhase } from "@/lib/movement/config";
+import { movementBoostAgainCopy, movementBoostFormCopy, movementPhase } from "@/lib/movement/config";
 import type { BingoView } from "@/lib/bingo/view";
 import { GOODDOLLAR_ADDRESSES, getForfeitMarketAddress } from "@/lib/constant";
 import { showAppToast, fireConfetti } from "@/lib/celebrate";
@@ -60,9 +60,12 @@ export function BoostCard({
   const boost = me?.boost;
   const ended = !me || me.phase === "ended" || me.missedDay;
   const { address } = useAuth();
-  // Top-ups from 100 G$ are for new players only; everyone else (and anyone still loading) from 500.
+  // New players top up from 100 G$, everyone else (and anyone still loading) from 500; during G$ Movement, 100 for all.
   const { rules, loading: rulesLoading } = useStakeRules(address);
-  const MIN_TOP_UP_G = moveMinFor(!rulesLoading && rules.tier === "newcomer" ? "newcomer" : "regular");
+  const tier = !rulesLoading && rules.tier === "newcomer" ? "newcomer" : "regular";
+  const MIN_TOP_UP_G = sendMinFor(tier);
+  // Cashback still needs the usual amount, so that is what the sheet starts on.
+  const cashbackMin = moveMinFor(tier);
   const qc = useQueryClient();
   const chainId = useChainId();
   const { formatted, refetch } = useTokenBalance(GOODDOLLAR_ADDRESSES.mainnet);
@@ -81,9 +84,6 @@ export function BoostCard({
   const [raw, setRaw] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
   const [lastAdded, setLastAdded] = useState(0);
-  const [lastRanked, setLastRanked] = useState(false);
-  const [lastCapped, setLastCapped] = useState(false);
-  const [remainingToday, setRemainingToday] = useState<number | null>(null);
 
   const canOpen = !!boost && !ended && boost.openSlot != null;
   // "#top-up" opens this sheet: from the held-cashback card after a proof, or the Home banner's link.
@@ -92,24 +92,21 @@ export function BoostCard({
     const openFromHash = () => {
       if (window.location.hash !== "#top-up") return;
       window.history.replaceState(null, "", window.location.pathname + window.location.search);
-      setRemainingToday(null);
       setFormError(null);
-      if (weekLive) setRaw((r) => r || String(MOVEMENT.minG));
+      if (weekLive) setRaw((r) => r || String(cashbackMin));
       // Let a closing sheet finish first.
       window.setTimeout(() => setOpen(true), 250);
     };
     openFromHash();
     window.addEventListener("hashchange", openFromHash);
     return () => window.removeEventListener("hashchange", openFromHash);
-  }, [canOpen, weekLive]);
+  }, [canOpen, weekLive, cashbackMin]);
 
   if (!boost || ended || boost.openSlot == null) return null;
 
   const balance = Math.floor(Number(formatted) || 0);
   const amount = /^\d+$/.test(raw) ? Number(raw) : 0;
   const busy = step !== "idle";
-  const remaining =
-    remainingToday ?? Math.max(0, MOVEMENT.dailyBoostCap - (boost.rankedToday ?? 0));
   // Top up anytime (after today's photo it counts for tomorrow). None once the last day is done.
 
   const run = async () => {
@@ -144,21 +141,15 @@ export function BoostCard({
       await waitForMined(hash, "The top-up was sent but didn't go through. Nothing was added — try again.");
       setStep("saving");
       let saved = false;
-      let ranked = false;
-      let leftAfter = remaining;
       for (let i = 0; i < 6; i++) {
         const res = await fetch(`/api/bingo/attempts/${me.attemptId}/boost`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ txHash: hash }),
         });
-        const j = (await res.json().catch(() => ({}))) as { error?: string; retryable?: boolean; ranked?: boolean; remainingToday?: number };
+        const j = (await res.json().catch(() => ({}))) as { error?: string; retryable?: boolean; };
         if (res.ok) {
           saved = true;
-          ranked = weekLive && (typeof j.ranked === "boolean" ? j.ranked : amount >= MOVEMENT.minG);
-          if (typeof j.remainingToday === "number") leftAfter = Math.max(0, j.remainingToday);
-          else if (ranked) leftAfter = Math.max(0, remaining - 1);
-          setRemainingToday(leftAfter);
           break;
         }
         if (!j.retryable) throw new Error(j.error ?? "Couldn't save your top-up.");
@@ -166,19 +157,12 @@ export function BoostCard({
       }
       if (!saved) throw new Error("Top-up is on your card. Pull to refresh if the number doesn't move.");
       fireConfetti?.();
-      const capped = weekLive && amount >= MOVEMENT.minG && !ranked;
       setLastAdded(amount);
-      setLastRanked(ranked);
-      setLastCapped(capped);
       setRaw("");
       setFormError(null);
       setStep("done");
       showAppToast(
-        ranked
-          ? `Added ${k(amount)} G$ to your stake. ${movementBoostRankedCopy(leftAfter)}`
-          : capped
-            ? `Added ${k(amount)} G$ to your stake. ${movementBoostCappedCopy()}`
-            : `Added ${k(amount)} G$ to your stake. You can top up every card you've joined.`,
+        `Added ${k(amount)} G$ to your stake. ${weekLive ? movementBoostAgainCopy() : "You can top up every card you've joined."}`,
       );
       void refetch();
       void qc.invalidateQueries({ queryKey: ["movement"] });
@@ -199,9 +183,8 @@ export function BoostCard({
       <button
         type="button"
         onClick={() => {
-          setRemainingToday(null);
           setFormError(null);
-          if (!raw && weekLive) setRaw(String(MOVEMENT.minG));
+          if (!raw && weekLive) setRaw(String(cashbackMin));
           setOpen(true);
         }}
         className={cn(
@@ -231,20 +214,14 @@ export function BoostCard({
               {`Added ${k(lastAdded)} G$ to your stake.`}
             </p>
             <p className="m-0 text-[13px] font-semibold text-muted-foreground">
-              {lastCapped
-                ? movementBoostCappedCopy()
-                : lastRanked && weekLive
-                  ? movementBoostRankedCopy(remaining)
-                  : weekLive
-                    ? movementBoostAgainCopy()
-                    : "You can top up every card you've joined."}
+              {weekLive ? movementBoostAgainCopy() : "You can top up every card you've joined."}
             </p>
             <button
               type="button"
               onClick={() => {
                 setStep("idle");
                 setFormError(null);
-                if (weekLive) setRaw(String(MOVEMENT.minG));
+                if (weekLive) setRaw(String(cashbackMin));
               }}
               className="press-edge flex h-12 w-full items-center justify-center rounded-2xl bg-green text-[14px] font-extrabold uppercase text-white shadow-[0_3px_0_#1d8a52]"
             >
@@ -265,12 +242,12 @@ export function BoostCard({
         <div className="flex flex-col gap-3 px-5 pt-1">
           <p className="m-0 text-[13px] font-semibold text-muted-foreground">
             {weekLive
-              ? movementBoostFormCopy(remaining, k(balance))
+              ? movementBoostFormCopy(k(balance))
               : `Add at least ${MIN_TOP_UP_G.toLocaleString("en-US")} G$ from your wallet. You can top up every card you've joined. You have ${k(balance)} G$.`}
           </p>
           {weekLive ? (
             <div className="flex gap-2">
-              {[MOVEMENT.minG, 1_000, 2_500].map((n) => (
+              {[cashbackMin, 1_000, 5_000, 20_000].map((n) => (
                 <button
                   key={n}
                   type="button"
@@ -296,7 +273,7 @@ export function BoostCard({
               pattern="[0-9]*"
               value={raw}
               disabled={busy}
-              placeholder={String(weekLive ? MOVEMENT.minG : MIN_TOP_UP_G)}
+              placeholder={String(MIN_TOP_UP_G)}
               autoFocus
               onChange={(e) => {
                 setRaw(e.target.value.replace(/\D/g, ""));
@@ -324,8 +301,8 @@ export function BoostCard({
             <p className="m-0 text-center text-[12px] font-bold text-orange">{formError}</p>
           ) : amount > 0 && amount < MIN_TOP_UP_G ? (
             <p className="m-0 text-center text-[12px] font-bold text-orange">Top up at least {MIN_TOP_UP_G.toLocaleString("en-US")} G$.</p>
-          ) : weekLive && amount > 0 && amount < MOVEMENT.minG ? (
-            <p className="m-0 text-center text-[12px] font-bold text-orange">That tops up your card. A bigger stake earns more points every day you keep.</p>
+          ) : amount > 0 && amount < cashbackMin ? (
+            <p className="m-0 text-center text-[12px] font-bold text-orange">Today counts. To unlock cashback too, top up {cashbackMin} G$ or more.</p>
           ) : null}
           {amount > 0 && amount > balance ? (
             <NeedGdBuy need={amount} have={balance} forWhat="for this top-up" />

@@ -114,8 +114,6 @@ export type BingoView = {
           capFromStake: number;
           /** Players who boosted today. */
           boostersToday: number;
-          /** Ranking top-ups on this card today (minimum of 500 G$). Cap is 5. */
-          rankedToday: number;
         };
       })
     | null;

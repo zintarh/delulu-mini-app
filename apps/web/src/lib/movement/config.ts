@@ -2,67 +2,39 @@
 
 export const MOVEMENT = {
   name: "G$ Movement",
-  /** Round 2: from Monday 14 Dec 2026 00:00 Lagos. Ranked by the score in round-score.ts. Round 1 was 5–11 Dec. */
-  startMs: Date.parse("2026-12-14T00:00:00+01:00"),
-  /**
-   * Saturday 26 Dec 2026, 00:00 Lagos: the last day is Friday 25 Dec (Christmas).
-   * Extended on 21 Dec from Sunday 20 Dec, so winners are paid by the end of the week.
-   */
-  endMs: Date.parse("2026-12-26T00:00:00+01:00"),
-  minG: 500,
-  /** Eligible boosts that count toward rank, per card, per Lagos day. */
-  dailyBoostCap: 5,
-  /** Round 2 ranks by points from kept days; cheers are a gift, they no longer rank. */
-  cheersRank: false,
-  /**
-   * Round 2 score out of 100: top-ups 50%, points 25%, flame 25%
-   * (lib/movement/round-score.ts). The board ranks by it and shows each part.
-   */
-  weights: { topUps: 50, points: 25, flame: 25 },
+  /** Round 3: Friday 1 Jan 2027 00:00 Lagos. Round 1 was 5–11 Dec, round 2 14–25 Dec 2026. */
+  startMs: Date.parse("2027-01-01T00:00:00+01:00"),
+  /** Tuesday 12 Jan 2027, 00:00 Lagos: the last day is Monday 11 Jan. */
+  endMs: Date.parse("2027-01-12T00:00:00+01:00"),
+  /** Smallest top-up or cheer that counts, for everyone. No limit on how many. */
+  minG: 100,
+  /** Score out of 100 (lib/movement/round-score.ts). The board ranks by it and shows each part. */
+  weights: { days: 40, moved: 30, cheers: 15, flame: 15 },
+  /** G$ moved is scored in levels: each one reached is worth the same share of `weights.moved`. */
+  movedLevels: [1_000, 5_000, 20_000, 50_000, 100_000, 250_000],
+  /** Different people to cheer for the full `weights.cheers`. */
+  cheerPeople: 10,
   /** Payout ceiling per player. Nobody more than $5. */
   capUsd: 5,
 } as const;
 
 export const LAGOS_OFFSET_MS = 3_600_000;
 
-/** User-facing floor, e.g. "minimum of 500 G$". */
-export function movementMinLabel() {
-  return `minimum of ${MOVEMENT.minG.toLocaleString("en-US")} G$`;
+/** After a cheer: how to keep going. During the round one person can be cheered again and again. */
+export function movementCheerAgainCopy(nowMs = Date.now()) {
+  return movementPhase(nowMs) === "live"
+    ? "Cheer as much as you like. New people grow your Cheers score."
+    : "You can cheer as many cards as you want.";
 }
 
-/** After a cheer: other cards still count. */
-export function movementCheerAgainCopy() {
-  return "You can cheer as many cards as you want.";
-}
-
-/** Success screen after a cheer: send them to the next card. */
-export function movementCheerNextCopy() {
-  return `${movementCheerAgainCopy()} Pick another card.`;
-}
-
-/**
- * After a top-up that ranked. They can top up every card they joined. Ranking
- * cap is the first five of a minimum of 500 G$ today, on each card.
- */
+/** After a top-up during the round. */
 export function movementBoostAgainCopy() {
-  return "Your stake is higher, so every day you keep earns more points. You can top up every card you've joined.";
+  return "Today counts on the board. Top up as much as you like, on every card you've joined.";
 }
 
-/** After a ranking top-up: how many of today's 5 on this card are still open. */
-export function movementBoostRankedCopy(remainingToday: number) {
-  void remainingToday;
-  return movementBoostAgainCopy();
-}
-
-/** After a top-up that did not rank because this card already used today's 5. */
-export function movementBoostCappedCopy() {
-  return movementBoostAgainCopy();
-}
-
-/** Amount sheet: how many ranking top-ups this card still has today. */
-export function movementBoostFormCopy(remainingToday: number, balanceLabel: string) {
-  void remainingToday;
-  return `A bigger stake earns more points every day you keep. You can top up every card you've joined. You have ${balanceLabel} G$.`;
+/** Amount sheet during the round. */
+export function movementBoostFormCopy(balanceLabel: string) {
+  return `${MOVEMENT.minG} G$ or more makes today count. More G$ takes you up the levels. You have ${balanceLabel} G$.`;
 }
 
 export type MovementPhase = "before" | "live" | "after";
@@ -83,14 +55,7 @@ export function lagosDayKey(ms: number): string {
   return new Date(ms + LAGOS_OFFSET_MS).toISOString().slice(0, 10);
 }
 
-/** Inclusive start / exclusive end of the Lagos day containing `ms`. */
-export function lagosDayBounds(ms = Date.now()) {
-  const startMs = Date.parse(`${lagosDayKey(ms)}T00:00:00+01:00`);
-  const endMs = startMs + 86_400_000;
-  return { startMs, endMs, startIso: new Date(startMs).toISOString(), endIso: new Date(endMs).toISOString() };
-}
-
-/** Lagos dates for the week, e.g. "Sat 5 Dec – Sat 12 Dec". */
+/** Lagos dates for the round, e.g. "Fri 1 Jan – Mon 11 Jan". */
 export function movementDates() {
   const opts: Intl.DateTimeFormatOptions = { weekday: "short", day: "numeric", month: "short", timeZone: "Africa/Lagos" };
   const start = new Date(MOVEMENT.startMs).toLocaleDateString("en-GB", opts);
@@ -111,8 +76,8 @@ export function movementCountdown(nowMs = Date.now()): { label: string; ms: numb
   return { label, ms };
 }
 
-/** "Top ups 50% · Points 25% · Flame 25%" — shown wherever the rules are. */
+/** "Days moved 40% · G$ moved 30% · …" — shown wherever the rules are. */
 export function movementWeightsLabel() {
   const w = MOVEMENT.weights;
-  return `Top ups ${w.topUps}% · Points ${w.points}% · Flame ${w.flame}%`;
+  return `Days moved ${w.days}% · G$ moved ${w.moved}% · Cheers ${w.cheers}% · Flame ${w.flame}%`;
 }

@@ -41,27 +41,26 @@ const pts = (stake: number) => seasonPointsForStake(stake).toLocaleString("en-US
 /** How to earn: what the leaderboard counts, and why the stake matters more after week one. */
 export function RankUpSection({ className }: { className?: string }) {
   if (movementIsContest()) {
+    const w = MOVEMENT.weights;
     return (
       <section id="rank" className={cn("scroll-mt-20", className)} aria-label={`How to rank on ${MOVEMENT.name}`}>
         <h2 className="m-0 mb-1 text-[20px] font-extrabold tracking-[-0.015em]">How to rank on {MOVEMENT.name}</h2>
         <p className="m-0 mb-3 text-[13px] font-semibold leading-snug text-muted-foreground">
-          {MOVEMENT.name} ranks by a score out of 100. Top ups count {MOVEMENT.weights.topUps}%: the G$ you top up this round, against whoever tops up most. Points count {MOVEMENT.weights.points}%: every day you keep earns points, a bigger stake earns more, and every day kept adds {BOOST}% on top. Your flame counts {MOVEMENT.weights.flame}%: days in a row since the round began — miss none for the full {MOVEMENT.weights.flame}.
+          You rank by a score out of 100. No limit on top ups or cheers.
         </p>
         <div className="grid gap-2 sm:grid-cols-2">
-          <div className="rounded-[20px] border-2 border-ink bg-white p-3.5 shadow-[0_3px_0_#000]">
-            <p className="label-mono m-0 text-[10px] text-muted-foreground">Points · {MOVEMENT.weights.points}% · Flame · {MOVEMENT.weights.flame}%</p>
-            <p className="m-0 mt-0.5 text-[14px] font-extrabold leading-snug">Post your photo every day</p>
-            <p className="m-0 mt-1 text-[13px] font-bold leading-snug">
-              A 10,000 G$ stake earns {pts(10_000)} points a day kept.
-            </p>
-          </div>
-          <div className="rounded-[20px] border-2 border-ink bg-yellow-soft p-3.5 shadow-[0_3px_0_#000]">
-            <p className="label-mono m-0 text-[10px] text-muted-foreground">Top ups · {MOVEMENT.weights.topUps}%</p>
-            <p className="m-0 mt-0.5 text-[14px] font-extrabold leading-snug">Raise your stake</p>
-            <p className="m-0 mt-1 text-[13px] font-bold leading-snug">
-              Every day you keep after a top-up earns more points.
-            </p>
-          </div>
+          {[
+            { pct: w.days, name: "Days moved", title: "Move G$ every day", how: `Top up or cheer ${MOVEMENT.minG} G$ or more and the day counts.` },
+            { pct: w.moved, name: "G$ moved", title: "Climb the levels", how: `Top ups and cheers added up: ${MOVEMENT.movedLevels.map((n) => `${n / 1000}k`).join(", ")}. If you two cheer each other, only the difference counts.` },
+            { pct: w.cheers, name: "Cheers", title: "Cheer different people", how: `${MOVEMENT.cheerPeople} people gets the full ${w.cheers}.` },
+            { pct: w.flame, name: "Flame", title: "Post your photo every day", how: `Days in a row since the round began. Miss none for the full ${w.flame}.` },
+          ].map((p) => (
+            <div key={p.name} className="rounded-[20px] border-2 border-ink bg-white p-3.5 shadow-[0_3px_0_#000]">
+              <p className="label-mono m-0 text-[10px] text-muted-foreground">{p.name} · {p.pct}%</p>
+              <p className="m-0 mt-0.5 text-[14px] font-extrabold leading-snug">{p.title}</p>
+              <p className="m-0 mt-1 text-[13px] font-bold leading-snug">{p.how}</p>
+            </div>
+          ))}
         </div>
         <p className="m-0 mt-3 text-[13px] font-semibold leading-snug text-muted-foreground">
           Prizes are paid by hand when it ends. Nobody is paid more than ${MOVEMENT.capUsd}.

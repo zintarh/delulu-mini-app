@@ -10,7 +10,7 @@ export type MovementAction = {
   kind: MovementKind;
   wallet: string;
   counterparty: string | null;
-  /** Bingo card (attempt). Boost cap is per card per day, not per wallet. */
+  /** Bingo card (attempt). */
   cardId: string | null;
   amount: number;
   atMs: number;
@@ -18,7 +18,7 @@ export type MovementAction = {
   logIndex: number;
 };
 
-export type SkipReason = "under_500" | "self_cheer" | "daily_cap";
+export type SkipReason = "under_min" | "self_cheer";
 
 export type ClassifiedAction = MovementAction & {
   counted: boolean;
@@ -41,9 +41,6 @@ export type BoardRow = {
   boostG: number;
   cheerG: number;
 };
-
-const byTime = (a: MovementAction, b: MovementAction) =>
-  a.atMs - b.atMs || a.logIndex - b.logIndex || a.tx.localeCompare(b.tx);
 
 function wholeG(amount: number): number {
   return Math.floor(amount);
@@ -78,42 +75,16 @@ export function consecutiveStreak(dayKeys: Iterable<string>, nowMs = Date.now())
 }
 
 /**
- * Which actions count.
- * Boosts: at least 500 G$ on your own card, first five per card per Lagos day.
- * They can top up every card they joined. Cheers: at least 500 G$ to someone
- * else's card, no daily cap. Cheering each other counts for both. Cheering
- * yourself does not.
+ * Which actions count: every top-up and every cheer of MOVEMENT.minG or more,
+ * with no limit on how many. Cheering yourself never counts.
  */
 export function classifyActions(actions: readonly MovementAction[]): ClassifiedAction[] {
-  const boosts = actions.filter((a) => a.kind === "boost").slice().sort(byTime);
-  const used = new Map<string, number>();
-  const boostOut: ClassifiedAction[] = [];
-  for (const a of boosts) {
-    const g = wholeG(a.amount);
-    if (g < MOVEMENT.minG) {
-      boostOut.push({ ...a, amount: g, counted: false, reason: "under_500" });
-      continue;
-    }
-    const card = a.cardId?.toLowerCase() || a.tx.toLowerCase();
-    const dayKey = `${a.wallet.toLowerCase()}:${card}:${lagosDayKey(a.atMs)}`;
-    const n = used.get(dayKey) ?? 0;
-    if (n >= MOVEMENT.dailyBoostCap) {
-      boostOut.push({ ...a, amount: g, counted: false, reason: "daily_cap" });
-      continue;
-    }
-    used.set(dayKey, n + 1);
-    boostOut.push({ ...a, amount: g, counted: true, reason: null });
-  }
-
-  const cheers = actions.filter((a) => a.kind === "cheer").map((a): ClassifiedAction => {
-    const g = wholeG(a.amount);
-    const self = a.counterparty != null && a.counterparty.toLowerCase() === a.wallet.toLowerCase();
-    if (self) return { ...a, amount: g, counted: false, reason: "self_cheer" };
-    if (g < MOVEMENT.minG) return { ...a, amount: g, counted: false, reason: "under_500" };
-    return { ...a, amount: g, counted: true, reason: null };
+  return actions.map((a): ClassifiedAction => {
+    const amount = wholeG(a.amount);
+    const self = a.kind === "cheer" && a.counterparty?.toLowerCase() === a.wallet.toLowerCase();
+    const reason: SkipReason | null = self ? "self_cheer" : amount < MOVEMENT.minG ? "under_min" : null;
+    return { ...a, amount, counted: reason === null, reason };
   });
-
-  return [...boostOut, ...cheers];
 }
 
 function tally(actions: readonly ClassifiedAction[], kind?: MovementKind, nowMs = Date.now()): BoardRow[] {
@@ -162,9 +133,8 @@ export function rankCombined(actions: readonly ClassifiedAction[], nowMs = Date.
 }
 
 const REASON_LABEL: Record<SkipReason, string> = {
-  under_500: "Under the minimum of 500 G$",
+  under_min: `Under ${MOVEMENT.minG} G$`,
   self_cheer: "Cheer on your own card",
-  daily_cap: "Past the five daily boosts on this card",
 };
 
 export function skipLabel(reason: SkipReason | null): string | null {

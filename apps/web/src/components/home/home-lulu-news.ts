@@ -5,7 +5,7 @@ import type { LuluMessage, LuluTone } from "@/components/home/lulu-hero";
 import { useHomeNextStep } from "@/components/home/home-next-step";
 import { useFaceCheckOptional } from "@/contexts/right-panel-context";
 import { REFERRAL_PAUSE_COPY, referralPhase } from "@/lib/referral/campaign";
-import { MOVEMENT, movementPhase, movementWeightsLabel } from "@/lib/movement/config";
+import { MOVEMENT, movementPhase } from "@/lib/movement/config";
 
 const TONE: Record<"go" | "wait" | "win" | "warn", LuluTone> = { go: "progress", wait: "happy", win: "reward", warn: "urgent" };
 
@@ -36,7 +36,7 @@ export function useLuluHomeNews(): LuluMessage[] {
       out.push({
         id: `move:${MOVEMENT.startMs}:score`,
         tone: "tip",
-        text: `G$ Movement is on. Your score: ${movementWeightsLabel()}. Top up, keep your days, and don't let your flame go out.`,
+        text: `${MOVEMENT.name} is on. Top up or cheer ${MOVEMENT.minG} G$ or more every day. Days you move G$ count most.`,
         cta: { label: "See the board", href: "/movement" },
       });
     }

@@ -19,11 +19,18 @@ test("many people beat one big wallet", () => {
 });
 
 test("only new players can cheer or top up from 100 G$; everyone else from 500", async () => {
-  const { moveMinFor, cheerAmountsFor } = await import("@/lib/bingo/cheers");
+  const { moveMinFor, cheerAmountsFor, sendMinFor, canCheerAgain } = await import("@/lib/bingo/cheers");
+  const off = MOVEMENT.endMs;
   assert.equal(moveMinFor("newcomer"), 100);
   assert.equal(moveMinFor("regular"), 500);
-  assert.deepEqual([...cheerAmountsFor("newcomer")], [100, 500, 1_000]);
-  assert.ok(cheerAmountsFor("regular").every((a) => a >= 500));
+  assert.deepEqual([...cheerAmountsFor("newcomer", off)], [100, 500, 1_000]);
+  assert.ok(cheerAmountsFor("regular", off).every((a) => a >= 500));
+  assert.equal(sendMinFor("regular", off), 500);
+  assert.equal(canCheerAgain(off), false);
+  // During G$ Movement everyone sends from 100 G$, as often as they like. Cashback still needs the usual 500.
+  assert.equal(sendMinFor("regular", MOVEMENT.startMs), 100);
+  assert.equal(canCheerAgain(MOVEMENT.startMs), true);
+  assert.equal(cheerAmountsFor("regular", MOVEMENT.startMs)[0], 100);
 });
 
 test("cheers still have a week to record during G$ Movement Week", () => {

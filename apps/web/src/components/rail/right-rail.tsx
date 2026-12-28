@@ -20,7 +20,7 @@ import { afterVote } from "@/lib/vote-gate";
 import { cn } from "@/lib/utils";
 import { MovementAfterClaim, useMovementAfterClaim } from "@/components/movement/after-claim";
 import { MovementBoard } from "@/components/movement/board";
-import { MOVEMENT, movementIsContest, movementPhase } from "@/lib/movement/config";
+import { MOVEMENT, movementDates, movementIsContest, movementPhase, movementWeightsLabel } from "@/lib/movement/config";
 
 /**
  * The desktop status column (≥1280px), Duolingo-style: what you have and where you
@@ -143,7 +143,7 @@ function ClaimCard() {
       )}
       {weekLive ? (
         <Link href="/movement" className="mt-2 block text-[12px] font-bold text-ink no-underline">
-          G$ Movement: keep your days and top up to climb. Claim does not count.
+          G$ Movement: top up or cheer today to climb. Claim does not count.
         </Link>
       ) : null}
     </Card>
@@ -178,13 +178,13 @@ function PotCard({ address }: { address: string | null }) {
     return (
       <Card>
         <CardTitle href="/leaderboard" action="See the board">
-          G$ Movement Week
+          {MOVEMENT.name}
         </CardTitle>
-        <p className="m-0 text-[28px] font-bold leading-none">
-          {fmt(ACTIVE_POT.weeklyG)} <span className="text-[15px] font-semibold text-muted-foreground">G$</span>
+        <p className="m-0 text-[15px] font-bold">{movementDates().range}</p>
+        <p className="m-0 mt-2 text-[14px] font-semibold leading-snug text-muted-foreground">
+          {movementWeightsLabel()}
         </p>
-        <p className="m-0 mt-1 text-[13px] font-semibold text-muted-foreground">≈ ${ACTIVE_POT.weeklyUsd}</p>
-        <p className="m-0 mt-3 text-[14px] font-semibold leading-snug text-muted-foreground">
+        <p className="m-0 mt-2 text-[14px] font-semibold leading-snug text-muted-foreground">
           Paid by hand. Nobody is paid more than ${MOVEMENT.capUsd}.
         </p>
       </Card>

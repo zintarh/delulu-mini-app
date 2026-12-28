@@ -11,6 +11,7 @@ import {
   movementCountdown,
   movementDates,
   movementIsContest,
+  movementPhase,
   movementWeightsLabel,
 } from "@/lib/movement/config";
 import { ACTIVE_POT } from "@/lib/pool/tickets";
@@ -28,6 +29,7 @@ export function LeaderboardPrizeCard({ className }: { className?: string }) {
   const left = daysLeft <= 1 ? "ends today" : `${daysLeft} days left`;
   const ngn = facts ? fmtNgn(ACTIVE_POT.weeklyG * facts.gdUsd * facts.ngnPerUsd) : null;
   const clock = movementCountdown();
+  const phase = movementPhase();
   const dates = movementDates();
   const cap = MOVEMENT.capUsd;
 
@@ -50,7 +52,7 @@ export function LeaderboardPrizeCard({ className }: { className?: string }) {
               {MOVEMENT.name}
             </span>
             <span className="block truncate text-[11px] font-semibold text-white/70">
-              Score: {movementWeightsLabel()} · paid by hand · nobody more than ${cap} · {dates.range} · ends in {clock.label}
+              Score: {movementWeightsLabel()} · paid by hand · nobody more than ${cap} · {dates.range} · {phase === "before" ? "starts" : "ends"} in {clock.label}
             </span>
           </>
         ) : (

@@ -92,7 +92,7 @@ export function HomeWalletStrip({ className }: { className?: string }) {
       </div>
       {weekLive ? (
         <Link href="/movement" className="mt-2 block text-[12px] font-bold text-ink no-underline">
-          G$ Movement: keep your days and top up to climb. Claim does not count.
+          G$ Movement: top up or cheer today to climb. Claim does not count.
         </Link>
       ) : null}
       <MovementAfterClaim open={afterClaim.open} onOpenChange={afterClaim.setOpen} />
