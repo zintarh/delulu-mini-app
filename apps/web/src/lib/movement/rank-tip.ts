@@ -19,8 +19,8 @@ export function rankTip(me: TipStanding | null, daysSoFar: number): string {
     tips.push(`${daysSoFar} days in, and you've moved G$ every single one. That's the trick. Don't skip tomorrow.`);
   } else {
     tips.push(
-      `Want to climb? Move a little G$ every day. Top up or cheer ${MOVEMENT.minG} G$ and today counts.`,
-      "Most people miss this: a small top up every day beats one big one.",
+      `Want to climb? Move a little G$ every day. Top up or cheer ${MOVEMENT.dayG} G$ and today counts.`,
+      "Most people miss this: topping up every day beats one big one.",
     );
   }
   const next = me ? MOVEMENT.movedLevels.find((n) => n > me.movedG) : undefined;

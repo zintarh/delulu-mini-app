@@ -14,7 +14,7 @@ import { arePhotosPrivate, privatePhotoWallets } from "@/lib/bingo/privacy";
 import {
   CONTEST_MIN_PLAYERS,
   LEADERBOARD_SIZE,
-  sendMinFor,
+  moveMinFor,
   cheerRecordWeek,
   lagosDay,
   nextContestStart,
@@ -42,7 +42,7 @@ export async function recordCheer(admin: Admin, voter: string, attemptId: string
   const from = voter.toLowerCase();
   const week = cheerRecordWeek();
   if (!week) throw new CheerError("Cheering opens with the next round.");
-  const minCheer = sendMinFor(stakeTierFor(await loadStakeActivity(admin, from)));
+  const minCheer = moveMinFor(stakeTierFor(await loadStakeActivity(admin, from)));
   if (!(amount >= minCheer)) throw new CheerError(`Cheers start at ${minCheer.toLocaleString("en-US")} G$.`);
 
   const { data: attempt } = await admin.from("bingo_attempts").select("id, wallet, campaign_id").eq("id", attemptId).maybeSingle();

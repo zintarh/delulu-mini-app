@@ -12,7 +12,7 @@ import { useTokenApproval } from "@/hooks/use-token-approval";
 import { useTokenBalance } from "@/hooks/use-token-balance";
 import { useUnifiedWriteContract } from "@/hooks/use-unified-write-contract";
 import { BOOST_ABI } from "@/lib/bingo/boost";
-import { moveMinFor, sendMinFor } from "@/lib/bingo/cheers";
+import { moveMinFor } from "@/lib/bingo/cheers";
 import { useStakeRules } from "@/hooks/use-stake-rules";
 import { movementBoostAgainCopy, movementBoostFormCopy, movementPhase } from "@/lib/movement/config";
 import type { BingoView } from "@/lib/bingo/view";
@@ -60,15 +60,15 @@ export function BoostCard({
   const boost = me?.boost;
   const ended = !me || me.phase === "ended" || me.missedDay;
   const { address } = useAuth();
-  // New players top up from 100 G$, everyone else (and anyone still loading) from 500; during G$ Movement, 100 for all.
+  // New players top up from 100 G$, everyone else (and anyone still loading) from 500.
   const { rules, loading: rulesLoading } = useStakeRules(address);
   const tier = !rulesLoading && rules.tier === "newcomer" ? "newcomer" : "regular";
-  const MIN_TOP_UP_G = sendMinFor(tier);
-  // Cashback still needs the usual amount, so that is what the sheet starts on.
-  const cashbackMin = moveMinFor(tier);
+  const MIN_TOP_UP_G = moveMinFor(tier);
   const qc = useQueryClient();
   const chainId = useChainId();
   const { formatted, refetch } = useTokenBalance(GOODDOLLAR_ADDRESSES.mainnet);
+  // What the sheet starts on during G$ Movement: 1,000 G$ when they have it, new players their own minimum.
+  const startG = tier === "regular" && (Number(formatted) || 0) >= 1_000 ? 1_000 : MIN_TOP_UP_G;
   const market = (() => {
     try {
       return getForfeitMarketAddress(chainId);
@@ -93,14 +93,14 @@ export function BoostCard({
       if (window.location.hash !== "#top-up") return;
       window.history.replaceState(null, "", window.location.pathname + window.location.search);
       setFormError(null);
-      if (weekLive) setRaw((r) => r || String(cashbackMin));
+      if (weekLive) setRaw((r) => r || String(startG));
       // Let a closing sheet finish first.
       window.setTimeout(() => setOpen(true), 250);
     };
     openFromHash();
     window.addEventListener("hashchange", openFromHash);
     return () => window.removeEventListener("hashchange", openFromHash);
-  }, [canOpen, weekLive, cashbackMin]);
+  }, [canOpen, weekLive, startG]);
 
   if (!boost || ended || boost.openSlot == null) return null;
 
@@ -184,7 +184,7 @@ export function BoostCard({
         type="button"
         onClick={() => {
           setFormError(null);
-          if (!raw && weekLive) setRaw(String(cashbackMin));
+          if (!raw && weekLive) setRaw(String(startG));
           setOpen(true);
         }}
         className={cn(
@@ -221,7 +221,7 @@ export function BoostCard({
               onClick={() => {
                 setStep("idle");
                 setFormError(null);
-                if (weekLive) setRaw(String(cashbackMin));
+                if (weekLive) setRaw(String(startG));
               }}
               className="press-edge flex h-12 w-full items-center justify-center rounded-2xl bg-green text-[14px] font-extrabold uppercase text-white shadow-[0_3px_0_#1d8a52]"
             >
@@ -242,12 +242,12 @@ export function BoostCard({
         <div className="flex flex-col gap-3 px-5 pt-1">
           <p className="m-0 text-[13px] font-semibold text-muted-foreground">
             {weekLive
-              ? movementBoostFormCopy(k(balance))
+              ? movementBoostFormCopy(MIN_TOP_UP_G, k(balance))
               : `Add at least ${MIN_TOP_UP_G.toLocaleString("en-US")} G$ from your wallet. You can top up every card you've joined. You have ${k(balance)} G$.`}
           </p>
           {weekLive ? (
             <div className="flex gap-2">
-              {[cashbackMin, 1_000, 5_000, 20_000].map((n) => (
+              {[MIN_TOP_UP_G, 1_000, 5_000, 20_000].map((n) => (
                 <button
                   key={n}
                   type="button"
@@ -301,8 +301,6 @@ export function BoostCard({
             <p className="m-0 text-center text-[12px] font-bold text-orange">{formError}</p>
           ) : amount > 0 && amount < MIN_TOP_UP_G ? (
             <p className="m-0 text-center text-[12px] font-bold text-orange">Top up at least {MIN_TOP_UP_G.toLocaleString("en-US")} G$.</p>
-          ) : amount > 0 && amount < cashbackMin ? (
-            <p className="m-0 text-center text-[12px] font-bold text-orange">Today counts. To unlock cashback too, top up {cashbackMin} G$ or more.</p>
           ) : null}
           {amount > 0 && amount > balance ? (
             <NeedGdBuy need={amount} have={balance} forWhat="for this top-up" />

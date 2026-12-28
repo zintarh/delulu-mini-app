@@ -50,7 +50,7 @@ export function RankUpSection({ className }: { className?: string }) {
         </p>
         <div className="grid gap-2 sm:grid-cols-2">
           {[
-            { pct: w.days, name: "Days moved", title: "Move G$ every day", how: `Top up or cheer ${MOVEMENT.minG} G$ or more and the day counts.` },
+            { pct: w.days, name: "Days moved", title: "Move G$ every day", how: `Top up or cheer ${MOVEMENT.dayG} G$ or more and the day counts.` },
             { pct: w.moved, name: "G$ moved", title: "Climb the levels", how: `Top ups and cheers added up: ${MOVEMENT.movedLevels.map((n) => `${n / 1000}k`).join(", ")}. If you two cheer each other, only the difference counts.` },
             { pct: w.cheers, name: "Cheers", title: "Cheer different people", how: `${MOVEMENT.cheerPeople} people gets the full ${w.cheers}.` },
             { pct: w.flame, name: "Flame", title: "Post your photo every day", how: `Days in a row since the round began. Miss none for the full ${w.flame}.` },
