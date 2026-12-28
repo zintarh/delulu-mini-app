@@ -134,9 +134,9 @@ function Head() {
 /** What the score is made of, in plain words. */
 function HowScored({ daysSoFar }: { daysSoFar: number }) {
   const w = MOVEMENT.weights;
-  const min = MOVEMENT.minG;
+  const min = MOVEMENT.dayG;
   const parts = [
-    { pct: w.days, name: "Days moved", how: `Top up or cheer ${min} G$ or more and the day counts. Move G$ every day for the full ${w.days}${daysSoFar > 0 ? ` (${daysSoFar} ${daysSoFar === 1 ? "day" : "days"} so far)` : ""}.` },
+    { pct: w.days, name: "Days moved", how: `Top up or cheer ${min} G$ or more and the day counts (100 G$ in your first days on Delulu). Move G$ every day for the full ${w.days}${daysSoFar > 0 ? ` (${daysSoFar} ${daysSoFar === 1 ? "day" : "days"} so far)` : ""}.` },
     { pct: w.moved, name: "G$ moved", how: `All your top ups and cheers added up. Levels: ${MOVEMENT.movedLevels.map((n) => `${n / 1000}k`).join(", ")}. If you two cheer each other, only the difference counts.` },
     { pct: w.cheers, name: "Cheers", how: `How many different people you cheer. ${MOVEMENT.cheerPeople} people gets the full ${w.cheers}.` },
     { pct: w.flame, name: "Flame", how: `Days in a row with a photo since the round began. Miss none for the full ${w.flame}.` },

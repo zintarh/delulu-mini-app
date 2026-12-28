@@ -49,7 +49,7 @@ export function CheerContestBanner({ contest, onCheer }: { contest: CheerContest
       <p className="label-mono m-0 text-[10px] text-[#5c4a0a]">{dates.range}</p>
       <p className="m-0 mt-0.5 font-display text-[26px] font-extrabold uppercase leading-none">{MOVEMENT.name}</p>
       <p className="m-0 mt-1 max-w-[70%] text-[12px] font-bold leading-snug">
-        Cheer {MOVEMENT.minG} G$ or more and today counts. They get the G$.
+        Cheer {MOVEMENT.dayG} G$ or more and today counts. They get the G$.
       </p>
       {onCheer ? (
         <button
@@ -89,7 +89,7 @@ export function CheerPanel({
   const balance = Number(formatted) || 0;
   const { cheerAndWait } = useVaultStake();
   const weekLive = movementPhase() === "live";
-  // New players cheer from 100 G$, everyone else (and anyone still loading) from 500; during G$ Movement, 100 for all.
+  // New players cheer from 100 G$, everyone else (and anyone still loading) from 500.
   const { rules, loading: rulesLoading } = useStakeRules(address);
   const tier = !rulesLoading && rules.tier === "newcomer" ? "newcomer" : "regular";
   const amounts = cheerAmountsFor(tier);

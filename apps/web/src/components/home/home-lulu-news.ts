@@ -36,7 +36,7 @@ export function useLuluHomeNews(): LuluMessage[] {
       out.push({
         id: `move:${MOVEMENT.startMs}:score`,
         tone: "tip",
-        text: `${MOVEMENT.name} is on. Top up or cheer ${MOVEMENT.minG} G$ or more every day. Days you move G$ count most.`,
+        text: `${MOVEMENT.name} is on. Top up or cheer ${MOVEMENT.dayG} G$ or more every day. Days you move G$ count most.`,
         cta: { label: "See the board", href: "/movement" },
       });
     }

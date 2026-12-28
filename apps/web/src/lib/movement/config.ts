@@ -6,7 +6,12 @@ export const MOVEMENT = {
   startMs: Date.parse("2026-12-28T00:00:00+01:00"),
   /** Thursday 7 Jan 2027, 00:00 Lagos: the last day is Wednesday 6 Jan. */
   endMs: Date.parse("2027-01-07T00:00:00+01:00"),
-  /** Smallest top-up or cheer that counts, for everyone. Top-ups have no limit; cheers are one per card per day. */
+  /**
+   * What the rules say makes a day count. New players can send from 100 G$ in their first days
+   * and those count too (moveMinFor in lib/bingo/cheers.ts sets who can send what), so the
+   * score itself accepts anything from `minG`.
+   */
+  dayG: 500,
   minG: 100,
   /** Score out of 100 (lib/movement/round-score.ts). The board ranks by it and shows each part. */
   weights: { days: 40, moved: 30, cheers: 15, flame: 15 },
@@ -31,8 +36,8 @@ export function movementBoostAgainCopy() {
 }
 
 /** Amount sheet during the round. */
-export function movementBoostFormCopy(balanceLabel: string) {
-  return `${MOVEMENT.minG} G$ or more makes today count. More G$ takes you up the levels. You have ${balanceLabel} G$.`;
+export function movementBoostFormCopy(minG: number, balanceLabel: string) {
+  return `${minG} G$ or more makes today count. More G$ takes you up the levels. You have ${balanceLabel} G$.`;
 }
 
 export type MovementPhase = "before" | "live" | "after";
