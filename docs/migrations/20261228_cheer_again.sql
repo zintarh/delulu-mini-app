@@ -1,8 +1,8 @@
--- G$ Movement round 3 (1–11 Jan 2027): players can cheer the same card as many
+-- G$ Movement round 3 (28 Dec 2026 – 11 Jan 2027): players can cheer the same card as many
 -- times as they like, so the one-per-card-per-day rule leaves the database.
 -- Outside the round the app still allows one a day (lib/bingo/cheers-server.ts).
 -- tx_hash stays unique, so no cheer is ever counted twice.
--- RUN BEFORE 1 Jan 2027 00:00 Lagos. Safe to run more than once, and safe to
+-- RUN BEFORE THE NEW APP VERSION GOES LIVE. Safe to run more than once, and safe to
 -- run before the new app version is live.
 
 alter table public.card_cheers

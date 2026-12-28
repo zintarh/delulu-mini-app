@@ -90,7 +90,7 @@ export async function recordCheer(admin: Admin, voter: string, attemptId: string
     // Already counted (a retry) — already notified too. Any other clash must not pass as counted: the G$ was sent.
     const { data: same } = await admin.from("card_cheers").select("id").eq("tx_hash", txHash.toLowerCase()).maybeSingle();
     if (same) return;
-    throw new Error(`cheer ${txHash} sent but not recorded: ${error.message} — run docs/migrations/20270101_cheer_again.sql`);
+    throw new Error(`cheer ${txHash} sent but not recorded: ${error.message} — run docs/migrations/20261228_cheer_again.sql`);
   }
 
   // A cheer is a move: it unlocks one of the cheerer's held cashbacks today.

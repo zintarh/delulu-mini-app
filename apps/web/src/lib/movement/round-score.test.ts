@@ -32,10 +32,11 @@ const topUp = (wallet: string, amount: number, day: number): MovementAction => (
 const cheer = (wallet: string, to: string, amount: number, day: number): MovementAction => ({ ...topUp(wallet, amount, day), kind: "cheer", counterparty: to, cardId: null });
 const totals = (...a: MovementAction[]) => roundTotals(classifyActions(a));
 
-test("round 3 runs 1–11 January, Lagos time, and the weights add up to 100", () => {
-  assert.equal(roundDaysSoFar(jan(1)), 1);
-  assert.equal(roundDaysSoFar(jan(11)), 11);
-  assert.equal(roundDaysSoFar(jan(20)), 11);
+test("round 3 runs 28 Dec – 11 Jan, Lagos time, and the weights add up to 100", () => {
+  assert.equal(roundDaysSoFar(Date.parse("2026-12-28T00:00:00+01:00")), 1);
+  assert.equal(roundDaysSoFar(jan(1)), 5);
+  assert.equal(roundDaysSoFar(jan(11)), 15);
+  assert.equal(roundDaysSoFar(jan(20)), 15);
   assert.equal(Object.values(MOVEMENT.weights).reduce((a, b) => a + b, 0), 100);
 });
 

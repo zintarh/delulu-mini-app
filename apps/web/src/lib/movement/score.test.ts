@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { classifyActions, consecutiveStreak, rankCombined, rankBoard, type MovementAction } from "@/lib/movement/score";
 
-// Day numbers are written as in round 1 (5 = the first day); round 3 starts 1 Jan 2027.
+// Day numbers are written as in round 1 (5 = the first day); here day 5 is 1 Jan 2027, inside round 3.
 const at = (day: number, hour = 12) => Date.parse(`2027-01-${String(day - 4).padStart(2, "0")}T${String(hour).padStart(2, "0")}:00:00+01:00`);
 
 function boost(wallet: string, amount: number, day: number, n = 0, hour = 12, card = "card-1"): MovementAction {
