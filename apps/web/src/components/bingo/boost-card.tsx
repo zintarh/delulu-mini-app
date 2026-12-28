@@ -7,6 +7,7 @@ import { useChainId } from "wagmi";
 import { Loader2 } from "lucide-react";
 import { ResponsiveSheet } from "@/components/ui/responsive-sheet";
 import { NeedGdBuy } from "@/components/wallet/buy-gd-sheet";
+import { MovesToday } from "@/components/movement/moves-today";
 import { useAuth } from "@/hooks/use-auth";
 import { useTokenApproval } from "@/hooks/use-token-approval";
 import { useTokenBalance } from "@/hooks/use-token-balance";
@@ -216,6 +217,7 @@ export function BoostCard({
             <p className="m-0 text-[13px] font-semibold text-muted-foreground">
               {weekLive ? movementBoostAgainCopy() : "You can top up every card you've joined."}
             </p>
+            <MovesToday />
             <button
               type="button"
               onClick={() => {

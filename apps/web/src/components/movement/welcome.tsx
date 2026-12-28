@@ -74,7 +74,7 @@ export function MovementWelcome() {
 
         <ol className="m-0 flex list-none flex-col gap-2 p-0">
           {[
-            { pct: w.days, name: "Days moved", title: "Move G$ every day", how: `Top up or cheer ${MOVEMENT.dayG} G$ or more and the day counts.` },
+            { pct: w.moves, name: `${MOVEMENT.movesPerDay} moves a day`, title: "Split it up", how: `A move is one top up or cheer of ${MOVEMENT.moveG} G$ or more. Each is worth ${w.moves / MOVEMENT.movesPerDay}%, up to ${MOVEMENT.movesPerDay} a day.` },
             { pct: w.moved, name: "G$ moved", title: "Climb the levels", how: MOVEMENT.movedLevels.map(k).join(" · ") },
             { pct: w.cheers, name: "Cheers", title: "Cheer different people", how: `${MOVEMENT.cheerPeople} people gets the full ${w.cheers}.` },
             { pct: w.flame, name: "Flame", title: "Post your photo every day", how: `Miss none and you get the full ${w.flame}.` },

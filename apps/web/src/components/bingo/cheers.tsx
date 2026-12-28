@@ -9,6 +9,7 @@ import { Loader2 } from "lucide-react";
 import { Coin, Lulu } from "@/components/ds";
 import { NeedGdBuy } from "@/components/wallet/buy-gd-sheet";
 import { ResponsiveSheet } from "@/components/ui/responsive-sheet";
+import { MovesToday } from "@/components/movement/moves-today";
 import { useAuth } from "@/hooks/use-auth";
 import { useEarnFacts } from "@/hooks/use-earn-facts";
 import { useTokenBalance } from "@/hooks/use-token-balance";
@@ -49,7 +50,7 @@ export function CheerContestBanner({ contest, onCheer }: { contest: CheerContest
       <p className="label-mono m-0 text-[10px] text-[#5c4a0a]">{dates.range}</p>
       <p className="m-0 mt-0.5 font-display text-[26px] font-extrabold uppercase leading-none">{MOVEMENT.name}</p>
       <p className="m-0 mt-1 max-w-[70%] text-[12px] font-bold leading-snug">
-        Cheer {MOVEMENT.dayG} G$ or more and today counts. They get the G$.
+        Every cheer is one of your {MOVEMENT.movesPerDay} moves a day. They get the G$.
       </p>
       {onCheer ? (
         <button
@@ -205,6 +206,7 @@ export function CheerPanel({
         <p className="m-0 max-w-[16rem] text-[12px] font-semibold text-green-edge">
           {movementCheerAgainCopy()}
         </p>
+        <MovesToday className="mt-1" />
         <Link
           href="/explore"
           className="press-edge mt-2 inline-flex h-10 items-center justify-center rounded-full bg-ink px-4 text-[12px] font-extrabold uppercase text-white no-underline shadow-[0_3px_0_#000]"
@@ -277,7 +279,7 @@ export function CheerPanel({
         </button>
       )}
       <p className="m-0 mt-1.5 text-center text-[10px] font-semibold text-muted-foreground">
-        {`Goes to ${ownerName} · 5% feeds the pot · ${weekLive ? "today counts on G$ Movement" : movementCheerAgainCopy()}`}
+        {`Goes to ${ownerName} · 5% feeds the pot · ${weekLive ? "counts as a move" : movementCheerAgainCopy()}`}
       </p>
     </div>
   );

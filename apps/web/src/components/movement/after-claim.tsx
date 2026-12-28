@@ -29,7 +29,7 @@ export function MovementAfterClaim({ open, onOpenChange }: { open: boolean; onOp
     <ResponsiveSheet open={open} onOpenChange={onOpenChange} title="Your G$ is in your wallet">
       <div className="space-y-3 px-1 pb-2">
         <p className="text-sm text-muted-foreground">
-          The claim does not count on G$ Movement. Top up your card or cheer someone and today counts.
+          The claim does not count on G$ Movement. Top up your card or cheer someone: each one is a move, and 5 a day gets you the most.
         </p>
         <Link href="/home" onClick={() => onOpenChange(false)} className="block rounded-2xl bg-ink px-4 py-3 text-center text-sm font-bold text-white">
           Top up my card
