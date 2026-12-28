@@ -1,6 +1,6 @@
 import type { getSupabaseAdmin } from "@/lib/push/supabase";
 import { MOVEMENT, lagosDayKey } from "@/lib/movement/config";
-import { roundDaysSoFar, roundFlame, roundTotals, scoreAll, type ScoreParts } from "@/lib/movement/round-score";
+import { countMoves, roundDaysSoFar, roundFlame, roundTotals, scoreAll, type ScoreParts } from "@/lib/movement/round-score";
 import { nextSnapshot, rankMove, type RankSnapshot } from "@/lib/movement/rank-moves";
 import type { ClassifiedAction } from "@/lib/movement/score";
 
@@ -11,8 +11,10 @@ export type RoundRow = {
   wallet: string;
   rank: number;
   username: string | null;
-  /** Days this round with a top-up or cheer that counts. */
-  daysMoved: number;
+  /** Top-ups and cheers this round. */
+  moves: number;
+  /** The ones the score counts: at most MOVEMENT.movesPerDay a day. */
+  cappedMoves: number;
   /** Top-ups plus cheers, minus what the same people cheered back. */
   movedG: number;
   /** Different people cheered. */
@@ -103,15 +105,15 @@ async function ranked(admin: Admin, actions: readonly ClassifiedAction[]): Promi
       wallet: w,
       rank: 0,
       username: names.get(w) ?? null,
-      daysMoved: totals.get(w)?.days.size ?? 0,
+      ...countMoves(totals.get(w)),
       movedG: totals.get(w)?.movedG ?? 0,
       people: totals.get(w)?.people ?? 0,
       flame: roundFlame(kept.get(w) ?? new Set(), now),
       move: null as number | null,
     }))
-    .filter((r) => r.daysMoved > 0 || r.flame > 0);
+    .filter((r) => r.moves > 0 || r.flame > 0);
   const out: RoundRow[] = scoreAll(base, daysSoFar).sort(
-    (a, b) => b.score.total - a.score.total || b.movedG - a.movedG || b.daysMoved - a.daysMoved || a.wallet.localeCompare(b.wallet),
+    (a, b) => b.score.total - a.score.total || b.movedG - a.movedG || b.moves - a.moves || a.wallet.localeCompare(b.wallet),
   );
   out.forEach((r, i) => (r.rank = i + 1));
   await applyMoves(admin, out, now);

@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils";
 import { bingoTheme, themeCssVars } from "@/lib/bingo/theme";
 import type { CSSProperties } from "react";
 import { movementPhase } from "@/lib/movement/config";
+import { MovesToday } from "@/components/movement/moves-today";
 import { useMovement } from "@/hooks/use-movement";
 import { useAuth } from "@/hooks/use-auth";
 
@@ -129,7 +130,8 @@ export function HomeBingoMini({
       ) : null}
       {weekLive ? (
         <Link href="/movement" className="mt-2 block text-[12px] font-bold text-ink no-underline">
-          G$ Movement: top up or cheer and today counts
+          <MovesToday className="mb-1" />
+          G$ Movement: split your G$ into 5 moves a day
           {boardRank != null ? ` · you’re #${boardRank}` : ""}.
         </Link>
       ) : null}

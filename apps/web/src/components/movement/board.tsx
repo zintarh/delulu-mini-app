@@ -10,6 +10,7 @@ import { LeaderboardPagination } from "@/components/leaderboard-pagination";
 import { Flame } from "@/components/ds/art";
 import { MOVEMENT, movementCountdown, movementDates, movementPhase } from "@/lib/movement/config";
 import type { RoundRow } from "@/lib/movement/round-board";
+import { MovesToday } from "@/components/movement/moves-today";
 import { STREAK_HOT } from "@/lib/movement/score";
 import { cn } from "@/lib/utils";
 
@@ -19,7 +20,7 @@ const HOME = 5;
 function fmtAmount(n: number) {
   if (n <= 0) return "0";
   if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1).replace(/\.0$/, "")}M`;
-  if (n >= 10_000) return `${(n / 1_000).toFixed(1).replace(/\.0$/, "")}k`;
+  if (n >= 1_000) return `${(n / 1_000).toFixed(1).replace(/\.0$/, "")}k`;
   return n.toLocaleString("en-US");
 }
 
@@ -84,7 +85,7 @@ function Row({
 }) {
   const name = displayName(row, isMe);
   const people = `${row.people} ${row.people === 1 ? "person" : "people"}`;
-  const parts = `Moved G$ on ${row.daysMoved} ${row.daysMoved === 1 ? "day" : "days"} · ${fmtAmount(row.movedG)} G$ moved · Cheered ${people} · Flame ${row.flame}`;
+  const parts = `${row.moves} ${row.moves === 1 ? "move" : "moves"} · ${fmtAmount(row.movedG)} G$ moved · Cheered ${people} · Flame ${row.flame}`;
   return (
     <div
       className={cn(
@@ -93,7 +94,7 @@ function Row({
         isMe && "border-2 border-yellow-line bg-yellow-soft shadow-edge-yellow-line",
       )}
       aria-label={`${row.rank}. ${name}. Score ${row.score.total} out of 100. ${parts}.`}
-      title={`Days ${row.score.days} + G$ moved ${row.score.moved} + Cheers ${row.score.cheers} + Flame ${row.score.flame} = ${row.score.total}`}
+      title={`Moves ${row.score.moves} + G$ moved ${row.score.moved} + Cheers ${row.score.cheers} + Flame ${row.score.flame} = ${row.score.total}`}
     >
       <RankBadge rank={row.rank} />
       <span className="shrink-0">
@@ -105,8 +106,8 @@ function Row({
           {compact ? null : <Move n={row.move} />}
         </span>
         {compact ? null : (
-          <span className="flex items-center gap-x-2.5 whitespace-nowrap text-[12px] font-semibold tabular-nums text-muted-foreground">
-            <span title="Days with a G$ move">{row.daysMoved}d</span>
+          <span className="flex items-center flex-wrap gap-x-2 whitespace-nowrap text-[12px] font-semibold tabular-nums text-muted-foreground">
+            <span title="Top ups and cheers">{row.moves} {row.moves === 1 ? "move" : "moves"}</span>
             <span title="G$ moved">{fmtAmount(row.movedG)} G$</span>
             <span title={`Cheered ${people}`}>👏 {row.people}</span>
             <span className="inline-flex items-center gap-0.5" title="Days in a row with a photo">
@@ -134,9 +135,9 @@ function Head() {
 /** What the score is made of, in plain words. */
 function HowScored({ daysSoFar }: { daysSoFar: number }) {
   const w = MOVEMENT.weights;
-  const min = MOVEMENT.dayG;
+  const min = MOVEMENT.moveG;
   const parts = [
-    { pct: w.days, name: "Days moved", how: `Top up or cheer ${min} G$ or more and the day counts (100 G$ in your first days on Delulu). Move G$ every day for the full ${w.days}${daysSoFar > 0 ? ` (${daysSoFar} ${daysSoFar === 1 ? "day" : "days"} so far)` : ""}.` },
+    { pct: w.moves, name: `${MOVEMENT.movesPerDay} moves a day`, how: `A move is one top up or cheer of ${min} G$ or more (100 G$ in your first days on Delulu). Each one is worth ${w.moves / MOVEMENT.movesPerDay}%, so split your G$ instead of sending it all at once. Averaged over every day${daysSoFar > 0 ? ` (${daysSoFar} so far)` : ""}.` },
     { pct: w.moved, name: "G$ moved", how: `All your top ups and cheers added up. Levels: ${MOVEMENT.movedLevels.map((n) => `${n / 1000}k`).join(", ")}. If you two cheer each other, only the difference counts.` },
     { pct: w.cheers, name: "Cheers", how: `How many different people you cheer. ${MOVEMENT.cheerPeople} people gets the full ${w.cheers}.` },
     { pct: w.flame, name: "Flame", how: `Days in a row with a photo since the round began. Miss none for the full ${w.flame}.` },
@@ -203,6 +204,7 @@ export function MovementBoard({ compact = false }: { compact?: boolean }) {
               Cheer someone
             </Link>
           </div>
+          <MovesToday className="px-1" />
           <HowScored daysSoFar={data?.board?.daysSoFar ?? 0} />
         </div>
       )}

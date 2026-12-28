@@ -1,5 +1,6 @@
 import type { getSupabaseAdmin } from "@/lib/push/supabase";
 import { MOVEMENT, movementPhase, type MovementPhase } from "@/lib/movement/config";
+import { movesOn, roundTotals } from "@/lib/movement/round-score";
 import { roundBoard, type RoundBoard } from "@/lib/movement/round-board";
 import { classifyActions, rankBoard, rankCombined, standingFor, type BoardRow, type ClassifiedAction, type MovementAction, type SkipReason } from "@/lib/movement/score";
 
@@ -36,6 +37,8 @@ export type MovementView = {
   feed?: MovementFeedRow[];
   /** The public board: score out of 100 (lib/movement/round-board.ts). */
   board?: RoundBoard;
+  /** The viewer's moves today, read fresh every time (the board itself is up to a minute old). */
+  movesToday: number;
 };
 
 export function emptyMovementView(wallet: string | null): MovementView {
@@ -53,6 +56,7 @@ export function emptyMovementView(wallet: string | null): MovementView {
     supporters: [],
     me: meWallet && none ? { overall: none, boost: none, cheer: none } : null,
     totals: { moves: 0, boosts: 0, boostG: 0, cheers: 0, cheerG: 0, senders: 0 },
+    movesToday: 0,
     feed: [],
   };
 }
@@ -175,6 +179,7 @@ export async function movementView(admin: Admin, wallet: string | null, opts: { 
       senders: senders.size,
     },
     board,
+    movesToday: meWallet ? movesOn(roundTotals(classified.filter((a) => a.wallet === meWallet)).get(meWallet)) : 0,
     feed: opts.feed
       ? feedRows.map((r) => ({
           kind: r.kind,

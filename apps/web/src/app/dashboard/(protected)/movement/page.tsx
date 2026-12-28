@@ -93,7 +93,7 @@ function ScoreTable({ board }: { board: RoundBoard | undefined }) {
       <table className="w-full text-left text-sm">
         <thead className="text-[11px] uppercase tracking-wide text-muted-foreground">
           <tr>
-            {["Rank", "Player", "Days moved", "G$ moved", "People cheered", "Flame", "Score"].map((h) => (
+            {["Rank", "Player", "Moves (counted)", "G$ moved", "People cheered", "Flame", "Score"].map((h) => (
               <th key={h} className="px-3 py-2 font-semibold">{h}</th>
             ))}
           </tr>
@@ -105,7 +105,7 @@ function ScoreTable({ board }: { board: RoundBoard | undefined }) {
             <tr key={r.wallet} className="border-t border-border tabular-nums">
               <td className="px-3 py-2 font-bold">{r.rank}</td>
               <td className="px-3 py-2 font-semibold">{who(r.username, r.wallet)}</td>
-              <td className="px-3 py-2">{r.daysMoved}</td>
+              <td className="px-3 py-2">{r.moves} ({r.cappedMoves})</td>
               <td className="px-3 py-2">{fmt(r.movedG)}</td>
               <td className="px-3 py-2">{r.people}</td>
               <td className="px-3 py-2">{r.flame}</td>

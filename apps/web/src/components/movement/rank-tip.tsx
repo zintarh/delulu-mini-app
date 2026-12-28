@@ -33,7 +33,7 @@ export function RankTip({ className, onNavigate, onTopUp }: { className?: string
         </span>
         <div className="min-w-0 flex-1">
           <p className="m-0 text-[12px] font-extrabold text-[#5c4a0a]">Psst, let me put you on 🤫</p>
-          <p className="m-0 mt-0.5 text-[15px] font-extrabold leading-snug">{rankTip(board?.me ?? null, board?.daysSoFar ?? 1)}</p>
+          <p className="m-0 mt-0.5 text-[15px] font-extrabold leading-snug">{rankTip(board?.me ?? null, board?.daysSoFar ?? 1, data?.movesToday ?? 0)}</p>
         </div>
       </div>
       <div className="mt-3 flex gap-2">

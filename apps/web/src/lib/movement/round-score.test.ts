@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { MOVEMENT } from "./config";
-import { movedLevel, roundDaysSoFar, roundFlame, roundTotals, scoreAll } from "./round-score";
+import { countMoves, movedLevel, movesOn, roundDaysSoFar, roundFlame, roundTotals, scoreAll } from "./round-score";
 import { classifyActions, type MovementAction } from "./score";
 
 const S = Date.parse("2026-12-14T00:00:00+01:00");
@@ -40,18 +40,27 @@ test("round 3 runs 28 Dec – 6 Jan, Lagos time, and the weights add up to 100",
   assert.equal(Object.values(MOVEMENT.weights).reduce((a, b) => a + b, 0), 100);
 });
 
-test("a day counts once however many moves, and 99 G$ doesn't make one", () => {
-  const t = totals(topUp("0xA", 100, 1), cheer("0xA", "0xB", 100, 1), topUp("0xA", 100, 2), topUp("0xA", 99, 3)).get("0xa")!;
-  assert.equal(t.days.size, 2);
-  assert.equal(t.movedG, 300);
+test("up to 5 moves a day count for the score; 99 G$ is not a move", () => {
+  const day1 = Array.from({ length: 7 }, () => topUp("0xA", 500, 1));
+  const t = totals(...day1, topUp("0xA", 500, 2), cheer("0xA", "0xB", 500, 2), topUp("0xA", 99, 2)).get("0xa")!;
+  assert.deepEqual(countMoves(t), { moves: 9, cappedMoves: 7 });
+  assert.equal(movesOn(t, jan(2)), 2);
+  assert.equal(movesOn(t, jan(3)), 0);
+  assert.equal(t.movedG, 4_500); // all nine still add to G$ moved
+  assert.deepEqual(countMoves(undefined), { moves: 0, cappedMoves: 0 });
+});
+
+test("several top-ups inside one transaction are one move", () => {
+  const a = topUp("0xA", 500, 1);
+  assert.equal(countMoves(totals(a, { ...a, logIndex: 1 }).get("0xa")).moves, 1);
 });
 
 test("cheering back and forth: only the difference is G$ moved", () => {
   const t = totals(cheer("0xA", "0xB", 1_000, 1), cheer("0xB", "0xA", 900, 1));
   assert.equal(t.get("0xa")!.movedG, 100);
   assert.equal(t.get("0xb")!.movedG, 0);
-  // Both still get the day and the person.
-  assert.equal(t.get("0xb")!.days.size, 1);
+  // Both still get the move and the person.
+  assert.equal(countMoves(t.get("0xb")).moves, 1);
   assert.equal(t.get("0xb")!.people, 1);
 });
 
@@ -65,22 +74,27 @@ test("levels at 1k, 5k, 20k, 50k, 100k, 250k", () => {
   assert.deepEqual([0, 999, 1_000, 5_000, 20_000, 50_000, 100_000, 249_999, 250_000, 9e9].map(movedLevel), [0, 0, 1, 2, 3, 4, 5, 5, 6, 6]);
 });
 
-test("score: days 40, G$ moved 30, cheers 15, flame 15", () => {
-  const [best, daily, whale, photos] = scoreAll(
+test("score: 5 moves a day 50, G$ moved 30, cheers 10, flame 10", () => {
+  const [best, split, whale, photos] = scoreAll(
     [
-      { daysMoved: 10, movedG: 250_000, people: 12, flame: 10 },
-      { daysMoved: 10, movedG: 1_000, people: 0, flame: 10 },
-      { daysMoved: 1, movedG: 250_000, people: 0, flame: 0 },
-      { daysMoved: 0, movedG: 0, people: 0, flame: 5 },
+      { cappedMoves: 50, movedG: 250_000, people: 12, flame: 10 },
+      { cappedMoves: 50, movedG: 25_000, people: 0, flame: 0 },
+      { cappedMoves: 1, movedG: 250_000, people: 0, flame: 0 },
+      { cappedMoves: 0, movedG: 0, people: 0, flame: 5 },
     ],
     10,
   );
-  assert.deepEqual(best.score, { days: 40, moved: 30, cheers: 15, flame: 15, total: 100 });
-  assert.deepEqual(daily.score, { days: 40, moved: 5, cheers: 0, flame: 15, total: 60 });
-  assert.deepEqual(whale.score, { days: 4, moved: 30, cheers: 0, flame: 0, total: 34 });
-  assert.equal(photos.score.total, 7.5);
+  assert.deepEqual(best.score, { moves: 50, moved: 30, cheers: 10, flame: 10, total: 100 });
+  assert.equal(split.score.total, 65);
+  assert.equal(whale.score.total, 31);
+  assert.equal(photos.score.total, 5);
+});
+
+test("each move on day one is worth 10", () => {
+  const got = scoreAll([1, 2, 3, 4, 5].map((n) => ({ cappedMoves: n, movedG: 0, people: 0, flame: 0 })), 1).map((r) => r.score.moves);
+  assert.deepEqual(got, [10, 20, 30, 40, 50]);
 });
 
 test("before the round there is nothing to divide by", () => {
-  assert.equal(scoreAll([{ daysMoved: 0, movedG: 0, people: 0, flame: 0 }], 0)[0].score.total, 0);
+  assert.equal(scoreAll([{ cappedMoves: 0, movedG: 0, people: 0, flame: 0 }], 0)[0].score.total, 0);
 });

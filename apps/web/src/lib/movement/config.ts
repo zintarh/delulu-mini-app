@@ -7,14 +7,16 @@ export const MOVEMENT = {
   /** Thursday 7 Jan 2027, 00:00 Lagos: the last day is Wednesday 6 Jan. */
   endMs: Date.parse("2027-01-07T00:00:00+01:00"),
   /**
-   * What the rules say makes a day count. New players can send from 100 G$ in their first days
+   * What the rules say one move is. New players can send from 100 G$ in their first days
    * and those count too (moveMinFor in lib/bingo/cheers.ts sets who can send what), so the
    * score itself accepts anything from `minG`.
    */
-  dayG: 500,
+  moveG: 500,
   minG: 100,
   /** Score out of 100 (lib/movement/round-score.ts). The board ranks by it and shows each part. */
-  weights: { days: 40, moved: 30, cheers: 15, flame: 15 },
+  weights: { moves: 50, moved: 30, cheers: 10, flame: 10 },
+  /** Moves (top-ups or cheers) a day for the full `weights.moves`. More than this still adds to G$ moved. */
+  movesPerDay: 5,
   /** G$ moved is scored in levels: each one reached is worth the same share of `weights.moved`. */
   movedLevels: [1_000, 5_000, 20_000, 50_000, 100_000, 250_000],
   /** Different people to cheer for the full `weights.cheers`. */
@@ -32,12 +34,12 @@ export function movementCheerAgainCopy() {
 
 /** After a top-up during the round. */
 export function movementBoostAgainCopy() {
-  return "Today counts on the board. Top up as much as you like, on every card you've joined.";
+  return `Every top up is a move. ${MOVEMENT.movesPerDay} moves a day gets you the most.`;
 }
 
 /** Amount sheet during the round. */
 export function movementBoostFormCopy(minG: number, balanceLabel: string) {
-  return `${minG} G$ or more makes today count. More G$ takes you up the levels. You have ${balanceLabel} G$.`;
+  return `Every top up from ${minG} G$ is a move. Split it: ${MOVEMENT.movesPerDay} moves a day gets you the most. You have ${balanceLabel} G$.`;
 }
 
 export type MovementPhase = "before" | "live" | "after";
@@ -79,8 +81,8 @@ export function movementCountdown(nowMs = Date.now()): { label: string; ms: numb
   return { label, ms };
 }
 
-/** "Days moved 40% · G$ moved 30% · …" — shown wherever the rules are. */
+/** "5 moves a day 50% · G$ moved 30% · …" — shown wherever the rules are. */
 export function movementWeightsLabel() {
   const w = MOVEMENT.weights;
-  return `Days moved ${w.days}% · G$ moved ${w.moved}% · Cheers ${w.cheers}% · Flame ${w.flame}%`;
+  return `${MOVEMENT.movesPerDay} moves a day ${w.moves}% · G$ moved ${w.moved}% · Cheers ${w.cheers}% · Flame ${w.flame}%`;
 }
