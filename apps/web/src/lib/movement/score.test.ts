@@ -79,7 +79,7 @@ test("streak is days in a row — a one-day dump is 1, a skip puts the flame out
   // Missed a day in the middle, only today counts.
   assert.equal(consecutiveStreak(["2027-01-01", "2027-01-03"], noon(7)), 1);
   // Week over and they skipped the last day: flame is out.
-  assert.equal(consecutiveStreak(["2027-01-08", "2027-01-09", "2027-01-10"], Date.parse("2027-01-12T00:00:00+01:00")), 0);
+  assert.equal(consecutiveStreak(["2027-01-03", "2027-01-04", "2027-01-05"], Date.parse("2027-01-07T00:00:00+01:00")), 0);
 });
 
 test("board streak counts a ranking boost or cheer that day", () => {

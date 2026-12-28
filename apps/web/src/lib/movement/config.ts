@@ -4,8 +4,8 @@ export const MOVEMENT = {
   name: "G$ Movement",
   /** Round 3: Monday 28 Dec 2026 00:00 Lagos. Round 1 was 5–11 Dec, round 2 14–25 Dec 2026. */
   startMs: Date.parse("2026-12-28T00:00:00+01:00"),
-  /** Tuesday 12 Jan 2027, 00:00 Lagos: the last day is Monday 11 Jan. */
-  endMs: Date.parse("2027-01-12T00:00:00+01:00"),
+  /** Thursday 7 Jan 2027, 00:00 Lagos: the last day is Wednesday 6 Jan. */
+  endMs: Date.parse("2027-01-07T00:00:00+01:00"),
   /** Smallest top-up or cheer that counts, for everyone. Top-ups have no limit; cheers are one per card per day. */
   minG: 100,
   /** Score out of 100 (lib/movement/round-score.ts). The board ranks by it and shows each part. */
@@ -53,7 +53,7 @@ export function lagosDayKey(ms: number): string {
   return new Date(ms + LAGOS_OFFSET_MS).toISOString().slice(0, 10);
 }
 
-/** Lagos dates for the round, e.g. "Mon 28 Dec – Mon 11 Jan". */
+/** Lagos dates for the round, e.g. "Mon 28 Dec – Wed 6 Jan". */
 export function movementDates() {
   const opts: Intl.DateTimeFormatOptions = { weekday: "short", day: "numeric", month: "short", timeZone: "Africa/Lagos" };
   const start = new Date(MOVEMENT.startMs).toLocaleDateString("en-GB", opts);
