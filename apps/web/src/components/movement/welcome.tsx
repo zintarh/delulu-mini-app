@@ -69,7 +69,7 @@ export function MovementWelcome() {
         <p className="label-mono m-0 text-[11px] text-muted-foreground">{dates.range}</p>
         <p className="m-0 max-w-[78%] font-display text-[28px] font-extrabold uppercase leading-none">{MOVEMENT.name}</p>
         <p className="m-0 max-w-[90%] text-[13px] font-semibold leading-snug text-muted-foreground">
-          You rank by a score out of 100, made of four parts. No limit on top ups or cheers.
+          You rank by a score out of 100, made of four parts. Top up as much as you like. One cheer per card a day.
         </p>
 
         <ol className="m-0 flex list-none flex-col gap-2 p-0">

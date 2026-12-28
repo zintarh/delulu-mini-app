@@ -75,8 +75,8 @@ export function consecutiveStreak(dayKeys: Iterable<string>, nowMs = Date.now())
 }
 
 /**
- * Which actions count: every top-up and every cheer of MOVEMENT.minG or more,
- * with no limit on how many. Cheering yourself never counts.
+ * Which actions count: every top-up and every cheer of MOVEMENT.minG or more.
+ * Top-ups have no limit; cheers are held to one per card per day when sent. Cheering yourself never counts.
  */
 export function classifyActions(actions: readonly MovementAction[]): ClassifiedAction[] {
   return actions.map((a): ClassifiedAction => {

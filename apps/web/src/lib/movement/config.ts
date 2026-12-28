@@ -6,7 +6,7 @@ export const MOVEMENT = {
   startMs: Date.parse("2026-12-28T00:00:00+01:00"),
   /** Tuesday 12 Jan 2027, 00:00 Lagos: the last day is Monday 11 Jan. */
   endMs: Date.parse("2027-01-12T00:00:00+01:00"),
-  /** Smallest top-up or cheer that counts, for everyone. No limit on how many. */
+  /** Smallest top-up or cheer that counts, for everyone. Top-ups have no limit; cheers are one per card per day. */
   minG: 100,
   /** Score out of 100 (lib/movement/round-score.ts). The board ranks by it and shows each part. */
   weights: { days: 40, moved: 30, cheers: 15, flame: 15 },
@@ -20,11 +20,9 @@ export const MOVEMENT = {
 
 export const LAGOS_OFFSET_MS = 3_600_000;
 
-/** After a cheer: how to keep going. During the round one person can be cheered again and again. */
-export function movementCheerAgainCopy(nowMs = Date.now()) {
-  return movementPhase(nowMs) === "live"
-    ? "Cheer as much as you like. New people grow your Cheers score."
-    : "You can cheer as many cards as you want.";
+/** After a cheer: other cards are still open today. */
+export function movementCheerAgainCopy() {
+  return "You can cheer as many cards as you want.";
 }
 
 /** After a top-up during the round. */

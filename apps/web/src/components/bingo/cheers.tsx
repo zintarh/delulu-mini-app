@@ -14,7 +14,7 @@ import { useEarnFacts } from "@/hooks/use-earn-facts";
 import { useTokenBalance } from "@/hooks/use-token-balance";
 import { useRedirectToSignIn } from "@/hooks/use-redirect-to-sign-in";
 import { GOODDOLLAR_ADDRESSES } from "@/lib/constant";
-import { LEADERBOARD_SIZE, canCheerAgain, cheerAmountsFor, moveMinFor } from "@/lib/bingo/cheers";
+import { LEADERBOARD_SIZE, cheerAmountsFor, moveMinFor } from "@/lib/bingo/cheers";
 import { useStakeRules } from "@/hooks/use-stake-rules";
 import { MOVEMENT, movementCheerAgainCopy, movementDates, movementPhase } from "@/lib/movement/config";
 import type { CheerContest } from "@/lib/bingo/cheers-server";
@@ -99,7 +99,7 @@ export function CheerPanel({
   const [error, setError] = useState<string | null>(null);
 
   const mine = !!address && address.toLowerCase() === ownerWallet.toLowerCase();
-  const already = contest?.cheeredToday.includes(attemptId) && !canCheerAgain();
+  const already = contest?.cheeredToday.includes(attemptId);
   // Only players whitelisted on GoodDollar can be cheered: checked before any G$ leaves the wallet.
   const cheerable = useQuery({
     queryKey: ["cheerable", attemptId],
@@ -205,15 +205,6 @@ export function CheerPanel({
         <p className="m-0 max-w-[16rem] text-[12px] font-semibold text-green-edge">
           {movementCheerAgainCopy()}
         </p>
-        {step === "done" && canCheerAgain() ? (
-          <button
-            type="button"
-            onClick={() => setStep("pick")}
-            className="press-edge mt-2 inline-flex h-10 items-center justify-center rounded-full border-2 border-ink bg-white px-4 text-[12px] font-extrabold uppercase text-ink shadow-[0_3px_0_#000]"
-          >
-            Cheer {ownerName} again
-          </button>
-        ) : null}
         <Link
           href="/explore"
           className="press-edge mt-2 inline-flex h-10 items-center justify-center rounded-full bg-ink px-4 text-[12px] font-extrabold uppercase text-white no-underline shadow-[0_3px_0_#000]"

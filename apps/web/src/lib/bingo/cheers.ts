@@ -1,7 +1,7 @@
 /**
  * Cheers: send G$ to someone's Bingo card. The money goes to the card's
  * owner (minus a small pot cut). During G$ Movement every cheer of 100 G$+
- * counts for the sender, as many times as they like. Pure — shared by the API and the UI, unit-tested.
+ * counts for the sender. One cheer per card per day. Pure — shared by the API and the UI, unit-tested.
  */
 import { currentReferralRound, nextReferralRound } from "@/lib/referral/campaign";
 import { MOVEMENT, movementPhase } from "@/lib/movement/config";
@@ -20,8 +20,6 @@ export type MoveTier = keyof typeof MOVE_MIN_G;
 export const moveMinFor = (tier: MoveTier) => MOVE_MIN_G[tier];
 /** Smallest cheer or top-up the app lets them send: 100 G$ for everyone during G$ Movement. */
 export const sendMinFor = (tier: MoveTier, nowMs = Date.now()) => (movementPhase(nowMs) === "live" ? Math.min(MOVEMENT.minG, moveMinFor(tier)) : moveMinFor(tier));
-/** One cheer per card per day, except during G$ Movement: then as many as they like. */
-export const canCheerAgain = (nowMs = Date.now()) => movementPhase(nowMs) === "live";
 /** Cheer buttons by tier. */
 export const cheerAmountsFor = (tier: MoveTier, nowMs = Date.now()): readonly number[] =>
   movementPhase(nowMs) === "live" ? [100, 500, 1_000, 2_500, 5_000, 10_000] : tier === "newcomer" ? [100, 500, 1_000] : [500, 1_000, 2_500];

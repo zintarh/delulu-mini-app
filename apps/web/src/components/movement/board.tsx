@@ -158,7 +158,7 @@ function HowScored({ daysSoFar }: { daysSoFar: number }) {
         ))}
       </div>
       <p className="m-0 mt-2 text-[12px] font-semibold leading-snug text-muted-foreground">
-        No limit on top ups or cheers. Prizes are paid by hand when it ends. Nobody is paid more than ${MOVEMENT.capUsd}.
+        Top up as much as you like. One cheer per card a day. Prizes are paid by hand when it ends. Nobody is paid more than ${MOVEMENT.capUsd}.
       </p>
     </details>
   );

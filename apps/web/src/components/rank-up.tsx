@@ -46,7 +46,7 @@ export function RankUpSection({ className }: { className?: string }) {
       <section id="rank" className={cn("scroll-mt-20", className)} aria-label={`How to rank on ${MOVEMENT.name}`}>
         <h2 className="m-0 mb-1 text-[20px] font-extrabold tracking-[-0.015em]">How to rank on {MOVEMENT.name}</h2>
         <p className="m-0 mb-3 text-[13px] font-semibold leading-snug text-muted-foreground">
-          You rank by a score out of 100. No limit on top ups or cheers.
+          You rank by a score out of 100. Top up as much as you like. One cheer per card a day.
         </p>
         <div className="grid gap-2 sm:grid-cols-2">
           {[
