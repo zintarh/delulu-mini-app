@@ -136,7 +136,7 @@ function ProfileHeader({
   const contest = movementIsContest();
   const { myRankEntry } = useAllUsersLeaderboard(0, contest ? undefined : address ?? undefined);
   const { data: week } = useMovement(contest ? address : null);
-  const rank = contest ? week?.me?.overall.rank : myRankEntry?.rank;
+  const rank = contest ? week?.board?.me?.rank : myRankEntry?.rank;
   const lvl = getLevel(points ?? 0);
 
   const handlePfpFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -247,7 +247,7 @@ function ProfileHeader({
         <StatTile icon={<CheckDot size={30} className="shadow-none" />} value={String(keptDays)} label="Kept" />
         <StatTile icon={<Bolt size={30} />} value={pointsLoading ? "—" : formatCompact(points ?? 0)} label="Total points" />
         <Link href="/leaderboard" className="no-underline">
-          <StatTile icon={<Trophy size={30} />} value={rank != null ? `#${rank}` : "—"} label={contest ? "G$ Week" : "Global rank"} />
+          <StatTile icon={<Trophy size={30} />} value={rank != null ? `#${rank}` : "—"} label={contest ? "G$ Movement" : "Global rank"} />
         </Link>
       </div>
 

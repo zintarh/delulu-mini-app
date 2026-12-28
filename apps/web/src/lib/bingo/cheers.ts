@@ -1,7 +1,7 @@
 /**
  * Cheers: send G$ to someone's Bingo card. The money goes to the card's
- * owner (minus a small pot cut). During G$ Movement Week, 500 G$+ ranks
- * the sender on Cheers. Pure — shared by the API and the UI, unit-tested.
+ * owner (minus a small pot cut). During G$ Movement every cheer of 100 G$+
+ * counts for the sender. One cheer per card per day. Pure — shared by the API and the UI, unit-tested.
  */
 import { currentReferralRound, nextReferralRound } from "@/lib/referral/campaign";
 import { MOVEMENT, movementPhase } from "@/lib/movement/config";
@@ -12,13 +12,17 @@ export const MIN_CHEER_G = 100;
 
 /**
  * Smallest cheer or top-up (5 Dec 2026): new players (first days, stake tier
- * "newcomer") can move 100 G$; everyone else 500 G$. Only newcomers ever see 100.
+ * "newcomer") can move 100 G$; everyone else 500 G$. This is also what unlocks
+ * held cashback (lib/rewards/move-gate.ts).
  */
 export const MOVE_MIN_G = { newcomer: 100, regular: 500 } as const;
 export type MoveTier = keyof typeof MOVE_MIN_G;
 export const moveMinFor = (tier: MoveTier) => MOVE_MIN_G[tier];
+/** Smallest cheer or top-up the app lets them send: 100 G$ for everyone during G$ Movement. */
+export const sendMinFor = (tier: MoveTier, nowMs = Date.now()) => (movementPhase(nowMs) === "live" ? Math.min(MOVEMENT.minG, moveMinFor(tier)) : moveMinFor(tier));
 /** Cheer buttons by tier. */
-export const cheerAmountsFor = (tier: MoveTier): readonly number[] => (tier === "newcomer" ? [100, 500, 1_000] : [500, 1_000, 2_500]);
+export const cheerAmountsFor = (tier: MoveTier, nowMs = Date.now()): readonly number[] =>
+  movementPhase(nowMs) === "live" ? [100, 500, 1_000, 2_500, 5_000, 10_000] : tier === "newcomer" ? [100, 500, 1_000] : [500, 1_000, 2_500];
 /** A Bingo needs this many players that week for cheer ranking to show. */
 export const CONTEST_MIN_PLAYERS = 5;
 export const LEADERBOARD_SIZE = 10;

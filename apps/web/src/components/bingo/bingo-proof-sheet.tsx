@@ -1,7 +1,7 @@
 "use client";
 
 import { shrinkProofForUpload } from "@/lib/compress-image";
-import { RankUpLink } from "@/components/rank-up";
+import { RankTip } from "@/components/movement/rank-tip";
 import { MissionSticker } from "@/components/bingo/mission-stickers";
 import { fmtUntil } from "@/lib/bingo/format";
 
@@ -41,6 +41,7 @@ export function BingoProofSheet({
   onNextAction,
   reward,
   closesAt,
+  canTopUp = false,
 }: {
   attemptId: string;
   square: BingoSquareView | null;
@@ -54,6 +55,8 @@ export function BingoProofSheet({
   reward?: number;
   /** When today's square closes, for the countdown. */
   closesAt?: string | null;
+  /** This card still takes top-ups (not on its last day). */
+  canTopUp?: boolean;
 }) {
   const cameraRef = useRef<HTMLInputElement>(null);
   const galleryRef = useRef<HTMLInputElement>(null);
@@ -260,7 +263,17 @@ export function BingoProofSheet({
                 }}
               />
             ) : null}
-            <RankUpLink onNavigate={() => onOpenChange(false)} />
+            <RankTip
+              onNavigate={() => onOpenChange(false)}
+              onTopUp={
+                canTopUp
+                  ? () => {
+                      onOpenChange(false);
+                      window.location.hash = "top-up";
+                    }
+                  : null
+              }
+            />
             <GameButton variant={nextStep?.cta ? "line" : "ink"} full onClick={() => onOpenChange(false)}>
               Back to my card
             </GameButton>

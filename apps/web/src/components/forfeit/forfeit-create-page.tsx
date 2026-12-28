@@ -1731,7 +1731,7 @@ export function ForfeitCreatePage() {
           <p className="mb-3 flex items-center gap-1.5 text-[13px] font-extrabold text-ink" style={MANROPE}>
             <TrendingUp className="h-4 w-4 shrink-0" strokeWidth={2.6} />
             {movementIsContest()
-              ? `A bigger stake earns more points every day you keep on the G$ Movement board`
+              ? "Post your photo every day: your flame counts on the G$ Movement board"
               : "Higher stake, higher you climb on the leaderboard"}
           </p>
 

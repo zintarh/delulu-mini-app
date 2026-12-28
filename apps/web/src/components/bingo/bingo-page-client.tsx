@@ -472,6 +472,7 @@ export function BingoPageClient({ slug }: { slug: string }) {
           nextStep={step}
           onNextAction={onStepAction}
           reward={bingo.rewards.perProof}
+          canTopUp={me.boost?.openSlot != null}
           closesAt={step.untilLabel === "closes" ? (step.until ?? null) : null}
         />
       ) : null}

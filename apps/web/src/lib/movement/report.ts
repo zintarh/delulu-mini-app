@@ -1,6 +1,6 @@
 import type { getSupabaseAdmin } from "@/lib/push/supabase";
 import { MOVEMENT, movementPhase, type MovementPhase } from "@/lib/movement/config";
-import { pointsBoard, type PointsBoard } from "@/lib/movement/points-board";
+import { roundBoard, type RoundBoard } from "@/lib/movement/round-board";
 import { classifyActions, rankBoard, rankCombined, standingFor, type BoardRow, type ClassifiedAction, type MovementAction, type SkipReason } from "@/lib/movement/score";
 
 type Admin = NonNullable<ReturnType<typeof getSupabaseAdmin>>;
@@ -27,7 +27,6 @@ export type MovementView = {
   startMs: number;
   endMs: number;
   minG: number;
-  dailyBoostCap: number;
   syncing: boolean;
   overall: NamedRow[];
   boosters: NamedRow[];
@@ -35,8 +34,8 @@ export type MovementView = {
   me: { overall: Standing; boost: Standing; cheer: Standing } | null;
   totals: { moves: number; boosts: number; boostG: number; cheers: number; cheerG: number; senders: number };
   feed?: MovementFeedRow[];
-  /** Round 2 board: points, top-ups, flame (lib/movement/points-board.ts). */
-  points?: PointsBoard;
+  /** The public board: score out of 100 (lib/movement/round-board.ts). */
+  board?: RoundBoard;
 };
 
 export function emptyMovementView(wallet: string | null): MovementView {
@@ -48,7 +47,6 @@ export function emptyMovementView(wallet: string | null): MovementView {
     startMs: MOVEMENT.startMs,
     endMs: MOVEMENT.endMs,
     minG: MOVEMENT.minG,
-    dailyBoostCap: MOVEMENT.dailyBoostCap,
     syncing: false,
     overall: [],
     boosters: [],
@@ -78,18 +76,28 @@ function nameRows(rows: BoardRow[], names: Map<string, string | null>, limit: nu
   return rows.slice(0, limit).map((r) => ({ ...r, username: names.get(r.wallet) ?? null }));
 }
 
-async function loadBoosts(admin: Admin): Promise<MovementAction[]> {
-  const { data, error } = await admin
-    .from("bingo_boosts")
-    .select("wallet, attempt_id, amount, tx_hash, log_index, created_at")
-    .gte("created_at", new Date(MOVEMENT.startMs).toISOString())
-    .lt("created_at", new Date(MOVEMENT.endMs).toISOString())
-    .limit(20_000);
-  if (error) {
-    if (/does not exist|schema cache|bingo_boosts/i.test(error.message)) return [];
-    throw error;
+/** Every row of this round, a page at a time: the database returns at most 1,000 per read. */
+async function roundRows(admin: Admin, table: "bingo_boosts" | "card_cheers", columns: string): Promise<Record<string, unknown>[]> {
+  const out: Record<string, unknown>[] = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await admin
+      .from(table)
+      .select(columns)
+      .gte("created_at", new Date(MOVEMENT.startMs).toISOString())
+      .lt("created_at", new Date(MOVEMENT.endMs).toISOString())
+      .order("created_at", { ascending: true })
+      .order("tx_hash", { ascending: true })
+      .range(from, from + 999);
+    if (error) throw new Error(`[movement] ${table}: ${error.message}`);
+    const rows = (data ?? []) as unknown as Record<string, unknown>[];
+    out.push(...rows);
+    if (rows.length < 1000) return out;
   }
-  return (data ?? []).map((r) => ({
+}
+
+async function loadBoosts(admin: Admin): Promise<MovementAction[]> {
+  const rows = await roundRows(admin, "bingo_boosts", "wallet, attempt_id, amount, tx_hash, log_index, created_at");
+  return rows.map((r) => ({
     kind: "boost" as const,
     wallet: String(r.wallet).toLowerCase(),
     counterparty: null,
@@ -102,17 +110,8 @@ async function loadBoosts(admin: Admin): Promise<MovementAction[]> {
 }
 
 async function loadCheers(admin: Admin): Promise<MovementAction[]> {
-  const { data, error } = await admin
-    .from("card_cheers")
-    .select("from_wallet, to_wallet, amount, tx_hash, created_at")
-    .gte("created_at", new Date(MOVEMENT.startMs).toISOString())
-    .lt("created_at", new Date(MOVEMENT.endMs).toISOString())
-    .limit(20_000);
-  if (error) {
-    if (/does not exist|schema cache|card_cheers/i.test(error.message)) return [];
-    throw error;
-  }
-  return (data ?? []).map((r) => ({
+  const rows = await roundRows(admin, "card_cheers", "from_wallet, to_wallet, amount, tx_hash, created_at");
+  return rows.map((r) => ({
     kind: "cheer" as const,
     wallet: String(r.from_wallet).toLowerCase(),
     counterparty: String(r.to_wallet).toLowerCase(),
@@ -125,15 +124,12 @@ async function loadCheers(admin: Admin): Promise<MovementAction[]> {
 }
 
 export async function movementView(admin: Admin, wallet: string | null, opts: { feed?: boolean; syncing?: boolean } = {}): Promise<MovementView> {
-  const [boosts, cheers, points] = await Promise.all([
-    loadBoosts(admin),
-    loadCheers(admin),
-    pointsBoard(admin, wallet).catch((e) => {
-      console.error("[movement] points board", e);
-      return undefined;
-    }),
-  ]);
+  const [boosts, cheers] = await Promise.all([loadBoosts(admin), loadCheers(admin)]);
   const classified = classifyActions([...boosts, ...cheers]);
+  const board = await roundBoard(admin, classified, wallet).catch((e) => {
+    console.error("[movement] board", e);
+    return undefined;
+  });
   const overall = rankCombined(classified);
   const boosters = rankBoard(classified, "boost");
   const supporters = rankBoard(classified, "cheer");
@@ -159,7 +155,6 @@ export async function movementView(admin: Admin, wallet: string | null, opts: { 
     startMs: MOVEMENT.startMs,
     endMs: MOVEMENT.endMs,
     minG: MOVEMENT.minG,
-    dailyBoostCap: MOVEMENT.dailyBoostCap,
     syncing: opts.syncing ?? false,
     overall: nameRows(overall, names, 50),
     boosters: nameRows(boosters, names, 50),
@@ -179,7 +174,7 @@ export async function movementView(admin: Admin, wallet: string | null, opts: { 
       cheerG: of("cheer").reduce((n, a) => n + a.amount, 0),
       senders: senders.size,
     },
-    points,
+    board,
     feed: opts.feed
       ? feedRows.map((r) => ({
           kind: r.kind,

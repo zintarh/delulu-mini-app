@@ -9,7 +9,7 @@ import { UserAvatar } from "@/components/ui/user-avatar";
 import { LeaderboardPagination } from "@/components/leaderboard-pagination";
 import { Flame } from "@/components/ds/art";
 import { MOVEMENT, movementCountdown, movementDates, movementPhase } from "@/lib/movement/config";
-import type { PointsRow } from "@/lib/movement/points-board";
+import type { RoundRow } from "@/lib/movement/round-board";
 import { STREAK_HOT } from "@/lib/movement/score";
 import { cn } from "@/lib/utils";
 
@@ -77,13 +77,14 @@ function Row({
   pfp,
   compact,
 }: {
-  row: PointsRow;
+  row: RoundRow;
   isMe: boolean;
   pfp: string | null | undefined;
   compact: boolean;
 }) {
   const name = displayName(row, isMe);
-  const parts = `Top ups ${fmtAmount(row.topUpG)} G$ · Points ${fmtAmount(row.points)} · Flame ${row.flame}`;
+  const people = `${row.people} ${row.people === 1 ? "person" : "people"}`;
+  const parts = `Moved G$ on ${row.daysMoved} ${row.daysMoved === 1 ? "day" : "days"} · ${fmtAmount(row.movedG)} G$ moved · Cheered ${people} · Flame ${row.flame}`;
   return (
     <div
       className={cn(
@@ -92,7 +93,7 @@ function Row({
         isMe && "border-2 border-yellow-line bg-yellow-soft shadow-edge-yellow-line",
       )}
       aria-label={`${row.rank}. ${name}. Score ${row.score.total} out of 100. ${parts}.`}
-      title={`Top ups ${row.score.topUps} + Points ${row.score.points} + Flame ${row.score.flame} = ${row.score.total}`}
+      title={`Days ${row.score.days} + G$ moved ${row.score.moved} + Cheers ${row.score.cheers} + Flame ${row.score.flame} = ${row.score.total}`}
     >
       <RankBadge rank={row.rank} />
       <span className="shrink-0">
@@ -105,9 +106,10 @@ function Row({
         </span>
         {compact ? null : (
           <span className="flex items-center gap-x-2.5 whitespace-nowrap text-[12px] font-semibold tabular-nums text-muted-foreground">
-            <span title="G$ topped up">⬆ {fmtAmount(row.topUpG)} G$</span>
-            <span>{fmtAmount(row.points)} pts</span>
-            <span className="inline-flex items-center gap-0.5">
+            <span title="Days with a G$ move">{row.daysMoved}d</span>
+            <span title="G$ moved">{fmtAmount(row.movedG)} G$</span>
+            <span title={`Cheered ${people}`}>👏 {row.people}</span>
+            <span className="inline-flex items-center gap-0.5" title="Days in a row with a photo">
               <Flame size={12} lit={row.flame >= STREAK_HOT} /> {row.flame}
             </span>
           </span>
@@ -132,10 +134,12 @@ function Head() {
 /** What the score is made of, in plain words. */
 function HowScored({ daysSoFar }: { daysSoFar: number }) {
   const w = MOVEMENT.weights;
+  const min = MOVEMENT.minG;
   const parts = [
-    { pct: w.topUps, name: "Top ups", how: "G$ you top up on your cards this round. Most topped up gets the full " + w.topUps + "." },
-    { pct: w.points, name: "Points", how: "Every day you keep earns points — a bigger stake earns more. Most points gets the full " + w.points + "." },
-    { pct: w.flame, name: "Flame", how: `Days in a row you post since Monday${daysSoFar > 0 ? ` (${daysSoFar} so far)` : ""}. Miss none and you get the full ${w.flame}.` },
+    { pct: w.days, name: "Days moved", how: `Top up or cheer ${min} G$ or more and the day counts. Move G$ every day for the full ${w.days}${daysSoFar > 0 ? ` (${daysSoFar} ${daysSoFar === 1 ? "day" : "days"} so far)` : ""}.` },
+    { pct: w.moved, name: "G$ moved", how: `All your top ups and cheers added up. Levels: ${MOVEMENT.movedLevels.map((n) => `${n / 1000}k`).join(", ")}. If you two cheer each other, only the difference counts.` },
+    { pct: w.cheers, name: "Cheers", how: `How many different people you cheer. ${MOVEMENT.cheerPeople} people gets the full ${w.cheers}.` },
+    { pct: w.flame, name: "Flame", how: `Days in a row with a photo since the round began. Miss none for the full ${w.flame}.` },
   ];
   return (
     <details className="group rounded-2xl border-2 border-line bg-white px-4 py-3">
@@ -143,7 +147,7 @@ function HowScored({ daysSoFar }: { daysSoFar: number }) {
         How the score works
         <span className="text-muted-foreground transition-transform group-open:rotate-180" aria-hidden>⌄</span>
       </summary>
-      <div className="mt-3 grid gap-2 sm:grid-cols-3">
+      <div className="mt-3 grid gap-2 sm:grid-cols-2">
         {parts.map((p) => (
           <div key={p.name} className="rounded-xl bg-yellow-soft px-3 py-2">
             <p className="m-0 text-[13px] font-extrabold">
@@ -153,14 +157,14 @@ function HowScored({ daysSoFar }: { daysSoFar: number }) {
           </div>
         ))}
       </div>
+      <p className="m-0 mt-2 text-[12px] font-semibold leading-snug text-muted-foreground">
+        Top up as much as you like. One cheer per card a day. Prizes are paid by hand when it ends. Nobody is paid more than ${MOVEMENT.capUsd}.
+      </p>
     </details>
   );
 }
 
-/**
- * Round 2 (from 14 Dec 2026): rank by points from kept days this round,
- * then G$ topped up, then the photo-streak flame. No cheers.
- */
+/** The G$ Movement board: score out of 100 from days moved, G$ moved, cheers and flame. */
 export function MovementBoard({ compact = false }: { compact?: boolean }) {
   const { address } = useAuth();
   const { data, isLoading, error } = useMovement(address);
@@ -169,12 +173,12 @@ export function MovementBoard({ compact = false }: { compact?: boolean }) {
   const dates = movementDates();
   const clock = movementCountdown();
   const meWallet = address?.toLowerCase() ?? null;
-  const rows: PointsRow[] = data?.points?.rows ?? [];
-  const total = data?.points?.total ?? rows.length;
+  const rows: RoundRow[] = data?.board?.rows ?? [];
+  const total = data?.board?.total ?? rows.length;
   const clockLine = phase === "before" ? `Starts in ${clock.label}` : phase === "live" ? `Ends in ${clock.label}` : `${MOVEMENT.name} has ended`;
   const shown = compact ? rows.slice(0, HOME) : rows.slice(page * PAGE, page * PAGE + PAGE);
   const pfps = usePfps([...shown.map((r) => r.wallet), ...(meWallet ? [meWallet] : [])]);
-  const meRow = data?.points?.me ?? null;
+  const meRow = data?.board?.me ?? null;
   const onPage = !!meWallet && shown.some((r) => r.wallet === meWallet);
   const pinMe = !!meWallet && !!meRow && !onPage;
   const empty = rows.length === 0;
@@ -196,10 +200,10 @@ export function MovementBoard({ compact = false }: { compact?: boolean }) {
               Top up
             </Link>
             <Link href="/explore" className="rounded-full bg-yellow px-4 py-2 text-sm font-bold text-ink">
-              Join a Bingo
+              Cheer someone
             </Link>
           </div>
-          <HowScored daysSoFar={data?.points?.daysSoFar ?? 0} />
+          <HowScored daysSoFar={data?.board?.daysSoFar ?? 0} />
         </div>
       )}
 
@@ -218,7 +222,7 @@ export function MovementBoard({ compact = false }: { compact?: boolean }) {
           {compact ? null : <Head />}
           {empty ? (
             <p className="m-0 py-6 text-center text-sm font-semibold text-muted-foreground">
-              Nobody on the board yet. Keep today on a Bingo card to get on it first.
+              {phase === "before" ? `The board opens ${dates.start}.` : "Nobody on the board yet. Top up or cheer to get on it first."}
             </p>
           ) : (
             <div className={cn("flex flex-col", compact ? "gap-0.5" : "gap-1 rounded-[22px] bg-white p-1.5")}>
@@ -228,7 +232,7 @@ export function MovementBoard({ compact = false }: { compact?: boolean }) {
               {pinMe && meRow ? <Row row={meRow} isMe pfp={pfps[meWallet!]} compact={compact} /> : null}
             </div>
           )}
-          {!isLoading && meWallet && !meRow ? (
+          {!isLoading && phase !== "before" && meWallet && !meRow ? (
             <div
               className={cn(
                 "flex items-center rounded-2xl border-2 border-yellow-line bg-yellow-soft py-2 shadow-edge-yellow-line",
@@ -242,7 +246,7 @@ export function MovementBoard({ compact = false }: { compact?: boolean }) {
               </span>
               <span className="flex min-w-0 flex-1 flex-col">
                 <span className="truncate font-bold">You</span>
-                {compact ? null : <span className="text-[12px] font-semibold text-muted-foreground">Keep today or top up to get on the board</span>}
+                {compact ? null : <span className="text-[12px] font-semibold text-muted-foreground">Top up or cheer to get on the board</span>}
               </span>
               <span className="shrink-0 font-display text-[18px] font-extrabold leading-none text-muted-foreground">0</span>
             </div>

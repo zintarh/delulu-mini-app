@@ -56,7 +56,7 @@ export function HomeBingoMini({
   const { address } = useAuth();
   const { data: week } = useMovement(address);
   const weekLive = movementPhase() === "live";
-  const boostRank = week?.me?.boost?.rank;
+  const boardRank = week?.board?.me?.rank;
   const theme = bingoTheme({ slug, title });
   // Scoped here: the yellow tokens inside this card take the card's colour.
   const vars = themeCssVars(theme) as CSSProperties | null;
@@ -129,8 +129,8 @@ export function HomeBingoMini({
       ) : null}
       {weekLive ? (
         <Link href="/movement" className="mt-2 block text-[12px] font-bold text-ink no-underline">
-          G$ Movement: top up to earn more points every day you keep
-          {boostRank != null ? ` · you’re #${boostRank}` : ""}.
+          G$ Movement: top up or cheer and today counts
+          {boardRank != null ? ` · you’re #${boardRank}` : ""}.
         </Link>
       ) : null}
       <p className="m-0 mt-2 text-[12px] font-medium text-muted-foreground">{timing ?? status.label}</p>

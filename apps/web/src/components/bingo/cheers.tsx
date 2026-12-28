@@ -14,9 +14,9 @@ import { useEarnFacts } from "@/hooks/use-earn-facts";
 import { useTokenBalance } from "@/hooks/use-token-balance";
 import { useRedirectToSignIn } from "@/hooks/use-redirect-to-sign-in";
 import { GOODDOLLAR_ADDRESSES } from "@/lib/constant";
-import { LEADERBOARD_SIZE, cheerAmountsFor } from "@/lib/bingo/cheers";
+import { LEADERBOARD_SIZE, cheerAmountsFor, moveMinFor } from "@/lib/bingo/cheers";
 import { useStakeRules } from "@/hooks/use-stake-rules";
-import { MOVEMENT, movementCheerAgainCopy, movementCheerNextCopy, movementDates, movementMinLabel, movementPhase } from "@/lib/movement/config";
+import { MOVEMENT, movementCheerAgainCopy, movementDates, movementPhase } from "@/lib/movement/config";
 import type { CheerContest } from "@/lib/bingo/cheers-server";
 import { fmtNgn } from "@/lib/earn/format";
 import { fireConfetti, showAppToast } from "@/lib/celebrate";
@@ -37,9 +37,9 @@ export function useCheerContest(slug: string) {
   });
 }
 
-/** G$ Movement Week: cheer 500 G$+ to rank on Cheers. No best-card prize. */
+/** While G$ Movement is live: cheers count on the board. No best-card prize. */
 export function CheerContestBanner({ contest, onCheer }: { contest: CheerContest; onCheer?: () => void }) {
-  if (!MOVEMENT.cheersRank || movementPhase() !== "live" || !contest.live) return null;
+  if (movementPhase() !== "live" || !contest.live) return null;
   const dates = movementDates();
   return (
     <div className="relative overflow-hidden rounded-[24px] border-2 border-ink bg-yellow p-4 shadow-[0_4px_0_#000]">
@@ -49,7 +49,7 @@ export function CheerContestBanner({ contest, onCheer }: { contest: CheerContest
       <p className="label-mono m-0 text-[10px] text-[#5c4a0a]">{dates.range}</p>
       <p className="m-0 mt-0.5 font-display text-[26px] font-extrabold uppercase leading-none">{MOVEMENT.name}</p>
       <p className="m-0 mt-1 max-w-[70%] text-[12px] font-bold leading-snug">
-        Cheer a {movementMinLabel()}. You rank on Cheers. They get the G$.
+        Cheer {MOVEMENT.minG} G$ or more and today counts. They get the G$.
       </p>
       {onCheer ? (
         <button
@@ -88,12 +88,13 @@ export function CheerPanel({
   const { formatted } = useTokenBalance(GOODDOLLAR_ADDRESSES.mainnet);
   const balance = Number(formatted) || 0;
   const { cheerAndWait } = useVaultStake();
-  const weekLive = MOVEMENT.cheersRank && movementPhase() === "live";
-  // 100 G$ cheers are for new players only; everyone else (and anyone still loading) starts at 500.
+  const weekLive = movementPhase() === "live";
+  // New players cheer from 100 G$, everyone else (and anyone still loading) from 500; during G$ Movement, 100 for all.
   const { rules, loading: rulesLoading } = useStakeRules(address);
-  const amounts = cheerAmountsFor(!rulesLoading && rules.tier === "newcomer" ? "newcomer" : "regular");
+  const tier = !rulesLoading && rules.tier === "newcomer" ? "newcomer" : "regular";
+  const amounts = cheerAmountsFor(tier);
   const [picked, setAmount] = useState<number | null>(null);
-  const amount = picked != null && amounts.includes(picked) ? picked : amounts[0];
+  const amount = picked != null && amounts.includes(picked) ? picked : moveMinFor(tier);
   const [step, setStep] = useState<"pick" | "sending" | "counting" | "done">("pick");
   const [error, setError] = useState<string | null>(null);
 
@@ -174,12 +175,7 @@ export function CheerPanel({
       } else {
         setStep("done");
         void fireConfetti();
-        const ranked = MOVEMENT.cheersRank && amount >= MOVEMENT.minG && movementPhase() === "live";
-        showAppToast(
-          ranked
-            ? `🔥 You cheered ${ownerName} · that counts on Cheers. ${movementCheerAgainCopy()}`
-            : `🔥 You cheered ${ownerName}! ${movementCheerAgainCopy()}`,
-        );
+        showAppToast(`🔥 You cheered ${ownerName}! ${movementCheerAgainCopy()}`);
       }
       void qc.invalidateQueries({ queryKey: ["cheers", slug] });
       void qc.invalidateQueries({ queryKey: ["movement"] });
@@ -207,7 +203,7 @@ export function CheerPanel({
         <p className="m-0 font-display text-[22px] font-extrabold uppercase text-green-edge">Cheered!</p>
         <p className="m-0 text-[13px] font-bold text-green-edge">You cheered {ownerName}.</p>
         <p className="m-0 max-w-[16rem] text-[12px] font-semibold text-green-edge">
-          {movementCheerNextCopy()}
+          {movementCheerAgainCopy()}
         </p>
         <Link
           href="/explore"
@@ -263,11 +259,6 @@ export function CheerPanel({
               <Coin size={16} /> {k(a)}
             </span>
             {ngn(a) ? <span className="text-[10px] font-bold opacity-70">≈ {ngn(a)}</span> : null}
-            {weekLive ? (
-              <span className="mt-0.5 text-[9px] font-extrabold uppercase tracking-wide opacity-80">
-                {a >= MOVEMENT.minG ? "ranks" : "won't rank"}
-              </span>
-            ) : null}
           </button>
         ))}
       </div>
@@ -286,9 +277,7 @@ export function CheerPanel({
         </button>
       )}
       <p className="m-0 mt-1.5 text-center text-[10px] font-semibold text-muted-foreground">
-        {weekLive
-          ? `A ${movementMinLabel()} ranks you on Cheers · ${movementCheerAgainCopy()}`
-          : `Goes to ${ownerName} · 5% feeds the pot · ${movementCheerAgainCopy()}`}
+        {`Goes to ${ownerName} · 5% feeds the pot · ${weekLive ? "today counts on G$ Movement" : movementCheerAgainCopy()}`}
       </p>
     </div>
   );
