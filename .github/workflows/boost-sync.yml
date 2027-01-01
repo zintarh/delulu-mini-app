@@ -1,0 +1,28 @@
+name: Boost sync
+
+# Hits /api/cron/boost-sync every hour: saves card top-ups the contract
+# accepted but the app never recorded (player closed the app right after
+# paying). The Vercel cron in apps/web/vercel.json never fires hourly on
+# Hobby, so this is the real schedule. The route looks back ~24 hours, so
+# GitHub skipping runs doesn't lose a top-up.
+#
+# Uses the same PUSH_CRON_SECRET repo secret as rewards-payouts.yml.
+
+on:
+  schedule:
+    - cron: "25 * * * *"
+  workflow_dispatch: {}
+
+concurrency:
+  group: boost-sync
+  cancel-in-progress: false
+
+jobs:
+  boost-sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Call boost-sync
+        run: |
+          curl -sf -X GET "https://www.staydelulu.xyz/api/cron/boost-sync" \
+            -H "x-cron-secret: ${{ secrets.PUSH_CRON_SECRET }}" \
+            --max-time 150
