@@ -412,6 +412,12 @@ export async function reconcilePayouts(
     .select("id, amount, status, updated_at, dedupe_key")
     // Held proof cashback waits for the player's move, not for a retry.
     .is("metadata->moveLock", null)
+    // Never-sent rows (over the weekly limit or the payout ceiling) stay
+    // failed forever and processPayout skips them without touching
+    // updated_at — left in, they sit at the front of this oldest-first
+    // queue and starve every real retry behind them.
+    .is("metadata->weeklyCap", null)
+    .or(`last_error.is.null,last_error.neq."${CEILING_NOTE}"`)
     .or(
       `status.eq.failed,and(status.eq.pending,updated_at.lt.${pendingCutoff}),and(status.eq.processing,updated_at.lt.${leaseCutoff})`,
     )
